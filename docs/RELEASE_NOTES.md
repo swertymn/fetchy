@@ -10,7 +10,8 @@ on top of the release candidate.
   quality, audio format, metadata, cookies, and tool paths. Changes are saved
   atomically to TOML.
 - **Personalization:** English and Russian interfaces with system-locale detection,
-  plus the `fetchy`, `fetchy-light`, and `nord` themes.
+  plus ten themes: Fetchy Dark/Light, Nord, Dracula, Gruvbox, Solarized Dark/Light,
+  Catppuccin Mocha, Tokyo Night, and Monokai.
 - **Filename builder:** add, reorder, and remove title, uploader, date, ID, resolution,
   and extension fields with a live preview.
 - **Formats:** real formats from yt-dlp with resolution, codec, FPS, and approximate

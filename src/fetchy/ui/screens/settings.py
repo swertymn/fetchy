@@ -40,6 +40,13 @@ _THEME_OPTIONS = [
     ("Fetchy Dark", "fetchy"),
     ("Fetchy Light", "fetchy-light"),
     ("Nord", "nord"),
+    ("Dracula", "dracula"),
+    ("Gruvbox Dark", "gruvbox"),
+    ("Solarized Dark", "solarized-dark"),
+    ("Solarized Light", "solarized-light"),
+    ("Catppuccin Mocha", "catppuccin-mocha"),
+    ("Tokyo Night", "tokyo-night"),
+    ("Monokai", "monokai"),
 ]
 _QUALITY_OPTIONS = [
     ("Best available", "best"),
@@ -96,8 +103,6 @@ class SettingsScreen(FetchyScreen):
         t = self.t
         settings = self.fetchy_app.settings
 
-        yield Static(t("Settings"), classes="screen-title")
-
         yield Static(t("Interface"), classes="section-title")
         yield Static(t("Language"), classes="field-label")
         yield Select(
@@ -123,8 +128,6 @@ class SettingsScreen(FetchyScreen):
             id="settings-destination",
             compact=True,
         )
-        yield Static(t("Filename template"), classes="field-label")
-        yield FilenameBuilder(settings.filename_template, self.fetchy_app.translator)
         yield Static(t("Maximum concurrent downloads"), classes="field-label")
         yield Select(
             [(str(value), str(value)) for value in range(1, MAX_CONCURRENT_DOWNLOADS + 1)],
@@ -166,6 +169,13 @@ class SettingsScreen(FetchyScreen):
             compact=True,
         )
 
+        yield Static(t("File naming"), classes="section-title")
+        yield Static(
+            t("Build the filename from fields or edit the template manually."),
+            classes="muted",
+        )
+        yield FilenameBuilder(settings.filename_template, self.fetchy_app.translator)
+
         yield Static(t("Cookies"), classes="section-title")
         yield Static(t("Cookies file"), classes="field-label")
         yield Input(
@@ -186,18 +196,25 @@ class SettingsScreen(FetchyScreen):
             compact=True,
         )
 
-        yield Static(t("Tools"), classes="section-title")
-        yield Static("yt-dlp", classes="field-label")
+        yield Static(t("External tools"), classes="section-title")
+        yield Static(
+            t(
+                "Fetchy uses your installed yt-dlp and ffmpeg. "
+                "Leave a path empty to detect the executable automatically."
+            ),
+            classes="muted",
+        )
+        yield Static(t("yt-dlp executable"), classes="field-label")
         yield Input(
             value=settings.yt_dlp_path or "",
-            placeholder="yt-dlp",
+            placeholder=t("Auto-detect"),
             id="yt-dlp-path",
             compact=True,
         )
-        yield Static("ffmpeg", classes="field-label")
+        yield Static(t("ffmpeg executable"), classes="field-label")
         yield Input(
             value=settings.ffmpeg_path or "",
-            placeholder="ffmpeg",
+            placeholder=t("Auto-detect"),
             id="ffmpeg-path",
             compact=True,
         )

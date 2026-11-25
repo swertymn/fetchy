@@ -41,6 +41,10 @@ class MediaSummaryView(Vertical):
             yield Static(t("Type"), classes="info-label")
             yield Static(t("Video"), id="media-type", classes="info-value")
 
+        with Horizontal(id="media-formats-row", classes="info-row"):
+            yield Static(t("Formats"), classes="info-label")
+            yield Static("", id="media-formats", classes="info-value", markup=False)
+
         with Horizontal(id="media-duration-row", classes="info-row"):
             yield Static(t("Duration"), classes="info-label")
             yield Static(t("Unknown"), id="media-duration", classes="info-value")
@@ -75,6 +79,24 @@ class MediaSummaryView(Vertical):
         self.query_one("#media-uploaded", Static).update(format_upload_date(media.upload_date))
         self.query_one("#media-link", Static).update(media.webpage_url or media.url)
         self.query_one("#media-thumbnail", Static).update(media.thumbnail_url or "")
+
+        formats_row = self.query_one("#media-formats-row")
+        if is_video:
+            video_count = sum(1 for item in media.formats if item.has_video)
+            audio_count = sum(1 for item in media.formats if item.has_audio)
+            if media.formats:
+                formats_text = t(
+                    "{count} formats ({video} video, {audio} audio)",
+                    count=len(media.formats),
+                    video=video_count,
+                    audio=audio_count,
+                )
+            else:
+                formats_text = t("No format details reported")
+            self.query_one("#media-formats", Static).update(formats_text)
+            formats_row.display = True
+        else:
+            formats_row.display = False
 
         self.query_one("#media-duration-row").display = is_video
         self.query_one("#media-uploaded-row").display = is_video

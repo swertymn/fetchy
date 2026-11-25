@@ -114,7 +114,8 @@ def _video_arguments(options: DownloadOptions) -> list[str]:
 
 
 def _audio_arguments(options: DownloadOptions) -> list[str]:
-    arguments = ["-f", "ba/b"]
+    selector = options.format_id or "ba/b"
+    arguments = ["-f", selector]
     if options.audio_language is not None:
         arguments.extend(["-S", f"lang:{options.audio_language},abr"])
     if options.audio_format is not AudioFormat.BEST:

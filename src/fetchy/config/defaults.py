@@ -18,7 +18,18 @@ VIDEO_QUALITIES = ("best", "2160p", "1440p", "1080p", "720p", "480p", "worst")
 VIDEO_CONTAINERS = ("mp4", "mkv", "auto")
 AUDIO_FORMATS = ("best", "mp3", "m4a", "opus", "flac", "wav")
 INTERFACE_LANGUAGES = ("auto", "en", "ru")
-THEMES = ("fetchy", "fetchy-light", "nord")
+THEMES = (
+    "fetchy",
+    "fetchy-light",
+    "nord",
+    "dracula",
+    "gruvbox",
+    "solarized-dark",
+    "solarized-light",
+    "catppuccin-mocha",
+    "tokyo-night",
+    "monokai",
+)
 COOKIE_BROWSERS = (
     "",
     "chrome",

@@ -90,14 +90,15 @@ class DownloadSetup(Vertical):
                 id="video-container",
                 compact=True,
             )
-            yield Static(t("Specific format"), classes="field-label")
-            yield Select(
-                [(t("Use quality preset"), "")],
-                allow_blank=False,
-                value="",
-                id="specific-format",
-                compact=True,
-            )
+            with Vertical(id="specific-format-row"):
+                yield Static(t("Specific format"), classes="field-label")
+                yield Select(
+                    [(t("Use quality preset"), "")],
+                    allow_blank=False,
+                    value="",
+                    id="specific-format",
+                    compact=True,
+                )
 
         with Vertical(id="audio-options"):
             yield Static(t("Audio format"), classes="field-label")
@@ -108,14 +109,24 @@ class DownloadSetup(Vertical):
                 id="audio-format",
                 compact=True,
             )
-            yield Static(t("Audio language"), classes="field-label")
-            yield Select(
-                [(t("Automatic"), "")],
-                allow_blank=False,
-                value="",
-                id="audio-language",
-                compact=True,
-            )
+            with Vertical(id="specific-audio-format-row"):
+                yield Static(t("Specific audio format"), classes="field-label")
+                yield Select(
+                    [(t("Best available audio"), "")],
+                    allow_blank=False,
+                    value="",
+                    id="specific-audio-format",
+                    compact=True,
+                )
+            with Vertical(id="audio-language-row"):
+                yield Static(t("Audio language"), classes="field-label")
+                yield Select(
+                    [(t("Automatic"), "")],
+                    allow_blank=False,
+                    value="",
+                    id="audio-language",
+                    compact=True,
+                )
 
         yield Static(t("Save to"), classes="field-label")
         yield Input(
@@ -166,8 +177,9 @@ class DownloadSetup(Vertical):
 
     def on_mount(self) -> None:
         self.query_one("#audio-options").display = False
-        self.query_one("#specific-format", Select).display = False
-        self.query_one("#audio-language", Select).display = False
+        self.query_one("#specific-format-row").display = False
+        self.query_one("#specific-audio-format-row").display = False
+        self.query_one("#audio-language-row").display = False
         subtitles = self.query_one("#subtitles", Checkbox).value
         self.query_one("#subtitle-languages", Input).disabled = not subtitles
 
@@ -176,16 +188,16 @@ class DownloadSetup(Vertical):
         self._populate_formats(media)
         playlist = media.content_kind is ContentKind.PLAYLIST
         start = self.query_one("#start-button", Button)
-        self.query_one("#specific-format", Select).display = bool(self._format_map)
         languages = {
             format.language for format in media.formats if format.language and format.has_audio
         }
+        language_row = self.query_one("#audio-language-row")
         language_select = self.query_one("#audio-language", Select)
         language_select.set_options(
             [(self._translator.t("Automatic"), "")]
             + [(language, language) for language in sorted(languages)]
         )
-        language_select.display = bool(languages)
+        language_row.display = bool(languages)
 
         if not playlist:
             start.display = True
@@ -228,7 +240,10 @@ class DownloadSetup(Vertical):
         audio_format = self._select_value("#audio-format")
         subtitles = self.query_one("#subtitles", Checkbox).value
         specific_format = self.query_one("#specific-format", Select).value
-        format_id = specific_format if isinstance(specific_format, str) else ""
+        video_format_id = specific_format if isinstance(specific_format, str) else ""
+        specific_audio = self.query_one("#specific-audio-format", Select).value
+        audio_format_id = specific_audio if isinstance(specific_audio, str) else ""
+        format_id = video_format_id if mode is MediaMode.VIDEO else audio_format_id
         audio_language_value = self.query_one("#audio-language", Select).value
         audio_language = audio_language_value if isinstance(audio_language_value, str) else ""
 
@@ -246,7 +261,7 @@ class DownloadSetup(Vertical):
             existing_file_policy=self.settings.existing_file_policy.value,
             cookies_file=self.settings.cookies_file or "",
             cookies_browser=self.settings.cookies_browser or "",
-            format_id=format_id if mode is MediaMode.VIDEO else "",
+            format_id=format_id,
             format_has_audio=self._format_map.get(format_id, True),
             audio_language=audio_language if mode is MediaMode.AUDIO else "",
         )
@@ -277,16 +292,24 @@ class DownloadSetup(Vertical):
     def _populate_formats(self, media: MediaInfo) -> None:
         t = self._translator.t
         self._format_map = {}
-        options: list[tuple[str, str]] = [(t("Use quality preset"), "")]
+        video_options: list[tuple[str, str]] = [(t("Use quality preset"), "")]
+        audio_options: list[tuple[str, str]] = [(t("Best available audio"), "")]
         for media_format in media.formats:
-            if not media_format.has_video:
-                continue
-            options.append((self._format_label(media_format), media_format.id))
-            self._format_map[media_format.id] = media_format.has_audio
-        select = self.query_one("#specific-format", Select)
-        select.set_options(options)
-        select.value = ""
-        select.display = len(options) > 1
+            if media_format.has_video:
+                video_options.append((self._format_label(media_format), media_format.id))
+                self._format_map[media_format.id] = media_format.has_audio
+            if media_format.has_audio and not media_format.has_video:
+                audio_options.append((self._audio_format_label(media_format), media_format.id))
+
+        video_select = self.query_one("#specific-format", Select)
+        video_select.set_options(video_options)
+        video_select.value = ""
+        self.query_one("#specific-format-row").display = len(video_options) > 1
+
+        audio_select = self.query_one("#specific-audio-format", Select)
+        audio_select.set_options(audio_options)
+        audio_select.value = ""
+        self.query_one("#specific-audio-format-row").display = len(audio_options) > 1
 
     def _format_label(self, media_format: MediaFormat) -> str:
         parts: list[str] = []
@@ -299,6 +322,19 @@ class DownloadSetup(Vertical):
             parts.append(media_format.vcodec.split(".")[0])
         if media_format.fps:
             parts.append(f"{media_format.fps:g}fps")
+        if media_format.filesize:
+            parts.append(f"~{format_bytes(media_format.filesize)}")
+        return " · ".join(parts)
+
+    def _audio_format_label(self, media_format: MediaFormat) -> str:
+        parts: list[str] = []
+        if media_format.language:
+            parts.append(media_format.language)
+        parts.append(media_format.ext)
+        if media_format.acodec and media_format.acodec != "none":
+            parts.append(media_format.acodec.split(".")[0])
+        if media_format.format_note:
+            parts.append(media_format.format_note)
         if media_format.filesize:
             parts.append(f"~{format_bytes(media_format.filesize)}")
         return " · ".join(parts)

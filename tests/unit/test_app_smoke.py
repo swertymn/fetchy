@@ -19,6 +19,7 @@ from textual.widgets import (
     RadioButton,
     RichLog,
     Select,
+    SelectionList,
     Static,
     Tab,
 )
@@ -44,6 +45,7 @@ from fetchy.domain.models import (
     DownloadOptions,
     DownloadProgress,
     DownloadTask,
+    MediaFormat,
     MediaInfo,
     PlaylistEntry,
     PlaylistInfo,
@@ -57,6 +59,7 @@ from fetchy.ui.screens import (
     SettingsScreen,
 )
 from fetchy.ui.screens.confirm import ConfirmScreen
+from fetchy.ui.widgets.download_setup import DownloadSetup
 from fetchy.ui.widgets.empty_state import EmptyState
 from fetchy.ui.widgets.filename_builder import FilenameBuilder
 from fetchy.ui.widgets.navigation import Navigation
@@ -86,6 +89,36 @@ FAKE_MEDIA = MediaInfo(
     duration_seconds=212,
     upload_date=date(2024, 1, 2),
     thumbnail_url="https://example.com/thumb.jpg",
+)
+
+FAKE_MEDIA_WITH_FORMATS = replace(
+    FAKE_MEDIA,
+    formats=(
+        MediaFormat(
+            id="137",
+            ext="mp4",
+            height=1080,
+            fps=30,
+            vcodec="avc1.640028",
+            acodec="none",
+            filesize=50_000_000,
+        ),
+        MediaFormat(
+            id="140",
+            ext="m4a",
+            vcodec="none",
+            acodec="mp4a.40.2",
+            language="en",
+            filesize=3_000_000,
+        ),
+        MediaFormat(
+            id="251",
+            ext="webm",
+            vcodec="none",
+            acodec="opus",
+            language="de",
+        ),
+    ),
 )
 
 FAKE_PLAYLIST = MediaInfo(
@@ -255,6 +288,21 @@ async def test_focused_active_tab_stays_readable() -> None:
         assert isinstance(tab, Tab)
         style = tab.rich_style
         assert style.color != style.bgcolor
+
+
+async def test_active_tab_is_highlighted_without_navigation_focus() -> None:
+    app = FetchyApp()
+
+    async with app.run_test() as pilot:
+        app.set_focus(None)
+        await pilot.pause()
+
+        navigation = app.screen.query_one(Navigation)
+        tab = navigation.active_tab
+        assert isinstance(tab, Tab)
+        background = tab.rich_style.bgcolor
+        assert background is not None
+        assert background.get_truecolor().hex == app.current_theme.primary
 
 
 async def test_secondary_placeholder_screens_show_empty_states() -> None:
@@ -455,6 +503,12 @@ async def test_successful_inspection_opens_media_summary(
 
         title = app.screen.query_one("#media-title", Static)
         assert str(title.render()) == "A test video"
+        assert not app.screen.query_one("#specific-format-row").display
+        assert not app.screen.query_one("#specific-audio-format-row").display
+        assert not app.screen.query_one("#audio-language-row").display
+        assert str(app.screen.query_one("#media-formats", Static).render()) == (
+            "No format details reported"
+        )
 
         await pilot.press("escape")
         await pilot.pause()
@@ -462,6 +516,52 @@ async def test_successful_inspection_opens_media_summary(
         assert app.screen.query_one("#inspect-view").display
         status = app.screen.query_one("#inspect-status", Static)
         assert "Tab to the URL field" in str(status.render())
+
+
+async def test_format_analysis_and_audio_language_are_shown_when_available(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def fake_inspection(
+        url: str, executable: str, *, logger: logging.Logger | None = None
+    ) -> MediaInfo:
+        return FAKE_MEDIA_WITH_FORMATS
+
+    monkeypatch.setattr("fetchy.app.inspect_url", fake_inspection)
+    app = FetchyApp()
+
+    async with app.run_test(size=(100, 50)) as pilot:
+        input_widget = app.screen.query_one("#url-input", Input)
+        input_widget.value = FAKE_MEDIA_WITH_FORMATS.url
+        input_widget.focus()
+        await pilot.press("enter")
+        await pilot.pause()
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+
+        assert str(app.screen.query_one("#media-formats", Static).render()) == (
+            "3 formats (1 video, 2 audio)"
+        )
+        assert app.screen.query_one("#specific-format-row").display
+        format_select = app.screen.query_one("#specific-format", Select)
+        format_select.value = "137"
+        language_select = app.screen.query_one("#audio-language", Select)
+        assert app.screen.query_one("#audio-language-row").display
+        language_select.value = "de"
+        assert language_select.value == "de"
+
+        setup = app.screen.query_one(DownloadSetup)
+        options = setup.build_options()
+        assert options.format_id == "137"
+        assert options.format_has_audio is False
+
+        await pilot.click("#mode-audio")
+        await pilot.pause()
+        assert app.screen.query_one("#specific-audio-format-row").display
+        audio_select = app.screen.query_one("#specific-audio-format", Select)
+        audio_select.value = "140"
+        options = setup.build_options()
+        assert options.format_id == "140"
+        assert options.audio_language == "de"
 
 
 async def test_dashboard_summary_survives_tab_switch(
@@ -508,7 +608,7 @@ async def test_playlist_summary_is_explicit(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setattr("fetchy.app.inspect_url", fake_inspection)
     app = FetchyApp()
 
-    async with app.run_test() as pilot:
+    async with app.run_test(size=(100, 50)) as pilot:
         input_widget = app.screen.query_one("#url-input", Input)
         input_widget.value = FAKE_PLAYLIST.url
         input_widget.focus()
@@ -524,6 +624,15 @@ async def test_playlist_summary_is_explicit(monkeypatch: pytest.MonkeyPatch) -> 
         start = app.screen.query_one("#start-playlist-button", Button)
         assert start.disabled
         assert app.screen.query_one("#playlist-selected-count", Static)
+
+        selection_list = app.screen.query_one("#playlist-list", SelectionList)
+        assert selection_list.option_count == 2
+        assert selection_list.size.height >= 5
+        await pilot.click("#playlist-list", offset=(2, 1))
+        await pilot.pause()
+        assert selection_list.selected == [0]
+        assert start.disabled is False
+        assert "1" in str(app.screen.query_one("#playlist-selected-count", Static).render())
 
 
 async def test_playlist_download_queues_selected_entries(
@@ -1373,6 +1482,25 @@ async def test_settings_screen_saves_values(tmp_path: Path) -> None:
         assert app.settings == loaded.settings
         assert app.theme == "nord"
         assert app.task_manager.max_concurrent == 4
+
+
+async def test_settings_screen_has_no_duplicate_title_and_explains_tools() -> None:
+    app = FetchyApp()
+
+    async with app.run_test(size=(100, 50)) as pilot:
+        await pilot.press("4")
+        await pilot.pause()
+
+        assert list(app.screen.query(".screen-title")) == []
+        sections = {str(title.render()) for title in app.screen.query(".section-title")}
+        assert "File naming" in sections
+        assert "External tools" in sections
+        assert app.screen.query_one(FilenameBuilder).size.height > 5
+        assert app.screen.query_one("#filename-tokens").size.height > 1
+
+        theme_select = app.screen.query_one("#theme-select", Select)
+        theme_select.value = "dracula"
+        assert theme_select.value == "dracula"
 
 
 async def test_settings_rejects_missing_cookies_file(tmp_path: Path) -> None:

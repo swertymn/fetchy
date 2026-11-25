@@ -186,9 +186,11 @@ metadata/thumbnail embedding fail with a clear message when ffmpeg is unavailabl
 
 The Settings tab edits the same values as the TOML file and saves them atomically:
 
-- **Interface:** language (`auto`, English, Russian) and theme (`fetchy`,
-  `fetchy-light`, `nord`). Theme changes apply immediately; language changes after
-  restart. `auto` follows `LANG`/`LC_ALL` and falls back to English.
+- **Interface:** language (`auto`, English, Russian) and one of ten themes:
+  Fetchy Dark, Fetchy Light, Nord, Dracula, Gruvbox, Solarized Dark,
+  Solarized Light, Catppuccin Mocha, Tokyo Night, or Monokai. Theme changes apply
+  immediately; language changes after restart. `auto` follows `LANG`/`LC_ALL` and
+  falls back to English.
 - **Downloads:** destination, maximum concurrent downloads, and existing-file policy
   (`skip` or `overwrite`).
 - **Filename builder:** add, reorder, and remove fields such as title, uploader, date,

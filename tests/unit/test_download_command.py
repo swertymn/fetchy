@@ -196,3 +196,19 @@ def test_audio_language_arguments() -> None:
 
     assert "-S" in arguments
     assert arguments[arguments.index("-S") + 1] == "lang:de,abr"
+
+
+def test_specific_audio_format_arguments() -> None:
+    options = replace(
+        _options(
+            mode=MediaMode.AUDIO,
+            audio_format=AudioFormat.BEST,
+            embed_metadata=False,
+            embed_thumbnail=False,
+        ),
+        format_id="140",
+    )
+
+    arguments = build_download_command("yt-dlp", "https://www.youtube.com/watch?v=abc", options)
+
+    assert arguments[arguments.index("-f") + 1] == "140"

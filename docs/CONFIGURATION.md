@@ -66,7 +66,7 @@ browser = ""
 | `general.filename_template` | `%(title)s [%(id)s].%(ext)s` | Non-empty, flat filename (no folders), no line breaks |
 | `general.existing_file_policy` | `skip` | `skip`, `overwrite` |
 | `interface.language` | `auto` | `auto`, `en`, `ru` |
-| `interface.theme` | `fetchy` | `fetchy`, `fetchy-light`, `nord` |
+| `interface.theme` | `fetchy` | `fetchy`, `fetchy-light`, `nord`, `dracula`, `gruvbox`, `solarized-dark`, `solarized-light`, `catppuccin-mocha`, `tokyo-night`, `monokai` |
 | `video.quality` | `best` | `best`, `2160p`, `1440p`, `1080p`, `720p`, `480p`, `worst` |
 | `video.container` | `mp4` | `mp4`, `mkv`, `auto` |
 | `audio.format` | `best` | `best`, `mp3`, `m4a`, `opus`, `flac`, `wav` |

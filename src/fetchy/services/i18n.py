@@ -212,8 +212,6 @@ _RU: dict[str, str] = {
     ),
     "Could not check for updates: {error}": "Не удалось проверить обновления: {error}",
     "{summary} Current version: {version}": "{summary} Текущая версия: {version}",
-    "Settings are not editable yet": "Настройки пока не редактируются",
-    "Editing settings arrives in a later milestone.": "Редактирование появится позже.",
     "Interface": "Интерфейс",
     "Language": "Язык",
     "Theme": "Тема",
@@ -223,15 +221,40 @@ _RU: dict[str, str] = {
     "Fetchy Dark": "Fetchy тёмная",
     "Fetchy Light": "Fetchy светлая",
     "Nord": "Nord",
+    "Dracula": "Dracula",
+    "Gruvbox Dark": "Gruvbox тёмная",
+    "Solarized Dark": "Solarized тёмная",
+    "Solarized Light": "Solarized светлая",
+    "Catppuccin Mocha": "Catppuccin Mocha",
+    "Tokyo Night": "Tokyo Night",
+    "Monokai": "Monokai",
     "Maximum concurrent downloads": "Максимум одновременных загрузок",
     "Existing files": "Существующие файлы",
     "Skip existing files": "Пропускать существующие файлы",
     "Overwrite existing files": "Перезаписывать существующие файлы",
+    "File naming": "Имя файла",
+    "Build the filename from fields or edit the template manually.": (
+        "Соберите имя из полей или отредактируйте шаблон вручную."
+    ),
     "Cookies": "Cookies",
     "Cookies file": "Файл cookies",
     "Cookies from browser": "Cookies из браузера",
     "No browser cookies": "Не использовать cookies браузера",
-    "Tools": "Инструменты",
+    "External tools": "Внешние программы",
+    "Fetchy uses your installed yt-dlp and ffmpeg. Leave a path empty to detect the executable automatically.": (
+        "Fetchy использует установленные yt-dlp и ffmpeg. Оставьте путь пустым, "
+        "чтобы находить программу автоматически."
+    ),
+    "yt-dlp executable": "Программа yt-dlp",
+    "ffmpeg executable": "Программа ffmpeg",
+    "Auto-detect": "Определить автоматически",
+    "Formats": "Форматы",
+    "{count} formats ({video} video, {audio} audio)": (
+        "Форматов: {count} (видео — {video}, аудио — {audio})"
+    ),
+    "No format details reported": "Данные о форматах не получены",
+    "Specific audio format": "Конкретный аудиоформат",
+    "Best available audio": "Лучшее доступное аудио",
     "Save settings": "Сохранить настройки",
     "The cookies file does not exist.": "Файл cookies не найден.",
     "Choose an existing cookies file or disable cookies.": (

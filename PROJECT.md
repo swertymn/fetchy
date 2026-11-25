@@ -119,7 +119,8 @@ The user should be able to complete a normal download without visiting Settings.
 - Filename template with a visual builder.
 - Existing-file policy: skip (default) or explicit overwrite.
 - Interface language: automatic from the system locale, English, or Russian.
-- Theme selection: `fetchy`, `fetchy-light`, or `nord`.
+- Theme selection: `fetchy`, `fetchy-light`, `nord`, `dracula`, `gruvbox`,
+  `solarized-dark`, `solarized-light`, `catppuccin-mocha`, `tokyo-night`, `monokai`.
 - Cookies from a file or a browser; the sources are mutually exclusive.
 - yt-dlp and ffmpeg executable paths (auto-detect by default).
 - Reset settings with confirmation.
@@ -186,7 +187,7 @@ restart; theme changes apply immediately.
 | Formatting/linting | Ruff |
 | Packaging | `pyproject.toml`, installable package and console entry point |
 | Interface language | Lightweight English-keyed dictionaries with locale auto-detection |
-| Themes | Built-in Textual themes (`fetchy`, `fetchy-light`, `nord`) |
+| Themes | Ten built-in Textual themes, including light and dark palettes |
 | Playlists | Per-entry tasks after explicit selection |
 | Distribution | Bash installer/uninstaller with distro detection and dry-run |
 | Platform priority | Linux-first, portable core |

@@ -5,9 +5,10 @@ from __future__ import annotations
 from dataclasses import replace
 from pathlib import Path
 
-from fetchy.config.defaults import CONFIG_VERSION, default_settings
+from fetchy.config.defaults import CONFIG_VERSION, THEMES, default_settings
 from fetchy.config.manager import load_settings, save_settings
 from fetchy.domain.enums import ExistingFilePolicy
+from fetchy.ui.themes import THEMES as BUILT_IN_THEMES
 
 
 def test_missing_file_uses_defaults(tmp_path: Path) -> None:
@@ -16,6 +17,11 @@ def test_missing_file_uses_defaults(tmp_path: Path) -> None:
     assert result.settings == default_settings()
     assert result.error is None
     assert result.warnings == ()
+
+
+def test_every_configured_theme_is_registered() -> None:
+    assert set(THEMES) == set(BUILT_IN_THEMES)
+    assert len(THEMES) >= 10
 
 
 def test_settings_round_trip(tmp_path: Path) -> None:

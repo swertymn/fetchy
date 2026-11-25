@@ -25,18 +25,25 @@ Navigation Tab {
 }
 
 Navigation Tab.-active {
-    color: $foreground;
-    text-style: bold;
-}
-
-Navigation:focus Tab.-active {
     color: $background;
     background: $primary;
     text-style: bold;
 }
 
+Navigation:focus Tab.-active {
+    color: $background;
+    background: $accent;
+    text-style: bold;
+}
+
 Navigation Tab:hover {
     color: $foreground;
+    background: $panel;
+}
+
+Navigation Tab.-active:hover {
+    color: $background;
+    background: $primary;
 }
 
 #content {
@@ -156,6 +163,39 @@ EmptyState {
     color: $warning;
 }
 
+#playlist-selection {
+    width: 100%;
+    height: auto;
+    margin-top: 1;
+}
+
+#playlist-search {
+    width: 100%;
+}
+
+#playlist-list {
+    width: 100%;
+    height: 10;
+    min-height: 5;
+    border: solid $panel;
+}
+
+#playlist-bulk-actions,
+#playlist-start-actions {
+    height: auto;
+    margin-top: 1;
+}
+
+#playlist-bulk-actions Button,
+#playlist-start-actions Button {
+    margin-right: 1;
+}
+
+#playlist-selected-count {
+    height: auto;
+    padding-top: 1;
+}
+
 .download-note {
     padding-top: 1;
 }
@@ -194,6 +234,36 @@ EmptyState {
 #settings-actions {
     height: auto;
     margin-top: 2;
+}
+
+#filename-builder {
+    width: 100%;
+    height: auto;
+}
+
+#filename-add-row,
+#filename-order-actions {
+    height: auto;
+}
+
+#filename-add-row Select {
+    width: 1fr;
+}
+
+#filename-tokens {
+    width: 100%;
+    height: 6;
+    min-height: 3;
+    border: solid $panel;
+}
+
+#filename-manual {
+    width: 100%;
+}
+
+#filename-preview {
+    height: auto;
+    padding-top: 1;
 }
 
 #update-actions {
