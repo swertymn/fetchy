@@ -7,19 +7,21 @@ from textual.containers import Horizontal, Vertical
 from textual.widgets import Button, Static
 
 from fetchy.domain.enums import ContentKind
-from fetchy.domain.models import MediaInfo
+from fetchy.domain.models import AppSettings, MediaInfo
 from fetchy.ui.formatting import (
     format_content_kind,
     format_duration,
     format_upload_date,
 )
+from fetchy.ui.widgets.download_setup import DownloadSetup
 
 
 class MediaSummaryView(Vertical):
-    """Displays inspected metadata and keeps its state inside the Dashboard tab."""
+    """Displays inspected metadata and the download setup for the Dashboard."""
 
-    def __init__(self) -> None:
+    def __init__(self, settings: AppSettings) -> None:
         super().__init__(id="summary-view")
+        self._setup = DownloadSetup(settings)
 
     def compose(self) -> ComposeResult:
         yield Static("Media details", classes="screen-title")
@@ -49,23 +51,14 @@ class MediaSummaryView(Vertical):
             yield Static("Thumbnail", classes="info-label")
             yield Static("", id="media-thumbnail", classes="info-value", markup=False)
 
-        yield Static(
-            "",
-            id="media-playlist-note",
-            classes="playlist-note",
-            markup=False,
-        )
-        yield Static(
-            "Download setup is not available in this build yet.",
-            classes="muted download-note",
-        )
         with Horizontal(id="summary-actions"):
             yield Button("Back", id="back-button")
+
+        yield self._setup
 
     def show_media(self, media: MediaInfo) -> None:
         """Populate the panel with inspected metadata."""
         is_video = media.content_kind is ContentKind.VIDEO
-        is_playlist = media.content_kind is ContentKind.PLAYLIST
 
         self.query_one("#media-title", Static).update(media.title or "Untitled")
         self.query_one("#media-uploader", Static).update(media.uploader or "Unknown")
@@ -78,10 +71,4 @@ class MediaSummaryView(Vertical):
         self.query_one("#media-duration-row").display = is_video
         self.query_one("#media-uploaded-row").display = is_video
         self.query_one("#media-thumbnail-row").display = media.thumbnail_url is not None
-        note = self.query_one("#media-playlist-note", Static)
-        note.display = is_playlist
-        if is_playlist:
-            note.update(
-                "Playlist detected. Fetchy will not download all items automatically; "
-                "you will choose what to download in the next step."
-            )
+        self._setup.set_media(media)

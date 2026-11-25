@@ -6,7 +6,77 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
-from fetchy.domain.enums import ContentKind
+from fetchy.domain.enums import (
+    AudioFormat,
+    ContentKind,
+    DownloadState,
+    MediaMode,
+    VideoContainer,
+    VideoQuality,
+)
+
+
+@dataclass(frozen=True, slots=True)
+class DownloadOptions:
+    """Validated choices for one download."""
+
+    mode: MediaMode
+    destination: Path
+    filename_template: str
+    video_quality: VideoQuality
+    video_container: VideoContainer
+    audio_format: AudioFormat
+    embed_metadata: bool
+    embed_thumbnail: bool
+    download_subtitles: bool
+    subtitle_languages: str = "en"
+
+    @property
+    def requires_ffmpeg(self) -> bool:
+        """Whether these options are expected to invoke ffmpeg."""
+        if self.mode is MediaMode.VIDEO:
+            return (
+                self.video_quality is not VideoQuality.LOWEST
+                or self.embed_metadata
+                or self.embed_thumbnail
+            )
+        return (
+            self.audio_format is not AudioFormat.BEST or self.embed_metadata or self.embed_thumbnail
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class DownloadProgress:
+    """Truthful progress fields parsed from yt-dlp; unknown values stay None."""
+
+    status: str | None = None
+    downloaded_bytes: int | None = None
+    total_bytes: int | None = None
+    total_is_estimate: bool = False
+    speed_bytes_per_second: float | None = None
+    eta_seconds: int | None = None
+
+    @property
+    def percent(self) -> float | None:
+        if self.downloaded_bytes is None or self.total_bytes is None:
+            return None
+        if self.total_bytes <= 0:
+            return None
+        return min(100.0, max(0.0, self.downloaded_bytes / self.total_bytes * 100.0))
+
+
+@dataclass(frozen=True, slots=True)
+class DownloadSnapshot:
+    """Current state shown on the Downloads screen."""
+
+    state: DownloadState
+    url: str
+    title: str | None = None
+    mode: MediaMode | None = None
+    progress: DownloadProgress | None = None
+    output_path: Path | None = None
+    error_summary: str | None = None
+    error_suggestion: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

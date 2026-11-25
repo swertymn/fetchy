@@ -58,19 +58,20 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` complete
 
 ## M4 — Download options and first successful download
 
-- [ ] Define typed `DownloadOptions` and enums for video/audio presets.
-- [ ] Implement centralized command/argument builder.
-- [ ] Add Video and Audio selection flows.
-- [ ] Add video quality presets and container preference.
-- [ ] Add audio format presets.
-- [ ] Add destination selection and filename template handling.
-- [ ] Add optional metadata, thumbnail, and subtitle choices.
-- [ ] Execute one download asynchronously.
-- [ ] Add progress parsing and completion/failure result handling.
-- [ ] Verify ffmpeg requirement behavior.
-- [ ] Add unit tests for argument construction and mocked process tests.
+- [x] Define typed `DownloadOptions` and enums for video/audio presets.
+- [x] Implement centralized command/argument builder.
+- [x] Add Video and Audio selection flows.
+- [x] Add video quality presets and container preference.
+- [x] Add audio format presets.
+- [x] Add destination selection and filename template handling.
+- [x] Add optional metadata, thumbnail, and subtitle choices.
+- [x] Execute one download asynchronously.
+- [x] Add progress parsing and completion/failure result handling.
+- [x] Verify ffmpeg requirement behavior.
+- [x] Add unit tests for argument construction and mocked process tests.
 
 **Exit criteria:** one video and one audio download can be started from the UI; the UI remains responsive and reports truthful status.
+**Status:** complete. Playlist downloads remain explicitly blocked until a dedicated selection flow is implemented.
 
 ## M5 — Task manager and queue
 
@@ -105,6 +106,7 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` complete
 - [ ] Improve narrow-terminal behavior.
 - [ ] Review key bindings and focus behavior.
 - [ ] Ensure playlist actions are explicit and safe.
+- [ ] Implement an explicit playlist download mode instead of blocking playlist downloads.
 - [ ] Add user documentation and troubleshooting guide.
 
 **Exit criteria:** common and failure workflows are understandable and robust.

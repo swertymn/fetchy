@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from dataclasses import replace
 from datetime import date
 from importlib.metadata import entry_points
 from pathlib import Path
@@ -10,16 +11,20 @@ from typing import Any
 
 import pytest
 from textual.screen import Screen
-from textual.widgets import Button, Header, Input, Static, Tab
+from textual.widgets import Button, Header, Input, RadioButton, Static, Tab
 
 from fetchy import __version__
 from fetchy.app import FetchyApp
-from fetchy.domain.enums import ContentKind
+from fetchy.core.downloader import DownloadResult, ProgressCallback
+from fetchy.domain.enums import ContentKind, DownloadState, MediaMode
 from fetchy.domain.errors import ClipboardError, InspectionError
 from fetchy.domain.models import (
     AppSettings,
     DependencyReport,
     DependencyStatus,
+    DownloadOptions,
+    DownloadProgress,
+    DownloadSnapshot,
     MediaInfo,
     PlaylistInfo,
 )
@@ -424,9 +429,11 @@ async def test_playlist_summary_is_explicit(monkeypatch: pytest.MonkeyPatch) -> 
 
         assert isinstance(app.screen, DashboardScreen)
         assert app.screen.query_one("#summary-view").display
-        note = app.screen.query_one("#media-playlist-note", Static)
+        note = app.screen.query_one("#playlist-download-note", Static)
         assert note.display
         assert "Playlist detected" in str(note.render())
+        start = app.screen.query_one("#start-button", Button)
+        assert start.disabled
 
 
 async def test_inspection_error_is_shown_inline(
@@ -559,6 +566,302 @@ async def test_loading_state_is_visible(monkeypatch: pytest.MonkeyPatch) -> None
         await pilot.pause()
         assert isinstance(app.screen, DashboardScreen)
         assert app.screen.query_one("#summary-view").display
+
+
+async def test_download_setup_switches_between_video_and_audio(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def fake_inspection(url: str, executable: str) -> MediaInfo:
+        return FAKE_MEDIA
+
+    monkeypatch.setattr("fetchy.app.inspect_url", fake_inspection)
+    app = FetchyApp()
+
+    async with app.run_test(size=(100, 40)) as pilot:
+        input_widget = app.screen.query_one("#url-input", Input)
+        input_widget.value = FAKE_MEDIA.url
+        input_widget.focus()
+        await pilot.press("enter")
+        await pilot.pause()
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+
+        assert app.screen.query_one("#video-options").display
+        assert not app.screen.query_one("#audio-options").display
+
+        await pilot.click("#mode-audio")
+        await pilot.pause()
+
+        assert not app.screen.query_one("#video-options").display
+        assert app.screen.query_one("#audio-options").display
+        assert app.screen.query_one("#mode-audio", RadioButton).value
+
+
+async def test_start_video_download_shows_progress_on_downloads(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    captured: list[tuple[str, DownloadOptions]] = []
+
+    async def fake_inspection(url: str, executable: str) -> MediaInfo:
+        return FAKE_MEDIA
+
+    async def fake_download(
+        url: str,
+        options: DownloadOptions,
+        executable: str,
+        *,
+        progress_callback: ProgressCallback | None = None,
+        max_stderr_bytes: int = 65536,
+    ) -> DownloadResult:
+        captured.append((url, options))
+        callback = progress_callback
+        if callback is not None:
+            callback(
+                DownloadProgress(
+                    status="downloading",
+                    downloaded_bytes=512,
+                    total_bytes=1024,
+                    speed_bytes_per_second=2048.0,
+                    eta_seconds=3,
+                )
+            )
+            callback(
+                DownloadProgress(
+                    status="finished",
+                    downloaded_bytes=1024,
+                    total_bytes=1024,
+                )
+            )
+        return DownloadResult(
+            returncode=0,
+            output_path=tmp_path / "media" / "result.mp4",
+            stderr="",
+        )
+
+    monkeypatch.setattr("fetchy.app.inspect_url", fake_inspection)
+    monkeypatch.setattr("fetchy.app.download_media", fake_download)
+    app = FetchyApp()
+
+    async with app.run_test(size=(100, 40)) as pilot:
+        input_widget = app.screen.query_one("#url-input", Input)
+        input_widget.value = FAKE_MEDIA.url
+        input_widget.focus()
+        await pilot.press("enter")
+        await pilot.pause()
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+
+        app.screen.query_one("#destination-input", Input).value = str(tmp_path / "media")
+        start = app.screen.query_one("#start-button", Button)
+        start.focus()
+        await pilot.press("enter")
+        await pilot.pause()
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+
+        assert isinstance(app.screen, DownloadsScreen)
+        snapshot = app.download_snapshot
+        assert snapshot is not None
+        assert snapshot.state is DownloadState.COMPLETED
+        assert snapshot.output_path == tmp_path / "media" / "result.mp4"
+        assert captured
+
+        bar = app.screen.query_one("#download-bar", Static)
+        assert "100.0%" in str(bar.render())
+        path = app.screen.query_one("#download-path", Static)
+        assert "result.mp4" in str(path.render())
+
+
+async def test_audio_mode_passes_audio_options(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    captured: list[DownloadOptions] = []
+
+    async def fake_inspection(url: str, executable: str) -> MediaInfo:
+        return FAKE_MEDIA
+
+    async def fake_download(
+        url: str,
+        options: DownloadOptions,
+        executable: str,
+        *,
+        progress_callback: ProgressCallback | None = None,
+        max_stderr_bytes: int = 65536,
+    ) -> DownloadResult:
+        captured.append(options)
+        return DownloadResult(
+            returncode=0,
+            output_path=tmp_path / "media" / "result.m4a",
+            stderr="",
+        )
+
+    monkeypatch.setattr("fetchy.app.inspect_url", fake_inspection)
+    monkeypatch.setattr("fetchy.app.download_media", fake_download)
+    app = FetchyApp()
+
+    async with app.run_test(size=(100, 40)) as pilot:
+        input_widget = app.screen.query_one("#url-input", Input)
+        input_widget.value = FAKE_MEDIA.url
+        input_widget.focus()
+        await pilot.press("enter")
+        await pilot.pause()
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+
+        await pilot.click("#mode-audio")
+        await pilot.pause()
+        app.screen.query_one("#destination-input", Input).value = str(tmp_path / "media")
+        start = app.screen.query_one("#start-button", Button)
+        start.focus()
+        await pilot.press("enter")
+        await pilot.pause()
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+
+        assert app.download_snapshot is not None
+        assert app.download_snapshot.mode is MediaMode.AUDIO
+        assert captured
+        assert captured[0].mode is MediaMode.AUDIO
+
+
+async def test_missing_ffmpeg_fails_without_starting_download(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    called = False
+
+    async def fake_inspection(url: str, executable: str) -> MediaInfo:
+        return FAKE_MEDIA
+
+    async def fake_download(
+        url: str,
+        options: DownloadOptions,
+        executable: str,
+        *,
+        progress_callback: ProgressCallback | None = None,
+        max_stderr_bytes: int = 65536,
+    ) -> DownloadResult:
+        nonlocal called
+        called = True
+        return DownloadResult(0, None, "")
+
+    monkeypatch.setattr("fetchy.app.inspect_url", fake_inspection)
+    monkeypatch.setattr("fetchy.app.download_media", fake_download)
+    app = FetchyApp()
+
+    async with app.run_test(size=(100, 40)) as pilot:
+        input_widget = app.screen.query_one("#url-input", Input)
+        input_widget.value = FAKE_MEDIA.url
+        input_widget.focus()
+        await pilot.press("enter")
+        await pilot.pause()
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+
+        app.dependency_report = replace(
+            FAKE_REPORT,
+            ffmpeg=DependencyStatus(
+                name="ffmpeg",
+                available=False,
+                detail="Install ffmpeg.",
+            ),
+        )
+        app.screen.query_one("#destination-input", Input).value = str(tmp_path / "media")
+        start = app.screen.query_one("#start-button", Button)
+        start.focus()
+        await pilot.press("enter")
+        await pilot.pause()
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+
+        assert isinstance(app.screen, DownloadsScreen)
+        assert app.download_snapshot is not None
+        assert app.download_snapshot.state is DownloadState.FAILED
+        assert not called
+        error = app.screen.query_one("#download-error", Static)
+        assert "ffmpeg" in str(error.render()).lower()
+
+
+async def test_downloads_screen_renders_live_snapshot_updates() -> None:
+    app = FetchyApp()
+
+    async with app.run_test() as pilot:
+        await pilot.press("2")
+        await pilot.pause()
+        assert app.screen.query_one("#download-empty").display
+
+        app.download_snapshot = DownloadSnapshot(
+            state=DownloadState.DOWNLOADING,
+            url="https://www.youtube.com/watch?v=abc",
+            title="Test download",
+            mode=MediaMode.VIDEO,
+            progress=DownloadProgress(
+                downloaded_bytes=512,
+                total_bytes=1024,
+                speed_bytes_per_second=2048.0,
+                eta_seconds=3,
+            ),
+        )
+        await pilot.pause()
+
+        assert not app.screen.query_one("#download-empty").display
+        bar = app.screen.query_one("#download-bar", Static)
+        assert "50.0%" in str(bar.render())
+        stats = app.screen.query_one("#download-stats", Static)
+        assert "Speed" in str(stats.render())
+        note = app.screen.query_one("#download-note", Static)
+        assert "quitting stops" in str(note.render())
+
+        app.download_snapshot = DownloadSnapshot(
+            state=DownloadState.COMPLETED,
+            url="https://www.youtube.com/watch?v=abc",
+            title="Test download",
+            output_path=Path("/tmp/media/video.mp4"),
+        )
+        await pilot.pause()
+
+        path = app.screen.query_one("#download-path", Static)
+        assert "/tmp/media/video.mp4" in str(path.render())
+
+        app.download_snapshot = DownloadSnapshot(
+            state=DownloadState.FAILED,
+            url="https://www.youtube.com/watch?v=abc",
+            title="Test download",
+            error_summary="The download failed.",
+            error_suggestion="Try again.",
+        )
+        await pilot.pause()
+
+        error = app.screen.query_one("#download-error", Static)
+        assert "The download failed." in str(error.render())
+
+
+async def test_invalid_destination_is_shown_in_download_setup(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def fake_inspection(url: str, executable: str) -> MediaInfo:
+        return FAKE_MEDIA
+
+    monkeypatch.setattr("fetchy.app.inspect_url", fake_inspection)
+    app = FetchyApp()
+
+    async with app.run_test(size=(100, 40)) as pilot:
+        input_widget = app.screen.query_one("#url-input", Input)
+        input_widget.value = FAKE_MEDIA.url
+        input_widget.focus()
+        await pilot.press("enter")
+        await pilot.pause()
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+
+        app.screen.query_one("#destination-input", Input).value = "relative/path"
+        start = app.screen.query_one("#start-button", Button)
+        start.focus()
+        await pilot.press("enter")
+        await pilot.pause()
+
+        status = app.screen.query_one("#download-setup-status", Static)
+        assert "absolute path" in str(status.render()).lower()
+        assert isinstance(app.screen, DashboardScreen)
 
 
 def test_console_entry_point_is_registered() -> None:

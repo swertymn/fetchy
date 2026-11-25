@@ -2,8 +2,25 @@
 
 from __future__ import annotations
 
+from fetchy.core.progress_parser import PATH_TEMPLATE, PROGRESS_TEMPLATE
+from fetchy.domain.enums import (
+    AudioFormat,
+    MediaMode,
+    VideoContainer,
+    VideoQuality,
+)
+from fetchy.domain.models import DownloadOptions
+
 INSPECT_TIMEOUT_SECONDS = 20.0
 MAX_METADATA_BYTES = 2_000_000
+
+_VIDEO_HEIGHTS = {
+    VideoQuality.UHD_2160: 2160,
+    VideoQuality.QHD_1440: 1440,
+    VideoQuality.FHD_1080: 1080,
+    VideoQuality.HD_720: 720,
+    VideoQuality.SD_480: 480,
+}
 
 
 def build_inspect_command(executable: str, url: str) -> list[str]:
@@ -19,3 +36,77 @@ def build_inspect_command(executable: str, url: str) -> list[str]:
         "15",
         url,
     ]
+
+
+def build_download_command(executable: str, url: str, options: DownloadOptions) -> list[str]:
+    """Build a single-media download invocation as an argument list."""
+    output_template = options.destination / options.filename_template
+    arguments = [
+        executable,
+        "--ignore-config",
+        "--no-playlist",
+        "--no-overwrites",
+        "--newline",
+        "--progress",
+        "--progress-delta",
+        "0.5",
+        "--color",
+        "never",
+        "--progress-template",
+        PROGRESS_TEMPLATE,
+        "--print",
+        PATH_TEMPLATE,
+        "--no-simulate",
+        "-o",
+        str(output_template),
+    ]
+
+    if options.mode is MediaMode.VIDEO:
+        arguments.extend(_video_arguments(options))
+    else:
+        arguments.extend(_audio_arguments(options))
+
+    if options.embed_metadata:
+        arguments.append("--embed-metadata")
+    if options.embed_thumbnail:
+        arguments.append("--embed-thumbnail")
+    if options.download_subtitles:
+        arguments.extend(["--write-subs", "--sub-langs", options.subtitle_languages])
+
+    arguments.append(url)
+    return arguments
+
+
+def _video_arguments(options: DownloadOptions) -> list[str]:
+    quality = options.video_quality
+    if quality is VideoQuality.BEST:
+        selector = "bv*+ba/b"
+    elif quality is VideoQuality.LOWEST:
+        selector = "w"
+    else:
+        height = _VIDEO_HEIGHTS[quality]
+        selector = f"bv*[height<={height}]+ba/b[height<={height}]/b[height<={height}]"
+
+    sort = "res,fps"
+    arguments = ["-f", selector, "-S", sort]
+    if options.video_container is VideoContainer.MP4:
+        arguments[3] = f"{sort},ext:mp4:m4a"
+        arguments.extend(["--merge-output-format", "mp4"])
+    elif options.video_container is VideoContainer.MKV:
+        arguments.extend(["--merge-output-format", "mkv"])
+    return arguments
+
+
+def _audio_arguments(options: DownloadOptions) -> list[str]:
+    arguments = ["-f", "ba/b"]
+    if options.audio_format is not AudioFormat.BEST:
+        arguments.extend(
+            [
+                "-x",
+                "--audio-format",
+                options.audio_format.value,
+                "--audio-quality",
+                "0",
+            ]
+        )
+    return arguments

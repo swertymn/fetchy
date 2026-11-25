@@ -51,7 +51,7 @@ ffmpeg_path = ""
 |---|---|---|
 | `general.download_directory` | `~/Downloads/Fetchy` | Absolute path or a path starting with `~` |
 | `general.max_concurrent_downloads` | `2` | Integer from 1 to 8 |
-| `general.filename_template` | `%(title)s [%(id)s].%(ext)s` | Non-empty, no line breaks |
+| `general.filename_template` | `%(title)s [%(id)s].%(ext)s` | Non-empty, flat filename (no folders), no line breaks |
 | `video.quality` | `best` | `best`, `2160p`, `1440p`, `1080p`, `720p`, `480p`, `worst` |
 | `video.container` | `mp4` | `mp4`, `mkv`, `auto` |
 | `audio.format` | `best` | `best`, `mp3`, `m4a`, `opus`, `flac`, `wav` |

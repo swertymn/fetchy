@@ -160,6 +160,53 @@ EmptyState {
     padding-top: 1;
 }
 
+#download-setup {
+    width: 100%;
+    height: auto;
+    margin-top: 1;
+}
+
+.field-label {
+    padding-top: 1;
+    color: $text-muted;
+}
+
+#download-setup Select {
+    width: 100%;
+}
+
+#destination-input,
+#filename-input,
+#subtitle-languages {
+    width: 100%;
+}
+
+#video-options,
+#audio-options {
+    height: auto;
+}
+
+#download-actions {
+    height: auto;
+    margin-top: 2;
+}
+
+#download-details {
+    height: auto;
+}
+
+#download-bar {
+    padding-top: 1;
+    color: $primary;
+}
+
+#download-stats,
+#download-path,
+#download-error,
+#download-note {
+    padding-top: 1;
+}
+
 .info-row {
     height: auto;
 }

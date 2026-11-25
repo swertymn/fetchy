@@ -33,3 +33,13 @@ class ClipboardError(FetchyError):
         self.summary = summary
         self.suggestion = suggestion
         self.detail = detail
+
+
+class DownloadError(FetchyError):
+    """A download could not be started or completed."""
+
+    def __init__(self, summary: str, *, suggestion: str = "", detail: str = "") -> None:
+        super().__init__(summary)
+        self.summary = summary
+        self.suggestion = suggestion
+        self.detail = detail

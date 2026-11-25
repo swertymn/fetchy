@@ -10,8 +10,8 @@ from textual.widgets import Static
 class EmptyState(Vertical):
     """A short, honest explanation of why a screen is empty."""
 
-    def __init__(self, title: str, message: str, hint: str = "") -> None:
-        super().__init__(classes="empty-state")
+    def __init__(self, title: str, message: str, hint: str = "", *, id: str | None = None) -> None:
+        super().__init__(id=id, classes="empty-state")
         self._title = title
         self._message = message
         self._hint = hint

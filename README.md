@@ -9,9 +9,9 @@ Fetchy is an interface and task manager around yt-dlp; it does not download medi
 ## Status
 
 Early development. **M0 — repository and development foundation**, **M1 — UI
-skeleton and navigation**, **M2 — configuration and dependency diagnostics**, and
-**M3 — URL inspection** are complete. The next milestone is M4, download options and
-the first successful download. Downloading is not implemented yet.
+skeleton and navigation**, **M2 — configuration and dependency diagnostics**,
+**M3 — URL inspection**, and **M4 — download options and first downloads** are
+complete. The next milestone is M5, the task manager and queue.
 
 See [ROADMAP.md](ROADMAP.md) for the implementation sequence,
 [docs/SPECIFICATION.md](docs/SPECIFICATION.md) for the product and technical
@@ -74,8 +74,29 @@ smaller than 50 x 12.
 
 The inspected result stays open in the Dashboard tab when you switch to another
 section and come back. Playlists are detected and shown with their item count.
-Fetchy never starts a whole playlist download automatically; download setup arrives in
-the next milestone.
+Downloading all playlist items is not available yet; inspect a single video link to
+download it.
+
+## Downloading
+
+After inspection, the Dashboard shows a download setup form:
+
+- **Mode:** Video or Audio.
+- **Video:** quality preset (best, 2160p, 1440p, 1080p, 720p, 480p, lowest) and
+  container preference (MP4, MKV, automatic). A preset is a maximum/preferred
+  resolution, not a guarantee that the source provides it.
+- **Audio:** best available without re-encoding, or MP3, M4A, Opus, FLAC, WAV.
+- **Save to** and **filename template** (flat filenames only; subfolders are not
+  allowed in the template).
+- **Extras:** embed metadata, embed thumbnail, subtitles with language codes.
+
+Press **Start download** and Fetchy switches to Downloads. Progress, speed, ETA,
+and the final path are shown only when yt-dlp provides them. Existing files are not
+overwritten. Quitting Fetchy stops the active download. Cancellation, retry, and the
+task queue arrive in M5.
+
+`ffmpeg` is checked before starting: options that require merging, conversion, or
+metadata/thumbnail embedding fail with a clear message when ffmpeg is unavailable.
 
 ## Configuration and diagnostics
 

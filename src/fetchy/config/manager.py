@@ -35,6 +35,8 @@ _TOML_ESCAPES = {
     "\r": "\\r",
 }
 
+_UNSAFE_FILENAME_CHARACTERS = frozenset({"/", "\\"})
+
 
 def load_settings(path: Path) -> SettingsLoadResult:
     """Read settings, falling back to safe defaults when the file is unusable."""
@@ -215,6 +217,9 @@ def _non_empty_string(
         return default
     if not isinstance(value, str) or not value.strip():
         warnings.append(f"{key} must be a non-empty string; using the default.")
+        return default
+    if any(character in _UNSAFE_FILENAME_CHARACTERS for character in value):
+        warnings.append(f"{key} must be a flat filename without folders; using the default.")
         return default
     if "\0" in value:
         warnings.append(f"{key} must not contain NUL characters; using the default.")

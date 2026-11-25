@@ -13,11 +13,12 @@ from textual.containers import Horizontal, Vertical
 from textual.widgets import Button, ContentSwitcher, Input, Static
 
 from fetchy.core.urls import validate_url
-from fetchy.domain.errors import ClipboardError, InspectionError, InvalidUrlError
+from fetchy.domain.errors import ClipboardError, DownloadError, InspectionError, InvalidUrlError
 from fetchy.domain.models import MediaInfo
 from fetchy.services.clipboard import read_clipboard_text
 from fetchy.ui.screens.base import FetchyScreen
 from fetchy.ui.widgets.dependency_summary import DependencySummary
+from fetchy.ui.widgets.download_setup import DownloadSetup
 from fetchy.ui.widgets.media_summary import MediaSummaryView
 
 IDLE_HINT = "Tab to the URL field, paste a link, then press Enter."
@@ -34,6 +35,7 @@ class DashboardScreen(FetchyScreen):
     def __init__(self) -> None:
         super().__init__()
         self._summary_visible = False
+        self._media: MediaInfo | None = None
 
     def compose_contents(self) -> ComposeResult:
         with ContentSwitcher(initial="inspect-view", id="dashboard-views"):
@@ -54,7 +56,7 @@ class DashboardScreen(FetchyScreen):
                     markup=False,
                 )
                 yield DependencySummary()
-            yield MediaSummaryView()
+            yield MediaSummaryView(self.fetchy_app.settings)
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
         if action == "show_inspector":
@@ -87,6 +89,8 @@ class DashboardScreen(FetchyScreen):
             self._paste_from_clipboard()
         elif event.button.id == "back-button":
             self.action_show_inspector()
+        elif event.button.id == "start-button":
+            self._start_download()
 
     def _begin_inspection(self) -> None:
         raw_url = self.query_one("#url-input", Input).value
@@ -124,12 +128,30 @@ class DashboardScreen(FetchyScreen):
             self._set_busy(False)
 
     def _show_summary(self, media: MediaInfo) -> None:
+        self._media = media
         self.query_one(MediaSummaryView).show_media(media)
         self.query_one(ContentSwitcher).current = "summary-view"
         self._summary_visible = True
         self.refresh_bindings()
         if self.is_mounted and self.app.screen is self:
             self.query_one("#back-button", Button).focus()
+
+    def _start_download(self) -> None:
+        if self._media is None:
+            return
+        setup = self.query_one(DownloadSetup)
+        setup.clear_error()
+        try:
+            options = setup.build_options()
+        except DownloadError as exc:
+            setup.show_error(exc)
+            return
+        try:
+            self.fetchy_app.start_download(self._media, options)
+        except DownloadError as exc:
+            setup.show_error(exc)
+            return
+        self.app.switch_screen("downloads")
 
     def _paste_from_clipboard(self) -> None:
         self.query_one("#paste-button", Button).disabled = True

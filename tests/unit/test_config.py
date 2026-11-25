@@ -132,6 +132,19 @@ something = "unknown"
     assert result.settings.max_concurrent_downloads == 3
 
 
+def test_filename_template_with_folders_falls_back(tmp_path: Path) -> None:
+    path = tmp_path / "config.toml"
+    path.write_text(
+        '[general]\nfilename_template = "subdir/%(title)s.%(ext)s"\n',
+        encoding="utf-8",
+    )
+
+    result = load_settings(path)
+
+    assert result.settings.filename_template == default_settings().filename_template
+    assert any("flat filename" in warning for warning in result.warnings)
+
+
 def test_tilde_in_download_directory_is_expanded(tmp_path: Path) -> None:
     path = tmp_path / "config.toml"
     path.write_text(
