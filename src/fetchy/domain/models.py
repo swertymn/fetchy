@@ -3,7 +3,34 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
+
+from fetchy.domain.enums import ContentKind
+
+
+@dataclass(frozen=True, slots=True)
+class PlaylistInfo:
+    """Metadata about a playlist or multi-video URL."""
+
+    id: str | None = None
+    title: str | None = None
+    entry_count: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class MediaInfo:
+    """Metadata fetched for a URL without downloading media."""
+
+    url: str
+    content_kind: ContentKind
+    webpage_url: str | None = None
+    title: str | None = None
+    uploader: str | None = None
+    duration_seconds: float | None = None
+    upload_date: date | None = None
+    thumbnail_url: str | None = None
+    playlist: PlaylistInfo | None = None
 
 
 @dataclass(frozen=True, slots=True)

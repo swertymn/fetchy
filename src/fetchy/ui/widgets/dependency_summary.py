@@ -34,9 +34,6 @@ class DependencySummary(Static):
             else:
                 text.append("not found", style=missing)
 
-        text.append("    ", style="dim")
-        text.append(
-            "See About for details." if report.all_available else "See About for setup.",
-            style="dim",
-        )
+        if not report.all_available:
+            text.append("    See About for setup.", style="dim")
         self.update(text)

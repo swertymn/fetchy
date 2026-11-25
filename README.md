@@ -9,9 +9,9 @@ Fetchy is an interface and task manager around yt-dlp; it does not download medi
 ## Status
 
 Early development. **M0 — repository and development foundation**, **M1 — UI
-skeleton and navigation**, and **M2 — configuration and dependency diagnostics** are
-complete. The next milestone is M3, URL inspection. Download workflows are not
-implemented yet.
+skeleton and navigation**, **M2 — configuration and dependency diagnostics**, and
+**M3 — URL inspection** are complete. The next milestone is M4, download options and
+the first successful download. Downloading is not implemented yet.
 
 See [ROADMAP.md](ROADMAP.md) for the implementation sequence,
 [docs/SPECIFICATION.md](docs/SPECIFICATION.md) for the product and technical
@@ -60,6 +60,18 @@ or `Ctrl+P`; Fetchy does not rely on them for its primary actions.
 The interface adapts to narrow terminals and shows a message when the terminal is
 smaller than 50 x 12.
 
+## Inspecting a link
+
+1. Press `Tab` to move focus from the navigation bar to the URL field.
+2. Paste a YouTube video or playlist link and press `Enter`, or activate **Inspect**.
+3. Fetchy reads metadata only — it does not download media — and opens a details screen
+   with title, uploader, duration, upload date, type, link, and thumbnail URL when
+   available.
+4. Press `Esc` to go back to the Dashboard.
+
+Playlists are detected and shown with their item count. Fetchy never starts a whole
+playlist download automatically. Download setup arrives in the next milestone.
+
 ## Configuration and diagnostics
 
 Fetchy reads an optional TOML file at `$XDG_CONFIG_HOME/fetchy/config.toml`
@@ -87,7 +99,8 @@ Apply formatting with `uv run ruff format .`.
 ```text
 src/fetchy/
 ├── app.py         root app, theme, global bindings, startup wiring
-├── domain/        typed models and domain errors
+├── domain/        typed models, enums, and domain errors
+├── core/          URL validation, process runner, yt-dlp arguments, inspection
 ├── config/        defaults, validation, TOML load/save
 ├── services/      XDG paths and dependency detection
 └── ui/

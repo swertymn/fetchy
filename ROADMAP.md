@@ -44,16 +44,17 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` complete
 
 ## M3 — URL inspection
 
-- [ ] Implement URL validation for HTTP(S) URLs.
-- [ ] Build a centralized safe subprocess runner.
-- [ ] Implement metadata-only yt-dlp invocation.
-- [ ] Parse metadata into a typed `MediaInfo`.
-- [ ] Display title, uploader, duration, thumbnail when available, and content kind.
-- [ ] Detect playlist URLs and require an explicit playlist decision.
-- [ ] Add loading, empty, and error states.
-- [ ] Test with mocked subprocess output; keep tests offline.
+- [x] Implement URL validation for HTTP(S) URLs.
+- [x] Build a centralized safe subprocess runner.
+- [x] Implement metadata-only yt-dlp invocation.
+- [x] Parse metadata into a typed `MediaInfo`.
+- [x] Display title, uploader, duration, thumbnail when available, and content kind.
+- [x] Detect playlist URLs and require an explicit playlist decision.
+- [x] Add loading, empty, and error states.
+- [x] Test with mocked subprocess output; keep tests offline.
 
 **Exit criteria:** user can inspect a supported YouTube URL and see useful metadata without downloading media.
+**Status:** complete.
 
 ## M4 — Download options and first successful download
 

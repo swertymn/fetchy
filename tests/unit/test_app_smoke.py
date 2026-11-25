@@ -2,17 +2,27 @@
 
 from __future__ import annotations
 
+import asyncio
+from datetime import date
 from importlib.metadata import entry_points
 from pathlib import Path
 from typing import Any
 
 import pytest
 from textual.screen import Screen
-from textual.widgets import Header, Static, Tab
+from textual.widgets import Button, Header, Input, Static, Tab
 
 from fetchy import __version__
 from fetchy.app import FetchyApp
-from fetchy.domain.models import AppSettings, DependencyReport, DependencyStatus
+from fetchy.domain.enums import ContentKind
+from fetchy.domain.errors import InspectionError
+from fetchy.domain.models import (
+    AppSettings,
+    DependencyReport,
+    DependencyStatus,
+    MediaInfo,
+    PlaylistInfo,
+)
 from fetchy.ui.screens import (
     AboutScreen,
     DashboardScreen,
@@ -20,6 +30,7 @@ from fetchy.ui.screens import (
     HistoryScreen,
     SettingsScreen,
 )
+from fetchy.ui.screens.media_summary import MediaSummaryScreen
 from fetchy.ui.widgets.empty_state import EmptyState
 from fetchy.ui.widgets.navigation import Navigation
 
@@ -36,6 +47,26 @@ FAKE_REPORT = DependencyReport(
         path=Path("/usr/bin/ffmpeg"),
         version="7.1.1",
     ),
+)
+
+FAKE_MEDIA = MediaInfo(
+    url="https://www.youtube.com/watch?v=abc123",
+    content_kind=ContentKind.VIDEO,
+    webpage_url="https://www.youtube.com/watch?v=abc123",
+    title="A test video",
+    uploader="Test Channel",
+    duration_seconds=212,
+    upload_date=date(2024, 1, 2),
+    thumbnail_url="https://example.com/thumb.jpg",
+)
+
+FAKE_PLAYLIST = MediaInfo(
+    url="https://www.youtube.com/playlist?list=PL123",
+    content_kind=ContentKind.PLAYLIST,
+    webpage_url="https://www.youtube.com/playlist?list=PL123",
+    title="A test playlist",
+    uploader="Test Channel",
+    playlist=PlaylistInfo(id="PL123", title="A test playlist", entry_count=12),
 )
 
 SCREEN_KEYS: tuple[tuple[str, str, type[Screen[Any]]], ...] = (
@@ -146,7 +177,7 @@ async def test_placeholder_screens_show_empty_states() -> None:
     app = FetchyApp()
 
     async with app.run_test() as pilot:
-        for key in ("1", "2", "3", "4"):
+        for key in ("2", "3", "4"):
             await pilot.press(key)
             await pilot.pause()
             assert app.screen.query_one(EmptyState)
@@ -259,6 +290,158 @@ async def test_dependency_check_failure_is_reported(monkeypatch: pytest.MonkeyPa
 
         summary = app.screen.query_one("#dependency-summary", Static)
         assert "not found" in str(summary.render())
+
+
+async def test_dashboard_has_url_input_and_inspect_button() -> None:
+    app = FetchyApp()
+
+    async with app.run_test() as pilot:
+        assert app.screen.query_one("#url-input", Input)
+        assert app.screen.query_one("#inspect-button", Button)
+        await pilot.pause()
+
+
+async def test_empty_url_shows_a_validation_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def unexpected_inspection(url: str, executable: str) -> MediaInfo:
+        raise AssertionError("inspection must not run for an empty URL")
+
+    monkeypatch.setattr("fetchy.app.inspect_url", unexpected_inspection)
+    app = FetchyApp()
+
+    async with app.run_test() as pilot:
+        input_widget = app.screen.query_one("#url-input", Input)
+        input_widget.focus()
+        await pilot.press("enter")
+        await pilot.pause()
+
+        status = app.screen.query_one("#inspect-status", Static)
+        assert "Enter a URL" in str(status.render())
+
+
+async def test_invalid_url_shows_a_validation_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def unexpected_inspection(url: str, executable: str) -> MediaInfo:
+        raise AssertionError("inspection must not run for an invalid URL")
+
+    monkeypatch.setattr("fetchy.app.inspect_url", unexpected_inspection)
+    app = FetchyApp()
+
+    async with app.run_test() as pilot:
+        input_widget = app.screen.query_one("#url-input", Input)
+        input_widget.value = "ftp://example.com/video"
+        input_widget.focus()
+        await pilot.press("enter")
+        await pilot.pause()
+
+        status = app.screen.query_one("#inspect-status", Static)
+        assert "http" in str(status.render()).lower()
+
+
+async def test_successful_inspection_opens_media_summary(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def fake_inspection(url: str, executable: str) -> MediaInfo:
+        assert url == FAKE_MEDIA.url
+        assert executable == "/usr/bin/yt-dlp"
+        return FAKE_MEDIA
+
+    monkeypatch.setattr("fetchy.app.inspect_url", fake_inspection)
+    app = FetchyApp()
+
+    async with app.run_test() as pilot:
+        input_widget = app.screen.query_one("#url-input", Input)
+        input_widget.value = FAKE_MEDIA.url
+        input_widget.focus()
+        await pilot.press("enter")
+        await pilot.pause()
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+
+        assert isinstance(app.screen, MediaSummaryScreen)
+        title = app.screen.query_one(".media-title", Static)
+        assert str(title.render()) == "A test video"
+
+        await pilot.press("escape")
+        await pilot.pause()
+        assert isinstance(app.screen, DashboardScreen)
+        status = app.screen.query_one("#inspect-status", Static)
+        assert "Tab to the URL field" in str(status.render())
+
+
+async def test_playlist_summary_is_explicit(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def fake_inspection(url: str, executable: str) -> MediaInfo:
+        return FAKE_PLAYLIST
+
+    monkeypatch.setattr("fetchy.app.inspect_url", fake_inspection)
+    app = FetchyApp()
+
+    async with app.run_test() as pilot:
+        input_widget = app.screen.query_one("#url-input", Input)
+        input_widget.value = FAKE_PLAYLIST.url
+        input_widget.focus()
+        await pilot.press("enter")
+        await pilot.pause()
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+
+        assert isinstance(app.screen, MediaSummaryScreen)
+        note = app.screen.query_one(".playlist-note", Static)
+        assert "Playlist detected" in str(note.render())
+
+
+async def test_inspection_error_is_shown_inline(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def failing_inspection(url: str, executable: str) -> MediaInfo:
+        raise InspectionError(
+            "This video is private.",
+            suggestion="Try a public video.",
+        )
+
+    monkeypatch.setattr("fetchy.app.inspect_url", failing_inspection)
+    app = FetchyApp()
+
+    async with app.run_test() as pilot:
+        input_widget = app.screen.query_one("#url-input", Input)
+        input_widget.value = "https://www.youtube.com/watch?v=private"
+        input_widget.focus()
+        await pilot.press("enter")
+        await pilot.pause()
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+
+        assert isinstance(app.screen, DashboardScreen)
+        status = app.screen.query_one("#inspect-status", Static)
+        text = str(status.render())
+        assert "private" in text.lower()
+        assert "Try a public video" in text
+        assert status.has_class("inspect-error")
+
+
+async def test_loading_state_is_visible(monkeypatch: pytest.MonkeyPatch) -> None:
+    release = asyncio.Event()
+
+    async def slow_inspection(url: str, executable: str) -> MediaInfo:
+        await release.wait()
+        return FAKE_MEDIA
+
+    monkeypatch.setattr("fetchy.app.inspect_url", slow_inspection)
+    app = FetchyApp()
+
+    async with app.run_test() as pilot:
+        input_widget = app.screen.query_one("#url-input", Input)
+        input_widget.value = FAKE_MEDIA.url
+        input_widget.focus()
+        await pilot.press("enter")
+        await pilot.pause()
+
+        status = app.screen.query_one("#inspect-status", Static)
+        assert "Inspecting" in str(status.render())
+        assert input_widget.disabled
+
+        release.set()
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+        assert isinstance(app.screen, MediaSummaryScreen)
 
 
 def test_console_entry_point_is_registered() -> None:

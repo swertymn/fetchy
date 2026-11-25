@@ -14,7 +14,9 @@ from textual.theme import Theme
 
 from fetchy import installed_version
 from fetchy.config.manager import load_settings
-from fetchy.domain.models import DependencyReport, DependencyStatus
+from fetchy.core.url_inspector import inspect_url
+from fetchy.domain.errors import InspectionError
+from fetchy.domain.models import DependencyReport, DependencyStatus, MediaInfo
 from fetchy.services.dependencies import detect_dependencies
 from fetchy.services.platform import AppPaths
 from fetchy.ui.screens import (
@@ -102,6 +104,18 @@ class FetchyApp(App[None]):
                     )
                 self.dependency_report = report
             return report
+
+    async def inspect_media(self, url: str) -> MediaInfo:
+        """Inspect a URL through the detected yt-dlp executable."""
+        report = await self.ensure_dependency_report()
+        yt_dlp = report.yt_dlp
+        if not yt_dlp.available or yt_dlp.path is None:
+            raise InspectionError(
+                "yt-dlp is not available.",
+                suggestion=yt_dlp.detail
+                or "Install yt-dlp or set tools.yt_dlp_path in config.toml.",
+            )
+        return await inspect_url(url, str(yt_dlp.path))
 
 
 def main() -> None:
