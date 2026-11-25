@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 from textual.screen import Screen
-from textual.widgets import Static, Tab
+from textual.widgets import Header, Static, Tab
 
 from fetchy import __version__
 from fetchy.app import FetchyApp
@@ -39,6 +39,20 @@ async def test_app_starts_on_dashboard() -> None:
         assert app.theme == "fetchy"
         assert isinstance(app.screen, DashboardScreen)
         assert app.screen.query_one(Navigation).active == "dashboard"
+
+
+async def test_header_is_static_and_does_not_expand() -> None:
+    app = FetchyApp()
+
+    async with app.run_test() as pilot:
+        header = app.screen.query_one("#app-header")
+        height = header.size.height
+
+        await pilot.click("#app-header")
+        await pilot.pause()
+
+        assert header.size.height == height
+        assert not app.screen.query(Header)
 
 
 async def test_navigation_stays_in_sync_when_returning_to_cached_screen() -> None:

@@ -51,12 +51,14 @@ class FetchyApp(App[None]):
         "about": AboutScreen,
     }
     BINDINGS: ClassVar[list[BindingType]] = [
-        Binding("q", "quit", "Quit", priority=True),
+        Binding("f10", "quit", "Quit", key_display="F10", priority=True),
         Binding("1", "switch_screen('dashboard')", "Dashboard"),
         Binding("2", "switch_screen('downloads')", "Downloads"),
         Binding("3", "switch_screen('history')", "History"),
         Binding("4", "switch_screen('settings')", "Settings"),
         Binding("5", "switch_screen('about')", "About"),
+        Binding("0", "quit", "Quit", show=False, priority=True),
+        Binding("q", "quit", "Quit", show=False, priority=True),
         Binding("ctrl+q", "quit", "Quit", show=False, priority=True),
         Binding("ctrl+c", "quit", "Quit", show=False, priority=True),
     ]

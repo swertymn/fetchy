@@ -6,8 +6,9 @@ from textual import events
 from textual.app import ComposeResult
 from textual.containers import Container
 from textual.screen import Screen
-from textual.widgets import Footer, Header, Static
+from textual.widgets import Footer, Static
 
+from fetchy.ui.widgets.header import AppHeader
 from fetchy.ui.widgets.navigation import Navigation
 
 MIN_WIDTH = 50
@@ -21,7 +22,7 @@ class FetchyScreen(Screen[None]):
     NAV_ID = ""
 
     def compose(self) -> ComposeResult:
-        yield Header()
+        yield AppHeader()
         yield Navigation(active=self.NAV_ID)
         with Container(id="content"):
             yield from self.compose_contents()
