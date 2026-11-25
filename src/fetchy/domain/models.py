@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from datetime import date
+from dataclasses import dataclass, field
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 from fetchy.domain.enums import (
     AudioFormat,
     ContentKind,
-    DownloadState,
     MediaMode,
+    TaskState,
     VideoContainer,
     VideoQuality,
 )
@@ -66,17 +66,22 @@ class DownloadProgress:
 
 
 @dataclass(frozen=True, slots=True)
-class DownloadSnapshot:
-    """Current state shown on the Downloads screen."""
+class DownloadTask:
+    """One queued or active download with a stable identity and options snapshot."""
 
-    state: DownloadState
+    id: str
     url: str
-    title: str | None = None
-    mode: MediaMode | None = None
+    title: str | None
+    mode: MediaMode
+    options: DownloadOptions
+    state: TaskState
     progress: DownloadProgress | None = None
     output_path: Path | None = None
     error_summary: str | None = None
     error_suggestion: str | None = None
+    created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)

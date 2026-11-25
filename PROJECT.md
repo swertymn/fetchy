@@ -241,6 +241,10 @@ Failure/cancellation paths:
 - `FAILED` and `CANCELLED` may be retried by creating a new attempt or resetting a task according to a clearly defined policy.
 - Invalid transitions must be rejected or logged, not silently accepted.
 
+Fetchy retries by creating a new task with a new stable ID and the same request
+options. The previous attempt remains in the task list, which keeps retry history
+unambiguous for the later SQLite history milestone.
+
 Progress fields should be optional. Unknown values remain unknown; never show fake zero speed or fabricated ETA.
 
 ## 11. Configuration and filesystem locations

@@ -214,6 +214,39 @@ EmptyState {
     border: solid $panel;
 }
 
+#task-view {
+    height: auto;
+}
+
+#task-table {
+    height: 8;
+}
+
+#task-title {
+    padding-top: 1;
+}
+
+#task-bar {
+    padding-top: 1;
+    color: $primary;
+}
+
+#task-stats,
+#task-result,
+#task-error,
+#task-note {
+    padding-top: 1;
+}
+
+#task-actions {
+    height: auto;
+    margin-top: 1;
+}
+
+#task-actions Button {
+    margin-right: 1;
+}
+
 .info-row {
     height: auto;
 }

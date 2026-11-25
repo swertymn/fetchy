@@ -4,15 +4,15 @@ from __future__ import annotations
 
 from datetime import date
 
-from fetchy.domain.enums import ContentKind, DownloadState
+from fetchy.domain.enums import ContentKind, TaskState
 from fetchy.domain.models import MediaInfo
 
 _STATE_LABELS = {
-    DownloadState.STARTING: "Starting",
-    DownloadState.DOWNLOADING: "Downloading",
-    DownloadState.COMPLETED: "Completed",
-    DownloadState.FAILED: "Failed",
-    DownloadState.CANCELLED: "Cancelled",
+    TaskState.QUEUED: "Queued",
+    TaskState.DOWNLOADING: "Downloading",
+    TaskState.COMPLETED: "Completed",
+    TaskState.FAILED: "Failed",
+    TaskState.CANCELLED: "Cancelled",
 }
 
 
@@ -42,7 +42,7 @@ def format_content_kind(media: MediaInfo) -> str:
     return "Video"
 
 
-def format_download_state(state: DownloadState) -> str:
+def format_download_state(state: TaskState) -> str:
     return _STATE_LABELS[state]
 
 

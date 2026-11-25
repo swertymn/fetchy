@@ -10,8 +10,9 @@ Fetchy is an interface and task manager around yt-dlp; it does not download medi
 
 Early development. **M0 — repository and development foundation**, **M1 — UI
 skeleton and navigation**, **M2 — configuration and dependency diagnostics**,
-**M3 — URL inspection**, and **M4 — download options and first downloads** are
-complete. The next milestone is M5, the task manager and queue.
+**M3 — URL inspection**, **M4 — download options and first downloads**, and
+**M5 — task manager and queue** are complete. The next milestone is M6, SQLite
+history.
 
 See [ROADMAP.md](ROADMAP.md) for the implementation sequence,
 [docs/SPECIFICATION.md](docs/SPECIFICATION.md) for the product and technical
@@ -48,6 +49,7 @@ Press `F10` to quit.
 | Key | Action |
 |---|---|
 | `1`–`6` | Open Dashboard, Downloads, History, Settings, About, or Debug |
+| `c` / `r` | Cancel or retry the selected task on Downloads |
 | `Tab` / `Shift+Tab` | Move focus between the navigation bar and content |
 | `←` / `→` | Move between sections when the navigation bar is focused |
 | `F10` | Quit |
@@ -92,8 +94,18 @@ After inspection, the Dashboard shows a download setup form:
 
 Press **Start download** and Fetchy switches to Downloads. Progress, speed, ETA,
 and the final path are shown only when yt-dlp provides them. Existing files are not
-overwritten. Quitting Fetchy stops the active download. Cancellation, retry, and the
-task queue arrive in M5.
+overwritten.
+
+Downloads are queued. The concurrency limit comes from
+`general.max_concurrent_downloads` in the configuration (default 2, range 1–8).
+The Downloads screen shows queued, active, and finished tasks:
+
+- select a task with the arrow keys and read its details below the table;
+- **Cancel** (`c`) removes a queued task or terminates an active download;
+- **Retry** (`r`) starts a failed or cancelled task again as a new attempt.
+
+Quitting Fetchy cancels active and queued downloads; there are no detached
+background processes. History persistence arrives in M6.
 
 `ffmpeg` is checked before starting: options that require merging, conversion, or
 metadata/thumbnail embedding fail with a clear message when ffmpeg is unavailable.

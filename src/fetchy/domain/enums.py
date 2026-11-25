@@ -50,10 +50,10 @@ class AudioFormat(StrEnum):
     WAV = "wav"
 
 
-class DownloadState(StrEnum):
-    """Lifecycle of the single download supported in this milestone."""
+class TaskState(StrEnum):
+    """Lifecycle of a queued download task."""
 
-    STARTING = "starting"
+    QUEUED = "queued"
     DOWNLOADING = "downloading"
     COMPLETED = "completed"
     FAILED = "failed"

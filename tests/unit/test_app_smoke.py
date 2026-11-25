@@ -17,7 +17,14 @@ from textual.widgets import Button, Header, Input, RadioButton, RichLog, Static,
 from fetchy import __version__
 from fetchy.app import FetchyApp
 from fetchy.core.downloader import DownloadResult, ProgressCallback
-from fetchy.domain.enums import ContentKind, DownloadState, MediaMode
+from fetchy.domain.enums import (
+    AudioFormat,
+    ContentKind,
+    MediaMode,
+    TaskState,
+    VideoContainer,
+    VideoQuality,
+)
 from fetchy.domain.errors import ClipboardError, InspectionError
 from fetchy.domain.models import (
     AppSettings,
@@ -25,7 +32,7 @@ from fetchy.domain.models import (
     DependencyStatus,
     DownloadOptions,
     DownloadProgress,
-    DownloadSnapshot,
+    DownloadTask,
     MediaInfo,
     PlaylistInfo,
 )
@@ -75,6 +82,42 @@ FAKE_PLAYLIST = MediaInfo(
     playlist=PlaylistInfo(id="PL123", title="A test playlist", entry_count=12),
 )
 
+FAKE_OPTIONS = DownloadOptions(
+    mode=MediaMode.VIDEO,
+    destination=Path("/tmp/fetchy-tests"),
+    filename_template="%(title)s.%(ext)s",
+    video_quality=VideoQuality.LOWEST,
+    video_container=VideoContainer.AUTO,
+    audio_format=AudioFormat.BEST,
+    embed_metadata=False,
+    embed_thumbnail=False,
+    download_subtitles=False,
+)
+
+
+def _fake_task(
+    *,
+    task_id: str = "task-1",
+    state: TaskState,
+    progress: DownloadProgress | None = None,
+    output_path: Path | None = None,
+    error_summary: str | None = None,
+    error_suggestion: str | None = None,
+) -> DownloadTask:
+    return DownloadTask(
+        id=task_id,
+        url="https://www.youtube.com/watch?v=abc",
+        title="Test download",
+        mode=MediaMode.VIDEO,
+        options=FAKE_OPTIONS,
+        state=state,
+        progress=progress,
+        output_path=output_path,
+        error_summary=error_summary,
+        error_suggestion=error_suggestion,
+    )
+
+
 SCREEN_KEYS: tuple[tuple[str, str, type[Screen[Any]]], ...] = (
     ("1", "dashboard", DashboardScreen),
     ("2", "downloads", DownloadsScreen),
@@ -106,6 +149,7 @@ async def test_app_starts_on_dashboard() -> None:
         assert app.theme == "fetchy"
         assert isinstance(app.screen, DashboardScreen)
         assert app.screen.query_one(Navigation).active == "dashboard"
+        assert app.task_manager.max_concurrent == app.settings.max_concurrent_downloads
 
 
 async def test_header_is_static_and_does_not_expand() -> None:
@@ -682,19 +726,20 @@ async def test_start_video_download_shows_progress_on_downloads(
         start.focus()
         await pilot.press("enter")
         await pilot.pause()
-        await app.workers.wait_for_complete()
+        await app.task_manager.wait_for_idle()
         await pilot.pause()
 
         assert isinstance(app.screen, DownloadsScreen)
-        snapshot = app.download_snapshot
-        assert snapshot is not None
-        assert snapshot.state is DownloadState.COMPLETED
-        assert snapshot.output_path == tmp_path / "media" / "result.mp4"
+        tasks = app.tasks_snapshot
+        assert len(tasks) == 1
+        task = tasks[0]
+        assert task.state is TaskState.COMPLETED
+        assert task.output_path == tmp_path / "media" / "result.mp4"
         assert captured
 
-        bar = app.screen.query_one("#download-bar", Static)
+        bar = app.screen.query_one("#task-bar", Static)
         assert "100.0%" in str(bar.render())
-        path = app.screen.query_one("#download-path", Static)
+        path = app.screen.query_one("#task-result", Static)
         assert "result.mp4" in str(path.render())
 
 
@@ -744,11 +789,11 @@ async def test_audio_mode_passes_audio_options(
         start.focus()
         await pilot.press("enter")
         await pilot.pause()
-        await app.workers.wait_for_complete()
+        await app.task_manager.wait_for_idle()
         await pilot.pause()
 
-        assert app.download_snapshot is not None
-        assert app.download_snapshot.mode is MediaMode.AUDIO
+        assert app.tasks_snapshot
+        assert app.tasks_snapshot[0].mode is MediaMode.AUDIO
         assert captured
         assert captured[0].mode is MediaMode.AUDIO
 
@@ -802,69 +847,76 @@ async def test_missing_ffmpeg_fails_without_starting_download(
         start.focus()
         await pilot.press("enter")
         await pilot.pause()
-        await app.workers.wait_for_complete()
+        await app.task_manager.wait_for_idle()
         await pilot.pause()
 
         assert isinstance(app.screen, DownloadsScreen)
-        assert app.download_snapshot is not None
-        assert app.download_snapshot.state is DownloadState.FAILED
+        assert app.tasks_snapshot
+        assert app.tasks_snapshot[0].state is TaskState.FAILED
         assert not called
-        error = app.screen.query_one("#download-error", Static)
+        error = app.screen.query_one("#task-error", Static)
         assert "ffmpeg" in str(error.render()).lower()
 
 
-async def test_downloads_screen_renders_live_snapshot_updates() -> None:
+async def test_downloads_screen_renders_task_updates() -> None:
     app = FetchyApp()
 
     async with app.run_test() as pilot:
         await pilot.press("2")
         await pilot.pause()
-        assert app.screen.query_one("#download-empty").display
+        assert app.screen.query_one("#tasks-empty").display
 
-        app.download_snapshot = DownloadSnapshot(
-            state=DownloadState.DOWNLOADING,
-            url="https://www.youtube.com/watch?v=abc",
-            title="Test download",
-            mode=MediaMode.VIDEO,
-            progress=DownloadProgress(
-                downloaded_bytes=512,
-                total_bytes=1024,
-                speed_bytes_per_second=2048.0,
-                eta_seconds=3,
+        app.tasks_snapshot = (
+            _fake_task(
+                state=TaskState.DOWNLOADING,
+                progress=DownloadProgress(
+                    downloaded_bytes=512,
+                    total_bytes=1024,
+                    speed_bytes_per_second=2048.0,
+                    eta_seconds=3,
+                ),
             ),
         )
         await pilot.pause()
 
-        assert not app.screen.query_one("#download-empty").display
-        bar = app.screen.query_one("#download-bar", Static)
+        assert not app.screen.query_one("#tasks-empty").display
+        bar = app.screen.query_one("#task-bar", Static)
         assert "50.0%" in str(bar.render())
-        stats = app.screen.query_one("#download-stats", Static)
+        stats = app.screen.query_one("#task-stats", Static)
         assert "Speed" in str(stats.render())
-        note = app.screen.query_one("#download-note", Static)
-        assert "quitting stops" in str(note.render())
+        note = app.screen.query_one("#task-note", Static)
+        assert "Quitting Fetchy" in str(note.render())
 
-        app.download_snapshot = DownloadSnapshot(
-            state=DownloadState.COMPLETED,
-            url="https://www.youtube.com/watch?v=abc",
-            title="Test download",
-            output_path=Path("/tmp/media/video.mp4"),
+        app.tasks_snapshot = (
+            _fake_task(
+                state=TaskState.COMPLETED,
+                progress=DownloadProgress(
+                    downloaded_bytes=1024,
+                    total_bytes=1024,
+                ),
+                output_path=Path("/tmp/media/video.mp4"),
+            ),
         )
         await pilot.pause()
 
-        path = app.screen.query_one("#download-path", Static)
-        assert "/tmp/media/video.mp4" in str(path.render())
+        result = app.screen.query_one("#task-result", Static)
+        assert "/tmp/media/video.mp4" in str(result.render())
 
-        app.download_snapshot = DownloadSnapshot(
-            state=DownloadState.FAILED,
-            url="https://www.youtube.com/watch?v=abc",
-            title="Test download",
-            error_summary="The download failed.",
-            error_suggestion="Try again.",
+        app.tasks_snapshot = (
+            _fake_task(
+                state=TaskState.FAILED,
+                error_summary="The download failed.",
+                error_suggestion="Try again.",
+            ),
         )
         await pilot.pause()
 
-        error = app.screen.query_one("#download-error", Static)
+        error = app.screen.query_one("#task-error", Static)
         assert "The download failed." in str(error.render())
+        retry = app.screen.query_one("#retry-button", Button)
+        assert not retry.disabled
+        cancel = app.screen.query_one("#cancel-button", Button)
+        assert cancel.disabled
 
 
 async def test_invalid_destination_is_shown_in_download_setup(
@@ -917,6 +969,165 @@ async def test_debug_screen_shows_ytdlp_and_ffmpeg_logs() -> None:
 
         path = app.screen.query_one("#debug-path", Static)
         assert str(app.paths.log_file) in str(path.render())
+
+
+async def test_cancel_running_download_from_downloads(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    started = asyncio.Event()
+
+    async def fake_inspection(
+        url: str, executable: str, *, logger: logging.Logger | None = None
+    ) -> MediaInfo:
+        return FAKE_MEDIA
+
+    async def fake_download(
+        url: str,
+        options: DownloadOptions,
+        executable: str,
+        *,
+        progress_callback: ProgressCallback | None = None,
+        max_stderr_bytes: int = 65536,
+        logger: logging.Logger | None = None,
+    ) -> DownloadResult:
+        started.set()
+        await asyncio.Event().wait()
+        raise AssertionError("unreachable")
+
+    monkeypatch.setattr("fetchy.app.inspect_url", fake_inspection)
+    monkeypatch.setattr("fetchy.app.download_media", fake_download)
+    app = FetchyApp()
+
+    async with app.run_test(size=(100, 40)) as pilot:
+        input_widget = app.screen.query_one("#url-input", Input)
+        input_widget.value = FAKE_MEDIA.url
+        input_widget.focus()
+        await pilot.press("enter")
+        await pilot.pause()
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+
+        app.screen.query_one("#destination-input", Input).value = str(tmp_path / "media")
+        start = app.screen.query_one("#start-button", Button)
+        start.focus()
+        await pilot.press("enter")
+        await asyncio.wait_for(started.wait(), timeout=3)
+        await pilot.pause()
+
+        assert isinstance(app.screen, DownloadsScreen)
+        assert app.tasks_snapshot[0].state is TaskState.DOWNLOADING
+
+        await pilot.click("#cancel-button")
+        await app.task_manager.wait_for_idle()
+        await pilot.pause()
+
+        task_id = app.tasks_snapshot[0].id
+        cancelled = app.task_manager.get(task_id)
+        assert cancelled is not None
+        assert cancelled.state is TaskState.CANCELLED
+        meta = app.screen.query_one("#task-meta", Static)
+        assert "Cancelled" in str(meta.render())
+
+
+async def test_retry_failed_download_from_downloads(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    attempts = 0
+
+    async def fake_inspection(
+        url: str, executable: str, *, logger: logging.Logger | None = None
+    ) -> MediaInfo:
+        return FAKE_MEDIA
+
+    async def fake_download(
+        url: str,
+        options: DownloadOptions,
+        executable: str,
+        *,
+        progress_callback: ProgressCallback | None = None,
+        max_stderr_bytes: int = 65536,
+        logger: logging.Logger | None = None,
+    ) -> DownloadResult:
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            return DownloadResult(1, None, "ERROR: Requested format is not available")
+        return DownloadResult(0, tmp_path / "media" / "retried.mp4", "")
+
+    monkeypatch.setattr("fetchy.app.inspect_url", fake_inspection)
+    monkeypatch.setattr("fetchy.app.download_media", fake_download)
+    app = FetchyApp()
+
+    async with app.run_test(size=(100, 40)) as pilot:
+        input_widget = app.screen.query_one("#url-input", Input)
+        input_widget.value = FAKE_MEDIA.url
+        input_widget.focus()
+        await pilot.press("enter")
+        await pilot.pause()
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+
+        app.screen.query_one("#destination-input", Input).value = str(tmp_path / "media")
+        start = app.screen.query_one("#start-button", Button)
+        start.focus()
+        await pilot.press("enter")
+        await pilot.pause()
+        await app.task_manager.wait_for_idle()
+        await pilot.pause()
+
+        assert app.tasks_snapshot[0].state is TaskState.FAILED
+
+        await pilot.click("#retry-button")
+        await pilot.pause()
+        await app.task_manager.wait_for_idle()
+        await pilot.pause()
+
+        assert len(app.tasks_snapshot) == 2
+        assert app.tasks_snapshot[0].state is TaskState.FAILED
+        assert app.tasks_snapshot[1].state is TaskState.COMPLETED
+        assert attempts == 2
+
+
+async def test_quitting_cancels_active_downloads(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    started = asyncio.Event()
+
+    async def fake_download(
+        url: str,
+        options: DownloadOptions,
+        executable: str,
+        *,
+        progress_callback: ProgressCallback | None = None,
+        max_stderr_bytes: int = 65536,
+        logger: logging.Logger | None = None,
+    ) -> DownloadResult:
+        started.set()
+        await asyncio.Event().wait()
+        raise AssertionError("unreachable")
+
+    monkeypatch.setattr("fetchy.app.download_media", fake_download)
+    app = FetchyApp()
+    options = replace(
+        FAKE_OPTIONS,
+        destination=tmp_path / "media",
+        video_quality=VideoQuality.LOWEST,
+        video_container=VideoContainer.AUTO,
+        embed_metadata=False,
+        embed_thumbnail=False,
+    )
+
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        await app.workers.wait_for_complete()
+        task = app.start_download(FAKE_MEDIA, options)
+        await asyncio.wait_for(started.wait(), timeout=3)
+
+        await app.action_quit()
+
+        cancelled = app.task_manager.get(task.id)
+        assert cancelled is not None
+        assert cancelled.state is TaskState.CANCELLED
 
 
 def test_console_entry_point_is_registered() -> None:

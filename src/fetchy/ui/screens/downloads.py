@@ -1,16 +1,20 @@
-"""The Downloads screen: state and truthful progress for the active download."""
+"""Downloads screen: queued and active tasks with cancel/retry actions."""
 
 from __future__ import annotations
+
+from typing import ClassVar
 
 from rich.style import Style
 from rich.text import Text
 from textual import events
 from textual.app import ComposeResult
-from textual.containers import Vertical
-from textual.widgets import Static
+from textual.binding import Binding, BindingType
+from textual.containers import Horizontal, Vertical
+from textual.widgets import Button, DataTable, Static
 
-from fetchy.domain.enums import DownloadState
-from fetchy.domain.models import DownloadSnapshot
+from fetchy.domain.enums import TaskState
+from fetchy.domain.errors import DownloadError
+from fetchy.domain.models import DownloadTask
 from fetchy.ui.formatting import (
     format_bytes,
     format_download_state,
@@ -21,12 +25,23 @@ from fetchy.ui.screens.base import FetchyScreen
 from fetchy.ui.widgets.empty_state import EmptyState
 
 _BAR_WIDTH = 30
+_ACTIVE_STATES = {TaskState.QUEUED, TaskState.DOWNLOADING}
+_RETRYABLE_STATES = {TaskState.FAILED, TaskState.CANCELLED}
 
 
 class DownloadsScreen(FetchyScreen):
-    """Shows the single active/completed download for this milestone."""
+    """Shows queued, active, and finished download tasks."""
 
     NAV_ID = "downloads"
+    BINDINGS: ClassVar[list[BindingType]] = [
+        Binding("c", "cancel_task", "Cancel"),
+        Binding("r", "retry_task", "Retry"),
+    ]
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._selected_task_id: str | None = None
+        self._known_task_ids: set[str] = set()
 
     def compose_contents(self) -> ComposeResult:
         yield Static("Downloads", classes="screen-title")
@@ -34,122 +49,234 @@ class DownloadsScreen(FetchyScreen):
             "No downloads yet",
             "Downloads you start will appear here with progress, speed, and status.",
             "Nothing is downloading right now.",
-            id="download-empty",
+            id="tasks-empty",
         )
-        with Vertical(id="download-details"):
-            yield Static("", id="download-title", classes="media-title", markup=False)
-            yield Static("", id="download-meta", classes="muted", markup=False)
-            yield Static("", id="download-bar", markup=False)
-            yield Static("", id="download-stats", classes="muted", markup=False)
-            yield Static("", id="download-path", classes="muted", markup=False)
-            yield Static("", id="download-error", classes="warning", markup=False)
-            yield Static("", id="download-note", classes="muted", markup=False)
+        with Vertical(id="task-view"):
+            yield DataTable(id="task-table", cursor_type="row")
+            yield Static("", id="task-title", classes="media-title", markup=False)
+            yield Static("", id="task-meta", classes="muted", markup=False)
+            yield Static("", id="task-bar", markup=False)
+            yield Static("", id="task-stats", classes="muted", markup=False)
+            yield Static("", id="task-result", classes="muted", markup=False)
+            yield Static("", id="task-error", classes="warning", markup=False)
+            with Horizontal(id="task-actions"):
+                yield Button("Cancel", id="cancel-button")
+                yield Button("Retry", id="retry-button")
+            yield Static(
+                "Quitting Fetchy cancels active and queued downloads.",
+                id="task-note",
+                classes="muted",
+            )
 
     def on_mount(self) -> None:
+        table = self.query_one("#task-table", DataTable)
+        table.add_column("Title", key="title")
+        table.add_column("State", key="state")
+        table.add_column("Progress", key="progress")
+        table.add_column("Speed", key="speed")
         self.watch(
             self.fetchy_app,
-            "download_snapshot",
-            self._on_snapshot_changed,
+            "tasks_snapshot",
+            self._on_tasks_changed,
             init=False,
         )
-        self._render_snapshot(self.fetchy_app.download_snapshot)
+        self._render_tasks(self.fetchy_app.tasks_snapshot)
 
     def on_screen_resume(self, event: events.ScreenResume) -> None:
         super().on_screen_resume(event)
-        self._render_snapshot(self.fetchy_app.download_snapshot)
+        self._render_tasks(self.fetchy_app.tasks_snapshot)
 
-    def _on_snapshot_changed(
-        self, old: DownloadSnapshot | None, new: DownloadSnapshot | None
+    def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
+        task = self._selected_task()
+        if action == "cancel_task":
+            return task is not None and task.state in _ACTIVE_STATES
+        if action == "retry_task":
+            return task is not None and task.state in _RETRYABLE_STATES
+        return True
+
+    def on_data_table_row_highlighted(self, event: DataTable.RowHighlighted) -> None:
+        value = event.row_key.value
+        if value is not None:
+            self._selected_task_id = value
+            self._render_selected_task()
+
+    async def on_button_pressed(self, event: Button.Pressed) -> None:
+        if event.button.id == "cancel-button":
+            await self.action_cancel_task()
+        elif event.button.id == "retry-button":
+            self.action_retry_task()
+
+    async def action_cancel_task(self) -> None:
+        task = self._selected_task()
+        if task is None or task.state not in _ACTIVE_STATES:
+            return
+        try:
+            await self.fetchy_app.task_manager.cancel(task.id)
+        except DownloadError as exc:
+            self.notify(exc.summary, severity="warning")
+
+    def action_retry_task(self) -> None:
+        task = self._selected_task()
+        if task is None or task.state not in _RETRYABLE_STATES:
+            return
+        try:
+            retried = self.fetchy_app.task_manager.retry(task.id)
+        except DownloadError as exc:
+            self.notify(exc.summary, severity="warning")
+            return
+        self._selected_task_id = retried.id
+        self._render_tasks(self.fetchy_app.tasks_snapshot)
+        table = self.query_one("#task-table", DataTable)
+        table.move_cursor(row=table.get_row_index(retried.id))
+
+    def _on_tasks_changed(
+        self, old: tuple[DownloadTask, ...], new: tuple[DownloadTask, ...]
     ) -> None:
-        self._render_snapshot(new)
+        self._render_tasks(new)
 
-    def _render_snapshot(self, snapshot: DownloadSnapshot | None) -> None:
-        empty = self.query_one("#download-empty", EmptyState)
-        details = self.query_one("#download-details", Vertical)
-        if snapshot is None:
+    def _selected_task(self) -> DownloadTask | None:
+        if self._selected_task_id is None:
+            return None
+        for task in self.fetchy_app.tasks_snapshot:
+            if task.id == self._selected_task_id:
+                return task
+        return None
+
+    def _render_tasks(self, tasks: tuple[DownloadTask, ...]) -> None:
+        empty = self.query_one("#tasks-empty", EmptyState)
+        view = self.query_one("#task-view", Vertical)
+        if not tasks:
             empty.display = True
-            details.display = False
+            view.display = False
+            self._selected_task_id = None
             return
 
         empty.display = False
-        details.display = True
+        view.display = True
+        table = self.query_one("#task-table", DataTable)
+        for task in tasks:
+            if task.id not in self._known_task_ids:
+                table.add_row(
+                    self._task_title(task),
+                    format_download_state(task.state),
+                    self._task_progress(task),
+                    self._task_speed(task),
+                    key=task.id,
+                )
+                self._known_task_ids.add(task.id)
+            else:
+                table.update_cell(task.id, "title", self._task_title(task))
+                table.update_cell(task.id, "state", format_download_state(task.state))
+                table.update_cell(task.id, "progress", self._task_progress(task))
+                table.update_cell(task.id, "speed", self._task_speed(task))
 
-        title = snapshot.title or snapshot.url
-        self.query_one("#download-title", Static).update(title)
+        task_ids = {task.id for task in tasks}
+        if self._selected_task_id not in task_ids:
+            self._selected_task_id = tasks[0].id
+            table.move_cursor(row=0)
+        self.query_one("#task-note").display = any(task.state in _ACTIVE_STATES for task in tasks)
+        self._render_selected_task()
 
-        theme = self.app.current_theme
-        state_styles = {
-            DownloadState.COMPLETED: Style(color=theme.success or "green", bold=True),
-            DownloadState.FAILED: Style(color=theme.error or "red", bold=True),
-            DownloadState.CANCELLED: Style(color=theme.warning or "yellow", bold=True),
-            DownloadState.DOWNLOADING: Style(color=theme.primary, bold=True),
-            DownloadState.STARTING: Style(color=theme.primary, bold=True),
-        }
+    def _render_selected_task(self) -> None:
+        task = self._selected_task()
+        if task is None:
+            return
+        self.query_one("#task-title", Static).update(task.title or task.url)
+
         meta = Text()
-        if snapshot.mode is not None:
-            meta.append(snapshot.mode.value.capitalize(), style="dim")
-            meta.append("  |  ", style="dim")
+        meta.append(task.mode.value.capitalize(), style="dim")
+        meta.append("  |  ", style="dim")
         meta.append(
-            format_download_state(snapshot.state),
-            style=state_styles[snapshot.state],
+            format_download_state(task.state),
+            style=self._state_style(task.state),
         )
-        self.query_one("#download-meta", Static).update(meta)
+        self.query_one("#task-meta", Static).update(meta)
 
-        progress = snapshot.progress
+        progress = task.progress
         percent = progress.percent if progress is not None else None
         if percent is not None:
             filled = round(percent / 100 * _BAR_WIDTH)
             suffix = " (estimated)" if progress is not None and progress.total_is_estimate else ""
             bar = f"[{'#' * filled}{'-' * (_BAR_WIDTH - filled)}] {percent:5.1f}%{suffix}"
-        elif snapshot.state in {DownloadState.STARTING, DownloadState.DOWNLOADING}:
+        elif task.state is TaskState.DOWNLOADING:
             bar = "Waiting for progress..."
         else:
             bar = ""
-        bar_widget = self.query_one("#download-bar", Static)
+        bar_widget = self.query_one("#task-bar", Static)
         bar_widget.update(bar)
         bar_widget.display = bool(bar)
 
-        stats_parts: list[str] = []
+        stats: list[str] = []
         if progress is not None:
             if progress.downloaded_bytes is not None:
                 downloaded = f"Downloaded {format_bytes(progress.downloaded_bytes)}"
                 if progress.total_bytes is not None:
                     total_label = "~" if progress.total_is_estimate else ""
                     downloaded += f" of {total_label}{format_bytes(progress.total_bytes)}"
-                stats_parts.append(downloaded)
+                stats.append(downloaded)
             if progress.speed_bytes_per_second is not None:
-                stats_parts.append(f"Speed {format_speed(progress.speed_bytes_per_second)}")
+                stats.append(f"Speed {format_speed(progress.speed_bytes_per_second)}")
             if progress.eta_seconds is not None:
-                stats_parts.append(f"ETA {format_eta(progress.eta_seconds)}")
-        stats_widget = self.query_one("#download-stats", Static)
-        stats_widget.update("  |  ".join(stats_parts))
-        stats_widget.display = bool(stats_parts)
+                stats.append(f"ETA {format_eta(progress.eta_seconds)}")
+        stats_widget = self.query_one("#task-stats", Static)
+        stats_widget.update("  |  ".join(stats))
+        stats_widget.display = bool(stats)
 
-        if snapshot.state is DownloadState.COMPLETED:
-            if snapshot.output_path is not None:
-                path_text = f"Saved to: {snapshot.output_path}"
-            else:
-                path_text = "The output path could not be determined."
+        if task.state is TaskState.COMPLETED:
+            result = (
+                f"Saved to: {task.output_path}"
+                if task.output_path is not None
+                else "The output path could not be determined."
+            )
+        elif task.state is TaskState.QUEUED:
+            result = "Waiting for a free download slot."
+        elif task.state is TaskState.CANCELLED:
+            result = "Cancelled."
         else:
-            path_text = ""
-        path_widget = self.query_one("#download-path", Static)
-        path_widget.update(path_text)
-        path_widget.display = bool(path_text)
+            result = ""
+        result_widget = self.query_one("#task-result", Static)
+        result_widget.update(result)
+        result_widget.display = bool(result)
 
-        if snapshot.state is DownloadState.FAILED:
-            error_text = snapshot.error_summary or "The download failed."
-            if snapshot.error_suggestion:
-                error_text += f"\n{snapshot.error_suggestion}"
+        if task.state is TaskState.FAILED:
+            error = task.error_summary or "The download failed."
+            if task.error_suggestion:
+                error += f"\n{task.error_suggestion}"
         else:
-            error_text = ""
-        error_widget = self.query_one("#download-error", Static)
-        error_widget.update(error_text)
-        error_widget.display = bool(error_text)
+            error = ""
+        error_widget = self.query_one("#task-error", Static)
+        error_widget.update(error)
+        error_widget.display = bool(error)
 
-        if snapshot.state in {DownloadState.STARTING, DownloadState.DOWNLOADING}:
-            note = "Keep Fetchy open; quitting stops the download."
-        else:
-            note = ""
-        note_widget = self.query_one("#download-note", Static)
-        note_widget.update(note)
-        note_widget.display = bool(note)
+        self.query_one("#cancel-button", Button).disabled = task.state not in _ACTIVE_STATES
+        self.query_one("#retry-button", Button).disabled = task.state not in _RETRYABLE_STATES
+        self.refresh_bindings()
+
+    def _state_style(self, state: TaskState) -> Style:
+        theme = self.app.current_theme
+        if state is TaskState.COMPLETED:
+            return Style(color=theme.success or "green", bold=True)
+        if state is TaskState.FAILED:
+            return Style(color=theme.error or "red", bold=True)
+        if state is TaskState.CANCELLED:
+            return Style(color=theme.warning or "yellow", bold=True)
+        if state is TaskState.QUEUED:
+            return Style(color=theme.warning or "yellow", bold=True)
+        return Style(color=theme.primary, bold=True)
+
+    def _task_title(self, task: DownloadTask) -> str:
+        title = task.title or task.url
+        return title if len(title) <= 40 else f"{title[:39]}…"
+
+    def _task_progress(self, task: DownloadTask) -> str:
+        percent = task.progress.percent if task.progress is not None else None
+        if percent is not None:
+            return f"{percent:.0f}%"
+        if task.state is TaskState.DOWNLOADING:
+            return "..."
+        return ""
+
+    def _task_speed(self, task: DownloadTask) -> str:
+        if task.progress is None or task.progress.speed_bytes_per_second is None:
+            return ""
+        return format_speed(task.progress.speed_bytes_per_second)
