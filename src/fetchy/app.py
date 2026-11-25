@@ -56,6 +56,7 @@ class FetchyApp(App[None]):
         Binding("4", "switch_screen('settings')", "Settings"),
         Binding("5", "switch_screen('about')", "About"),
         Binding("ctrl+q", "quit", "Quit", priority=True),
+        Binding("q", "quit", "Quit", show=False, priority=True),
     ]
 
     def __init__(self) -> None:

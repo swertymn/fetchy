@@ -25,7 +25,13 @@ Navigation Tab {
 }
 
 Navigation Tab.-active {
-    color: $primary;
+    color: $foreground;
+    text-style: bold;
+}
+
+Navigation:focus Tab.-active {
+    color: $background;
+    background: $primary;
     text-style: bold;
 }
 

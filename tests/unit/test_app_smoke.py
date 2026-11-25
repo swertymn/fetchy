@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 from textual.screen import Screen
-from textual.widgets import Static
+from textual.widgets import Static, Tab
 
 from fetchy import __version__
 from fetchy.app import FetchyApp
@@ -21,12 +21,12 @@ from fetchy.ui.screens import (
 from fetchy.ui.widgets.empty_state import EmptyState
 from fetchy.ui.widgets.navigation import Navigation
 
-SCREEN_KEYS: tuple[tuple[str, type[Screen[Any]]], ...] = (
-    ("1", DashboardScreen),
-    ("2", DownloadsScreen),
-    ("3", HistoryScreen),
-    ("4", SettingsScreen),
-    ("5", AboutScreen),
+SCREEN_KEYS: tuple[tuple[str, str, type[Screen[Any]]], ...] = (
+    ("1", "dashboard", DashboardScreen),
+    ("2", "downloads", DownloadsScreen),
+    ("3", "history", HistoryScreen),
+    ("4", "settings", SettingsScreen),
+    ("5", "about", AboutScreen),
 )
 
 
@@ -41,14 +41,35 @@ async def test_app_starts_on_dashboard() -> None:
         assert app.screen.query_one(Navigation).active == "dashboard"
 
 
-@pytest.mark.parametrize(("key", "screen_type"), SCREEN_KEYS)
-async def test_number_keys_switch_screens(key: str, screen_type: type[Screen[Any]]) -> None:
+async def test_navigation_stays_in_sync_when_returning_to_cached_screen() -> None:
+    app = FetchyApp()
+
+    async with app.run_test() as pilot:
+        navigation = app.screen.query_one(Navigation)
+        navigation.focus()
+
+        await pilot.press("right")
+        await pilot.pause()
+        assert isinstance(app.screen, DownloadsScreen)
+
+        await pilot.press("1")
+        await pilot.pause()
+        assert isinstance(app.screen, DashboardScreen)
+        assert app.screen.query_one(Navigation).active == "dashboard"
+
+
+@pytest.mark.parametrize(("key", "nav_id", "screen_type"), SCREEN_KEYS)
+async def test_number_keys_switch_screens(
+    key: str, nav_id: str, screen_type: type[Screen[Any]]
+) -> None:
     app = FetchyApp()
 
     async with app.run_test() as pilot:
         await pilot.press(key)
         await pilot.pause()
+
         assert isinstance(app.screen, screen_type)
+        assert app.screen.query_one(Navigation).active == nav_id
 
 
 async def test_navigation_tabs_follow_arrow_keys() -> None:
@@ -62,6 +83,20 @@ async def test_navigation_tabs_follow_arrow_keys() -> None:
 
         assert isinstance(app.screen, DownloadsScreen)
         assert app.screen.query_one(Navigation).active == "downloads"
+
+
+async def test_focused_active_tab_stays_readable() -> None:
+    app = FetchyApp()
+
+    async with app.run_test() as pilot:
+        navigation = app.screen.query_one(Navigation)
+        navigation.focus()
+        await pilot.pause()
+
+        tab = navigation.active_tab
+        assert isinstance(tab, Tab)
+        style = tab.rich_style
+        assert style.color != style.bgcolor
 
 
 async def test_placeholder_screens_show_empty_states() -> None:

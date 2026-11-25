@@ -35,6 +35,10 @@ class FetchyScreen(Screen[None]):
         """Yield the screen-specific content. Subclasses must override this method."""
         raise NotImplementedError
 
+    def on_screen_resume(self, event: events.ScreenResume) -> None:
+        """Sync the navigation state when a cached screen becomes current again."""
+        self.query_one(Navigation).sync_active(self.NAV_ID)
+
     def on_resize(self, event: events.Resize) -> None:
         self.set_class(
             event.size.width < MIN_WIDTH or event.size.height < MIN_HEIGHT,

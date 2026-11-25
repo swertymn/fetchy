@@ -30,3 +30,10 @@ class Navigation(Tabs):
             return
         self._active_screen = screen_id
         self.app.switch_screen(screen_id)
+
+    def sync_active(self, screen_id: str) -> None:
+        """Show the given screen as selected without triggering navigation."""
+        if self._active_screen == screen_id and self.active == screen_id:
+            return
+        self._active_screen = screen_id
+        self.active = screen_id
