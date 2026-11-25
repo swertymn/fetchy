@@ -8,10 +8,10 @@ Fetchy is an interface and task manager around yt-dlp; it does not download medi
 
 ## Status
 
-Early development. Fetchy is at release candidate **0.1.0rc1**. Milestones **M0–M8**
-are complete: the application shell, configuration and diagnostics, URL inspection,
-download presets and queueing, SQLite history, explicit playlist downloads, and release
-packaging.
+Fetchy is at release candidate **0.1.0rc1** with the post-MVP milestones **M9–M15**
+implemented: interface language and themes, filename builder, real format selection,
+playlist item selection, richer download/history cards, an active-download bar,
+yt-dlp update checking, and Linux installer/uninstaller scripts.
 
 See [ROADMAP.md](ROADMAP.md) for the implementation sequence,
 [docs/SPECIFICATION.md](docs/SPECIFICATION.md) for the product and technical
@@ -25,7 +25,36 @@ and [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md) for release notes.
 - `yt-dlp` and `ffmpeg` on `PATH` (or configured in `config.toml`) for downloads.
   Fetchy detects them and reports missing tools; it does not bundle them.
 
-## Setup
+## Installation
+
+The guided installer supports Arch Linux, Debian/Ubuntu/Linux Mint, Fedora,
+openSUSE, and Alpine Linux. It detects the distribution and package manager, checks
+Python 3.12+, `yt-dlp`, and `ffmpeg`, asks before installing missing system packages,
+creates an isolated virtual environment under
+`$XDG_DATA_HOME/fetchy/venv`, installs Fetchy, and adds a launcher and desktop entry.
+
+From a source checkout:
+
+```bash
+./scripts/install.sh            # interactive
+./scripts/install.sh --dry-run  # show every action without changing the system
+./scripts/install.sh --yes      # install missing system packages without prompting
+```
+
+The launcher is written to `~/.local/bin/fetchy`; make sure that directory is on
+`PATH`. Configuration stays in `~/.config/fetchy`, and history stays in
+`~/.local/share/fetchy`.
+
+To remove Fetchy:
+
+```bash
+./scripts/uninstall.sh          # remove the app, launcher, and desktop entry
+./scripts/uninstall.sh --purge  # also remove configuration, history, and cache
+```
+
+Downloaded media files are never removed by the uninstaller.
+
+## Setup for development
 
 Install Fetchy as a tool (recommended for normal use):
 
@@ -88,9 +117,22 @@ smaller than 50 x 12.
 4. Press `Esc` or **Back** to return to the URL form.
 
 The inspected result stays open in the Dashboard tab when you switch to another
-section and come back. Playlist URLs are detected and shown with their entry count.
-Downloading every playlist item requires an explicit confirmation and queues each
-item as a separate task. For a single video, inspect its direct video link instead.
+section and come back. Playlist URLs are detected and shown with their entry list.
+For a single video, inspect its direct video link instead.
+
+## Playlists
+
+Playlist inspection loads each available entry with its title, duration, and channel.
+Nothing is selected initially:
+
+- type in the search field to filter the list;
+- toggle individual entries, or use **Select all** / **Clear**;
+- the selected count updates as you choose items;
+- **Download selected** queues only the chosen entries, each as a separate task with
+  the shared download options.
+
+Fetchy never starts a whole playlist automatically. If an entry list cannot be
+retrieved, the playlist cannot be queued from the selection view.
 
 ## Downloading
 
@@ -100,21 +142,27 @@ After inspection, the Dashboard shows a download setup form:
 - **Video:** quality preset (best, 2160p, 1440p, 1080p, 720p, 480p, lowest) and
   container preference (MP4, MKV, automatic). A preset is a maximum/preferred
   resolution, not a guarantee that the source provides it.
+- **Specific format:** when yt-dlp reports real formats, choose an exact format from
+  the inspected source. The selector shows resolution, container, video codec, FPS,
+  and approximate size when available. Leave it on automatic to use the quality
+  preset.
 - **Audio:** best available without re-encoding, or MP3, M4A, Opus, FLAC, WAV.
+- **Audio language:** when the source exposes multiple audio languages, choose a
+  preferred track or leave it to yt-dlp.
 - **Save to** and **filename template** (flat filenames only; subfolders are not
   allowed in the template).
 - **Extras:** embed metadata, embed thumbnail, subtitles with language codes.
-- **Playlist URLs:** tick the explicit confirmation to queue every playlist entry as a
-  separate task. Fetchy never starts a whole playlist automatically.
 
+Cookies and the existing-file policy come from Settings and apply to new tasks.
 Press **Start download** and Fetchy switches to Downloads. Progress, speed, ETA,
-and the final path are shown only when yt-dlp provides them. Existing files are not
-overwritten.
+and the final path are shown only when yt-dlp provides them.
 
 Downloads are queued. The concurrency limit comes from
 `general.max_concurrent_downloads` in the configuration (default 2, range 1–8).
 The Downloads screen shows queued, active, and finished tasks:
 
+- each task card shows title, state, quality or audio format, duration, uploader,
+  size, format, and the saved path when known;
 - select a task with the arrow keys and read its details below the table;
 - **Cancel** (`c`) removes a queued task or terminates an active download;
 - **Retry** (`r`) starts a failed or cancelled task again as a new attempt;
@@ -123,11 +171,44 @@ The Downloads screen shows queued, active, and finished tasks:
 - **Delete** (`d`) removes a completed, failed, or cancelled task from the list
   and from History. It never deletes downloaded or partial media files.
 
+While a download is active, a compact bar at the bottom of every other tab shows its
+title, percentage, speed, and ETA when available. Errors show a short explanation, the
+original error line in parentheses, and a practical next step; full details remain in
+the Debug tab and log file.
+
 Quitting Fetchy cancels active and queued downloads; there are no detached
-background processes. History persistence arrives in M6.
+background processes.
 
 `ffmpeg` is checked before starting: options that require merging, conversion, or
 metadata/thumbnail embedding fail with a clear message when ffmpeg is unavailable.
+
+## Settings
+
+The Settings tab edits the same values as the TOML file and saves them atomically:
+
+- **Interface:** language (`auto`, English, Russian) and theme (`fetchy`,
+  `fetchy-light`, `nord`). Theme changes apply immediately; language changes after
+  restart. `auto` follows `LANG`/`LC_ALL` and falls back to English.
+- **Downloads:** destination, maximum concurrent downloads, and existing-file policy
+  (`skip` or `overwrite`).
+- **Filename builder:** add, reorder, and remove fields such as title, uploader, date,
+  video ID, quality, and extension, or edit the template manually with a live preview.
+- **Video and audio:** default quality, container, and audio format.
+- **Metadata:** embed metadata and thumbnail, download subtitles, subtitle languages.
+- **Cookies:** a cookies file or browser cookies. The two sources are mutually
+  exclusive; a selected file must exist. Cookie contents are never logged or stored
+  by Fetchy.
+- **Tools:** custom yt-dlp and ffmpeg paths.
+
+Use **Save settings**; invalid values are rejected with a clear message and keep the
+previous configuration intact.
+
+## yt-dlp maintenance
+
+The About screen shows the installed yt-dlp version and offers **Check for updates**
+against the latest GitHub release. When a newer version is available, **Update yt-dlp**
+runs yt-dlp's own update command after confirmation. Fetchy never updates yt-dlp or
+ffmpeg automatically, and update errors are shown in the screen and Debug log.
 
 ## Configuration and diagnostics
 
@@ -136,7 +217,8 @@ Fetchy reads an optional TOML file at `$XDG_CONFIG_HOME/fetchy/config.toml`
 used. Invalid values fall back safely and are reported in the app.
 
 The About screen shows detected `yt-dlp` and `ffmpeg` versions, executable paths,
-configuration path, data/cache directories, and the log location. The Dashboard shows
+configuration path, data/cache directories, and the log location. It also checks for
+yt-dlp updates and runs a manual update after confirmation. The Dashboard shows
 a compact dependency summary. See [docs/CONFIGURATION.md](docs/CONFIGURATION.md) for
 the schema and validation rules.
 
@@ -148,15 +230,17 @@ History survives restarts.
 
 On the History screen:
 
-- select a record with the arrow keys to see its mode, date, state, output path, and
-  error details;
+- each record shows title, state, quality or audio format, duration, uploader, size,
+  format, date, output path, and the original error line when failed;
+- select a record with the arrow keys to see its details;
 - **Open** (`o`) opens the output file, or its containing folder when the file is gone;
 - **Retry** (`r`) queues failed or cancelled records again using the saved options;
 - **Clear history** (`x`) asks for confirmation. It removes database records only and
   never deletes downloaded or partial media files.
 
-History entries are schema-versioned. Deleting a task from Downloads also removes its
-History entry, but not any media files.
+History entries are schema-versioned; databases created by earlier versions are
+migrated in place. Deleting a task from Downloads also removes its History entry, but
+not any media files.
 
 ## Debug logs
 
@@ -167,14 +251,16 @@ live updates while a download is running. Entries are tagged by source (`yt-dlp`
 The full log is written to `$XDG_CACHE_HOME/fetchy/fetchy.log` (usually
 `~/.cache/fetchy/fetchy.log`) and rotated automatically. It contains commands,
 versions, progress-related process output, and stderr from failed yt-dlp/ffmpeg runs.
-Logs stay on this machine. Fetchy does not use cookies or authentication data.
+Cookie file paths and browser names may appear in command arguments, but cookie
+contents and authentication tokens are never logged. Logs stay on this machine.
+Fetchy does not collect telemetry.
 
 ## Troubleshooting
 
 - **`YouTube rejected the download request` / `n challenge solving failed`**:
-  yt-dlp could not pass YouTube's JavaScript challenge. Update yt-dlp and make sure
-  its supported JavaScript runtime is working. Fetchy does not bypass these checks
-  and does not update external tools automatically.
+  yt-dlp could not pass YouTube's JavaScript challenge. Update yt-dlp from the About
+  screen (or your package manager) and make sure its supported JavaScript runtime is
+  working. Fetchy does not bypass these checks and never updates tools automatically.
 - **`Thumbnail embedding is not supported for this output format`**: disable
   **Embed thumbnail** or choose MP3/M4A/FLAC for audio or MP4/MKV for video.
 - **`Metadata embedding requires the mutagen module`**: install `mutagen` for the

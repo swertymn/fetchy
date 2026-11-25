@@ -61,18 +61,24 @@ Show available metadata:
 - Duration.
 - Content type (video or playlist).
 - Thumbnail when available.
-- Playlist entry count when available.
+- Playlist entries with title, duration, and channel when available.
+- Available formats with resolution, container, codec, FPS, size, and audio language
+  when reported by the source.
 
 Download setup:
 - Mode: Video or Audio.
 - Quality/format preset appropriate to the mode.
+- Exact-format selection when real formats are available.
+- Audio-language preference when the source exposes multiple tracks.
 - Destination.
 - Optional extras.
 - Start and cancel/back actions.
 
 Playlist handling:
 - A playlist URL must never silently trigger a full playlist download.
-- Present explicit choices: download this video only (when applicable) or download the playlist.
+- Present an explicit selection list; nothing is selected by default.
+- Support search, per-item toggles, select all, clear, and a selected count.
+- Queue only selected entries, each as a separate task.
 - Playlist range selection is a later enhancement.
 
 ### 3.4 Downloads
@@ -81,6 +87,7 @@ Each task row/card should show:
 - Title or URL fallback.
 - Video/audio indicator.
 - State.
+- Quality or audio format, duration, size, file format, and uploader when known.
 - Progress bar when measurable.
 - Downloaded/total values when available.
 - Speed and ETA when available.
@@ -90,7 +97,11 @@ Actions:
 - Cancel active/queued task.
 - Retry failed/cancelled task.
 - Open destination after completion.
-- View error details for failed tasks.
+- View error details for failed tasks. Show a short explanation and the original error
+  line; keep full diagnostic detail in logs.
+
+Show the current download in a compact bottom bar on every screen except Downloads,
+including title, percentage, speed, and ETA when available.
 
 Do not show pause/resume in the first release unless it has been verified to work reliably with the subprocess and output-file behavior.
 
@@ -99,9 +110,11 @@ Do not show pause/resume in the first release unless it has been verified to wor
 Show persisted tasks with:
 - Title.
 - Media mode.
+- Quality or audio format, duration, size, format, and uploader when known.
 - Completion date.
 - Final state.
 - Output path.
+- Short error explanation and original error line for failures.
 
 Actions:
 - Open file or containing directory when supported.
@@ -117,15 +130,18 @@ Group settings into understandable categories.
 **General**
 - Default output directory.
 - Maximum simultaneous downloads.
-- Filename template.
+- Filename template with a visual builder.
+- Existing-file policy: skip or explicit overwrite.
 
 **Video**
 - Default quality preset.
 - Preferred output container.
+- Exact format selection for the current download.
 
 **Audio**
 - Default audio format.
 - Best-audio behavior.
+- Audio-language preference for the current download.
 
 **Metadata**
 - Embed metadata.
@@ -133,16 +149,23 @@ Group settings into understandable categories.
 - Download subtitles.
 - Subtitle language preferences.
 
+**Cookies**
+- Cookies file path or browser cookies.
+- The two sources are mutually exclusive.
+- Validate the file and never store or log cookie contents.
+
 **Tools**
 - yt-dlp executable path.
 - ffmpeg executable path.
 - Detected versions.
 
 **Interface**
-- Theme preference if multiple themes are implemented.
+- Interface language: automatic, English, or Russian.
+- Theme selection.
 - Key-binding reference.
 
-Every setting must have a default, validation, and a clear effect on future tasks. A task should retain a snapshot of the options with which it was started.
+Every setting must have a default, validation, and a clear effect on future tasks. A task should retain a snapshot of the options with which it was started. Changes apply
+atomically; language changes take effect after restart and theme changes immediately.
 
 ### 3.7 About and diagnostics
 
@@ -153,6 +176,8 @@ Display:
 - ffmpeg version/path.
 - Config, data, cache, and log locations.
 - Action to re-check dependencies.
+- Latest yt-dlp release check and explicit manual update.
+- Update results and errors.
 
 ## 4. Download presets
 
@@ -285,6 +310,11 @@ Example shape (illustrative, not a mandatory final schema):
 download_directory = "~/Downloads/Fetchy"
 max_concurrent_downloads = 2
 filename_template = "%(title)s [%(id)s].%(ext)s"
+existing_file_policy = "skip"
+
+[interface]
+language = "auto"
+theme = "fetchy"
 
 [video]
 quality = "best"
@@ -297,6 +327,10 @@ format = "best"
 embed_metadata = true
 embed_thumbnail = true
 download_subtitles = false
+
+[cookies]
+file = ""
+browser = ""
 ```
 
 Validate values at load time. Expand `~` safely. Do not assume the example schema is final; document the chosen schema in code/docs.
@@ -315,8 +349,10 @@ Never show raw tracebacks as the normal user-facing error. A details view may ex
 
 - Never invoke a shell for yt-dlp.
 - Never log cookies, tokens, credentials, or private headers.
-- Do not automatically import browser cookies.
-- Do not store authentication material in TOML or SQLite.
+- Read browser cookies only after an explicit user selection; never import them on
+  startup or automatically.
+- Do not store authentication material in TOML or SQLite; store only a cookie file path
+  or browser name when the user chooses one.
 - Do not send telemetry.
 - Treat URLs and metadata as untrusted input.
 - Use safe filesystem APIs and avoid path traversal through user-controlled filename templates.

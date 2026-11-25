@@ -1,21 +1,34 @@
 # Fetchy 0.1.0rc1 — Release Notes
 
-First release candidate of Fetchy, a keyboard-first terminal UI for YouTube
-downloads through the installed `yt-dlp` and `ffmpeg` executables.
+Fetchy is a keyboard-first terminal UI for YouTube downloads through the installed
+`yt-dlp` and `ffmpeg` executables. This build includes the post-MVP milestones M9–M15
+on top of the release candidate.
 
 ## Highlights
 
-- Dashboard URL inspection with metadata summary, clipboard paste, and explicit
-  playlist handling.
-- Video presets (best through 480p/lowest), container preference, audio presets,
-  destination and filename template, metadata/thumbnail/subtitle extras.
-- Asynchronous download queue with configurable concurrency, truthful progress,
-  cancellation, retry, removal, and a **Cancel all** action.
-- SQLite history with open, retry, and confirmation-protected clearing.
-- Debug tab with live `yt-dlp`/`ffmpeg` logs and credential redaction.
-- XDG configuration with validation and safe fallbacks.
-- Explicit playlist downloads: every entry is confirmed, then queued as a separate
-  task.
+- **Settings:** in-app editor for language, theme, downloads, filename template,
+  quality, audio format, metadata, cookies, and tool paths. Changes are saved
+  atomically to TOML.
+- **Personalization:** English and Russian interfaces with system-locale detection,
+  plus the `fetchy`, `fetchy-light`, and `nord` themes.
+- **Filename builder:** add, reorder, and remove title, uploader, date, ID, resolution,
+  and extension fields with a live preview.
+- **Formats:** real formats from yt-dlp with resolution, codec, FPS, and approximate
+  size; exact-format selection and audio-language preference.
+- **Playlists:** searchable entry list, per-item selection, select all/clear, selected
+  count, and download of only chosen entries as separate tasks.
+- **Downloads and history:** cards with quality, duration, size, format, uploader, and
+  state; a bottom bar with the current download on every other tab; short errors with
+  the original error line and full detail in logs.
+- **yt-dlp maintenance:** installed version, update check, and explicit manual update
+  from About.
+- **Installation:** guided Linux installer for Arch, Debian/Ubuntu/Mint, Fedora,
+  openSUSE, and Alpine, with dependency checks, consent-based package installation,
+  isolated virtual environment, launcher, desktop entry, and uninstaller.
+
+Existing features also include asynchronous queueing with configurable concurrency,
+truthful progress, cancellation/retry, SQLite history, Debug logs with credential
+redaction, clipboard paste, and XDG configuration.
 
 ## Requirements
 
@@ -24,21 +37,24 @@ downloads through the installed `yt-dlp` and `ffmpeg` executables.
 - `ffmpeg` for merging, conversion, and metadata/thumbnail embedding
 - A terminal of at least 50 x 12 for the normal layout
 
-Dependencies are not bundled. Fetchy does not update external tools automatically.
+Dependencies are not bundled. The installer can install them with consent; Fetchy
+itself never installs or updates tools silently.
 
 ## Known limitations
 
-- Settings are edited through the TOML file; the in-app Settings editor is not
-  implemented.
-- Playlist range selection is not implemented.
+- Playlist range selection is not implemented; individual entries can be selected.
 - There is no pause/resume.
 - YouTube may require an updated yt-dlp and working JavaScript runtime support. Fetchy
   does not bypass YouTube checks.
-- Only one History database schema version exists; newer schemas are rejected safely.
+- The installer's clean-system behavior has dry-run coverage in the test suite, but
+  should still be verified manually on real distribution hosts.
 - The application is focused on YouTube. Other yt-dlp sources are not officially
   supported.
 
 ## Upgrade notes
 
-This is the first release candidate, so no migration from an earlier Fetchy release is
-required.
+- Existing TOML configuration remains version 1. New optional sections are
+  `[interface]` and `[cookies]`; missing keys use defaults.
+- History databases at schema version 1 are migrated automatically to version 2, which
+  adds error detail, duration, and uploader fields.
+- Language defaults to `auto`; set `interface.language` to `en` or `ru` to override.

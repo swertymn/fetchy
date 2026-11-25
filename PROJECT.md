@@ -116,10 +116,50 @@ The user should be able to complete a normal download without visiting Settings.
 - Embed metadata and thumbnail defaults.
 - Subtitle defaults.
 - Maximum concurrent downloads.
-- Filename template.
+- Filename template with a visual builder.
+- Existing-file policy: skip (default) or explicit overwrite.
+- Interface language: automatic from the system locale, English, or Russian.
+- Theme selection: `fetchy`, `fetchy-light`, or `nord`.
+- Cookies from a file or a browser; the sources are mutually exclusive.
 - yt-dlp and ffmpeg executable paths (auto-detect by default).
-- Theme selection may be limited to a small set initially.
 - Reset settings with confirmation.
+
+Settings are edited in-app and saved atomically to TOML. Language changes apply after
+restart; theme changes apply immediately.
+
+### Playlists
+- Show title, duration, and channel for every available entry.
+- Start with no entries selected.
+- Search, toggle, select all, and clear selection.
+- Show the selected count and queue only selected entries as separate tasks.
+- Never download a whole playlist implicitly.
+
+### Format selection
+- Show formats actually reported by yt-dlp for the inspected source.
+- Let the user choose an exact video format with resolution, codec, FPS, and
+  approximate size shown when available.
+- Offer an audio-language preference when the source exposes audio tracks.
+- Keep **Best available** and **Audio only** as simple defaults.
+
+### Downloads and history details
+- Show title, quality or audio format, duration, size, format, uploader, and state in
+  Downloads and History cards.
+- Show the current task in a bottom bar on every tab except Downloads.
+- Show a short error explanation plus the original error line; keep full detail in logs.
+- Store the additional card fields in history with a schema migration.
+
+### yt-dlp maintenance
+- Show the installed version and check the latest release on request.
+- Offer a manual update after explicit confirmation.
+- Report update results and errors; never update automatically.
+
+### Distribution
+- Provide a Linux installer that detects Arch, Debian/Ubuntu/Mint, Fedora, openSUSE,
+  and Alpine families.
+- Check Python 3.12+, yt-dlp, and ffmpeg; install system packages only with consent.
+- Create an isolated virtual environment, launcher, and desktop entry.
+- Provide an uninstaller that never removes downloaded media.
+- Support dry-run mode for auditing changes.
 
 ### About / diagnostics
 - Fetchy version.
@@ -127,6 +167,7 @@ The user should be able to complete a normal download without visiting Settings.
 - yt-dlp version.
 - ffmpeg version and availability.
 - Dependency troubleshooting guidance.
+- yt-dlp update check and manual update.
 
 ## 7. Technical decisions
 
@@ -144,6 +185,10 @@ The user should be able to complete a normal download without visiting Settings.
 | Type checking | mypy or pyright, choose one and configure it |
 | Formatting/linting | Ruff |
 | Packaging | `pyproject.toml`, installable package and console entry point |
+| Interface language | Lightweight English-keyed dictionaries with locale auto-detection |
+| Themes | Built-in Textual themes (`fetchy`, `fetchy-light`, `nord`) |
+| Playlists | Per-entry tasks after explicit selection |
+| Distribution | Bash installer/uninstaller with distro detection and dry-run |
 | Platform priority | Linux-first, portable core |
 
 ### Why invoke yt-dlp as a subprocess?
@@ -155,6 +200,8 @@ Using the executable keeps Fetchy's download engine isolated, makes it easier to
 - Detect yt-dlp and ffmpeg at startup and in diagnostics.
 - Explain missing dependencies and provide installation guidance.
 - Do not silently install, update, or replace system tools.
+- The guided installer may install missing system packages only after explicit consent.
+- yt-dlp updates run only when the user requests one from About and confirms.
 - Allow custom executable paths.
 - Report detected versions.
 
@@ -195,10 +242,13 @@ fetchy/
 │       │   └── history_repository.py
 │       ├── services/
 │       │   ├── dependencies.py
+│       │   ├── i18n.py
+│       │   ├── updater.py
 │       │   └── platform.py
 │       └── ui/
 │           ├── screens/
 │           ├── widgets/
+│           ├── themes.py
 │           └── styles/
 └── tests/
     ├── unit/
@@ -213,7 +263,7 @@ This is a target structure, not a requirement to create every empty file immedia
 - `core`: URL inspection, option validation, argument building, process execution, task orchestration, progress interpretation.
 - `config`: read/write/validate TOML configuration.
 - `storage`: SQLite schema, migrations, and repositories.
-- `services`: dependency detection and platform-specific helpers.
+- `services`: dependency detection, translations, update checks, and platform-specific helpers.
 - `ui`: Textual screens, widgets, styling, key bindings, and user-facing presentation.
 - `app.py`: composition root that wires services and UI together.
 
@@ -221,9 +271,9 @@ This is a target structure, not a requirement to create every empty file immedia
 
 Create typed models for at least:
 
-- `MediaInfo`: original URL, canonical webpage URL if available, title, uploader, duration, thumbnail URL if available, content kind, playlist metadata, and available formats only if needed by the UI.
-- `DownloadOptions`: media mode, quality preset, output container/format, destination, metadata/thumbnail/subtitle choices, playlist mode, and filename template.
-- `DownloadTask`: stable ID, URL, title, options snapshot, state, progress values, timestamps, output path, and safe error summary.
+- `MediaInfo`: original URL, canonical webpage URL if available, title, uploader, duration, thumbnail URL if available, content kind, playlist metadata, and available formats with codec, FPS, size, and language details.
+- `DownloadOptions`: media mode, quality preset, output container/format, destination, metadata/thumbnail/subtitle choices, playlist mode, filename template, existing-file policy, cookie source, exact format ID, and audio-language preference.
+- `DownloadTask`: stable ID, URL, title, options snapshot, state, progress values, timestamps, output path, duration, uploader, and safe error summary with original detail.
 - `DependencyStatus`: executable path, availability, version, and diagnostic detail.
 - `AppSettings`: validated user preferences.
 

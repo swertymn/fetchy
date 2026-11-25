@@ -130,11 +130,96 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` complete
 **Exit criteria:** a new user can install Fetchy, understand dependencies, inspect a YouTube URL, download video/audio, and review history.
 **Status:** complete — release candidate `0.1.0rc1`.
 
-## Deferred ideas (do not implement before the first release unless explicitly reprioritized)
+## M9 — Settings and personalization
+
+- [x] Add built-in themes and theme selection.
+- [x] Add English/Russian interface translations with system-locale detection.
+- [x] Save language and theme preferences and apply them on startup.
+- [x] Add existing-file policy, cookies file, and browser-cookie settings.
+- [x] Build the full in-app Settings screen with validation.
+- [x] Validate cookie paths and prevent file/browser sources from being combined.
+- [x] Keep cookie contents out of configuration, history, and logs.
+
+**Exit criteria:** users can configure Fetchy without hand-editing TOML.
+**Status:** complete. Language changes apply after restart; theme changes apply immediately.
+
+## M10 — Filename builder
+
+- [x] Add a widget for title, uploader, date, ID, resolution, and extension tokens.
+- [x] Support adding, reordering, and removing fields.
+- [x] Support manual template editing.
+- [x] Show a live preview and validate the template.
+- [x] Integrate the builder into Settings.
+
+**Exit criteria:** users can construct a filename template without knowing yt-dlp syntax.
+**Status:** complete.
+
+## M11 — Format selector
+
+- [x] Parse real formats, codecs, FPS, sizes, and audio languages from yt-dlp metadata.
+- [x] Show only formats reported for the inspected source.
+- [x] Add an exact-format selector with resolution, codec, FPS, and size labels.
+- [x] Add audio-language selection and persist the preferred language.
+- [x] Build yt-dlp arguments centrally for exact formats and audio languages.
+- [x] Keep best-quality and audio-only paths as simple defaults.
+
+**Exit criteria:** users control quality and audio tracks through the UI.
+**Status:** complete.
+
+## M12 — Playlist manager
+
+- [x] Parse playlist entries with title, duration, and channel.
+- [x] Add a searchable, multi-select playlist list.
+- [x] Add select-all and clear actions with a selected count.
+- [x] Start with no entries selected.
+- [x] Queue only explicitly selected entries as separate tasks.
+- [x] Reject empty or stale selections safely.
+
+**Exit criteria:** users decide exactly which playlist videos to download.
+**Status:** complete.
+
+## M13 — Download and history improvements
+
+- [x] Show quality, duration, size, format, uploader, and state on task cards.
+- [x] Show the same information in History cards.
+- [x] Add a bottom bar with the current task, percentage, speed, and ETA.
+- [x] Show the bottom bar on every tab except Downloads.
+- [x] Show a short error message plus the original error line.
+- [x] Persist error detail and card metadata with a schema migration.
+
+**Exit criteria:** users can follow active downloads from any tab and see richer history.
+**Status:** complete. History schema migrated to version 2.
+
+## M14 — yt-dlp maintenance
+
+- [x] Show the installed yt-dlp version.
+- [x] Check the latest release on request.
+- [x] Report when an update is available.
+- [x] Run a manual update only after explicit confirmation.
+- [x] Show update results and errors.
+- [x] Allow repeated checks and refresh dependency detection after updating.
+
+**Exit criteria:** users can keep yt-dlp current without leaving the app.
+**Status:** complete. Updates are never automatic.
+
+## M15 — Distribution and installation
+
+- [x] Add a Linux installer with distro and package-manager detection.
+- [x] Support Arch, Debian/Ubuntu/Mint, Fedora, openSUSE, and Alpine.
+- [x] Check Python 3.12+, yt-dlp, and ffmpeg.
+- [x] Install system packages only with consent; support `--yes` and `--dry-run`.
+- [x] Create an isolated virtual environment, launcher, and desktop entry.
+- [x] Add an uninstaller with optional purge that never removes media.
+- [x] Reject unsupported distributions with guidance.
+- [x] Add dry-run tests for every supported family.
+- [x] Document installation and removal in the README.
+
+**Exit criteria:** Fetchy can be handed to another user and installed without manual environment setup.
+**Status:** complete. Clean-system installation should still be verified manually on real hosts.
+
+## Deferred ideas
 
 - Non-YouTube sources.
-- Cookie/authentication management.
-- Browser cookie import.
 - Channel subscriptions or monitoring.
 - Scheduled downloads.
 - Playlist range editor.
@@ -142,4 +227,4 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` complete
 - Plugin system.
 - GUI frontend.
 - Bundled yt-dlp/ffmpeg.
-- Themes beyond a small initial selection.
+- Automatic yt-dlp updates.

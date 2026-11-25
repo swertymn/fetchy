@@ -1,12 +1,14 @@
 # Fetchy — Troubleshooting
 
-Fetchy does not install, update, or replace external tools automatically. Fixes that
-involve `yt-dlp`, `ffmpeg`, or system packages must be applied by you.
+Fetchy never installs, updates, or replaces external tools silently. The guided
+installer can install missing system packages after your consent, and the About screen
+can run yt-dlp's own update command after confirmation. Other fixes involving `yt-dlp`,
+`ffmpeg`, or system packages must be applied by you.
 
 ## Where to look first
 
 - **About** shows the detected `yt-dlp`/`ffmpeg` paths and versions, configuration
-  path, data/cache directories, and log location.
+  path, data/cache directories, log location, and yt-dlp update check.
 - **Debug** (`6`) shows recent process logs tagged `yt-dlp`, `ffmpeg`, or `fetchy`.
 - Full log: `$XDG_CACHE_HOME/fetchy/fetchy.log`, usually
   `~/.cache/fetchy/fetchy.log`. It is rotated automatically and credentials are
@@ -22,9 +24,10 @@ n challenge solving failed
 Requested format is not available
 ```
 
-YouTube's JavaScript challenge could not be solved by yt-dlp. Update `yt-dlp` and make
-sure its supported JavaScript runtime is installed and working. Fetchy intentionally
-does not bypass these checks and does not update yt-dlp for you.
+YouTube's JavaScript challenge could not be solved by yt-dlp. Use **Check for updates**
+and **Update yt-dlp** on the About screen, or update yt-dlp with your package manager,
+and make sure its supported JavaScript runtime is installed and working. Fetchy
+intentionally does not bypass these checks and never updates yt-dlp automatically.
 
 ## ffmpeg is required
 
@@ -66,10 +69,11 @@ the terminal paste shortcut, usually `Ctrl+Shift+V`.
 
 ## Playlists
 
-Playlist URLs show their entry count. Downloading all items requires ticking the
-explicit confirmation box; each item becomes a separate queued task. If entries cannot
-be loaded, inspect the playlist again or open a direct video link. Fetchy never starts
-a whole playlist automatically. Playlist range selection is not implemented yet.
+Playlist URLs show a searchable list of available entries. Nothing is selected by
+default; toggle items, use **Select all** or **Clear**, then choose **Download selected**.
+Each selected entry becomes a separate queued task. If entries cannot be loaded,
+inspect the playlist again or open a direct video link. Fetchy never starts a whole
+playlist automatically. Playlist range selection is not implemented yet.
 
 ## History
 
@@ -91,5 +95,6 @@ created by a newer Fetchy version is rejected rather than modified.
 ## Configuration problems
 
 Invalid values fall back to defaults and are reported on About. See
-[CONFIGURATION.md](CONFIGURATION.md) for the schema. Fetchy does not store browser
-cookies or authentication data.
+[CONFIGURATION.md](CONFIGURATION.md) for the schema. Fetchy stores only the cookie file
+path or browser name you choose; cookie contents are read by yt-dlp and never stored in
+Fetchy configuration, history, or logs.
