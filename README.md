@@ -8,10 +8,10 @@ Fetchy is an interface and task manager around yt-dlp; it does not download medi
 
 ## Status
 
-Early development. **M0 — repository and development foundation** is complete: the
-package skeleton, development tooling, and a minimal Textual app exist. The next
-milestone is M1, the UI skeleton and navigation. Download workflows are not implemented
-yet.
+Early development. **M0 — repository and development foundation** and **M1 — UI
+skeleton and navigation** are complete: the application shell, primary screens, and
+keyboard navigation exist. The next milestone is M2, configuration and dependency
+diagnostics. Download workflows are not implemented yet.
 
 See [ROADMAP.md](ROADMAP.md) for the implementation sequence and
 [docs/SPECIFICATION.md](docs/SPECIFICATION.md) for the product and technical specification.
@@ -40,6 +40,18 @@ uv run python -m fetchy
 
 Press `Ctrl+Q` to quit.
 
+### Navigation
+
+| Key | Action |
+|---|---|
+| `1`–`5` | Open Dashboard, Downloads, History, Settings, or About |
+| `Tab` / `Shift+Tab` | Move focus between the navigation bar and content |
+| `←` / `→` | Move between sections when the navigation bar is focused |
+| `Ctrl+Q` | Quit |
+
+The interface adapts to narrow terminals and shows a message when the terminal is
+smaller than 50 x 12.
+
 ## Development commands
 
 ```bash
@@ -54,7 +66,12 @@ Apply formatting with `uv run ruff format .`.
 ## Project layout
 
 ```text
-src/fetchy/        application package
+src/fetchy/
+├── app.py         root app, theme, global bindings
+└── ui/
+    ├── screens/   application shell and primary screens
+    ├── widgets/   reusable widgets
+    └── styles/    Textual CSS
 tests/unit/        offline unit tests
 docs/              product and technical specification
 ```

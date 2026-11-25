@@ -1,0 +1,126 @@
+Screen {
+    background: $background;
+    color: $foreground;
+}
+
+Header {
+    background: $surface;
+    color: $foreground;
+}
+
+HeaderTitle {
+    text-style: bold;
+    color: $foreground;
+}
+
+Navigation {
+    height: 2;
+    padding: 0 2;
+    background: $surface;
+    border-bottom: solid $panel;
+}
+
+Navigation Tab {
+    color: $text-muted;
+}
+
+Navigation Tab.-active {
+    color: $primary;
+    text-style: bold;
+}
+
+Navigation Tab:hover {
+    color: $foreground;
+}
+
+#content {
+    height: 1fr;
+    padding: 2 4;
+    overflow-y: auto;
+}
+
+Footer {
+    background: $surface;
+}
+
+EmptyState {
+    width: 100%;
+    max-width: 90;
+    height: auto;
+    padding: 1 0;
+}
+
+.empty-state-title {
+    padding-bottom: 1;
+    color: $foreground;
+    text-style: bold;
+}
+
+.empty-state-message {
+    padding-bottom: 1;
+    color: $text-muted;
+}
+
+.empty-state-hint {
+    color: $text-disabled;
+}
+
+.screen-title {
+    padding-bottom: 1;
+    color: $foreground;
+    text-style: bold;
+}
+
+.section-title {
+    padding-top: 2;
+    padding-bottom: 1;
+    color: $foreground;
+    text-style: bold;
+}
+
+.muted {
+    color: $text-muted;
+}
+
+.info-row {
+    height: auto;
+}
+
+.info-label {
+    width: 14;
+    color: $text-muted;
+}
+
+.info-value {
+    width: 1fr;
+    color: $foreground;
+}
+
+#terminal-too-small {
+    display: none;
+    width: 100%;
+    height: 100%;
+    content-align: center middle;
+    text-align: center;
+    background: $background;
+    color: $text-muted;
+}
+
+Screen.too-small Header,
+Screen.too-small Navigation,
+Screen.too-small #content,
+Screen.too-small Footer {
+    display: none;
+}
+
+Screen.too-small #terminal-too-small {
+    display: block;
+}
+
+Screen.narrow #content {
+    padding: 1 2;
+}
+
+Screen.narrow Navigation {
+    padding: 0 1;
+}

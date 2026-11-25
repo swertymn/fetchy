@@ -2,37 +2,69 @@
 
 from __future__ import annotations
 
-from importlib.metadata import PackageNotFoundError, version
+from collections.abc import Callable
+from typing import Any, ClassVar
 
-from textual.app import App, ComposeResult
-from textual.widgets import Footer, Header, Static
+from textual.app import App
+from textual.binding import Binding, BindingType
+from textual.screen import Screen
+from textual.theme import Theme
 
-from fetchy import __version__
+from fetchy import installed_version
+from fetchy.ui.screens import (
+    AboutScreen,
+    DashboardScreen,
+    DownloadsScreen,
+    HistoryScreen,
+    SettingsScreen,
+)
 
-
-def _installed_version() -> str:
-    """Return the installed package version, or the source version when not installed."""
-    try:
-        return version("fetchy")
-    except PackageNotFoundError:
-        return __version__
+FETCHY_THEME = Theme(
+    name="fetchy",
+    primary="#7aa2f7",
+    secondary="#5b6b8c",
+    accent="#73daca",
+    warning="#e0af68",
+    error="#f7768e",
+    success="#9ece6a",
+    foreground="#c8d0e0",
+    background="#0f1117",
+    surface="#151923",
+    panel="#1c2230",
+    boost="#2a3245",
+    dark=True,
+)
 
 
 class FetchyApp(App[None]):
-    """Root application. Screens arrive in later milestones."""
+    """Root application: wires the primary screens and global navigation."""
 
     TITLE = "Fetchy"
-    SUB_TITLE = f"v{_installed_version()}"
+    SUB_TITLE = f"v{installed_version()}"
+    CSS_PATH = "ui/styles/app.tcss"
+    SCREENS: ClassVar[dict[str, Callable[[], Screen[Any]]]] = {
+        "dashboard": DashboardScreen,
+        "downloads": DownloadsScreen,
+        "history": HistoryScreen,
+        "settings": SettingsScreen,
+        "about": AboutScreen,
+    }
+    BINDINGS: ClassVar[list[BindingType]] = [
+        Binding("1", "switch_screen('dashboard')", "Dashboard"),
+        Binding("2", "switch_screen('downloads')", "Downloads"),
+        Binding("3", "switch_screen('history')", "History"),
+        Binding("4", "switch_screen('settings')", "Settings"),
+        Binding("5", "switch_screen('about')", "About"),
+        Binding("ctrl+q", "quit", "Quit", priority=True),
+    ]
 
-    def compose(self) -> ComposeResult:
-        yield Header()
-        yield Static(
-            "Fetchy is ready.\n\n"
-            "A keyboard-first YouTube downloader built on yt-dlp.\n"
-            "Screens and download workflow arrive in the next milestones.",
-            id="welcome",
-        )
-        yield Footer()
+    def __init__(self) -> None:
+        super().__init__()
+        self.register_theme(FETCHY_THEME)
+        self.theme = FETCHY_THEME.name
+
+    def on_mount(self) -> None:
+        self.push_screen("dashboard")
 
 
 def main() -> None:

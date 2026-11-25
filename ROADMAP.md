@@ -19,14 +19,15 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` complete
 
 ## M1 — UI skeleton and navigation
 
-- [ ] Establish the visual language: restrained modern layout, spacing, typography hierarchy, semantic colors.
-- [ ] Implement main shell and navigation.
-- [ ] Add Dashboard, Downloads, History, Settings, and About/Diagnostics screens as simple placeholders.
-- [ ] Add global key bindings and visible key hints.
-- [ ] Handle terminal resize and minimum dimensions.
-- [ ] Add empty states for screens.
+- [x] Establish the visual language: restrained modern layout, spacing, typography hierarchy, semantic colors.
+- [x] Implement main shell and navigation.
+- [x] Add Dashboard, Downloads, History, Settings, and About/Diagnostics screens as simple placeholders.
+- [x] Add global key bindings and visible key hints.
+- [x] Handle terminal resize and minimum dimensions.
+- [x] Add empty states for screens.
 
 **Exit criteria:** all primary screens are navigable with keyboard; no download logic is required yet.
+**Status:** complete.
 
 ## M2 — Configuration and dependency diagnostics
 

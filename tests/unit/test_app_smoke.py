@@ -1,17 +1,122 @@
-"""Smoke tests for the application scaffold."""
+"""Smoke tests for the application scaffold and primary navigation."""
+
+from __future__ import annotations
 
 from importlib.metadata import entry_points
+from typing import Any
 
+import pytest
+from textual.screen import Screen
+from textual.widgets import Static
+
+from fetchy import __version__
 from fetchy.app import FetchyApp
+from fetchy.ui.screens import (
+    AboutScreen,
+    DashboardScreen,
+    DownloadsScreen,
+    HistoryScreen,
+    SettingsScreen,
+)
+from fetchy.ui.widgets.empty_state import EmptyState
+from fetchy.ui.widgets.navigation import Navigation
+
+SCREEN_KEYS: tuple[tuple[str, type[Screen[Any]]], ...] = (
+    ("1", DashboardScreen),
+    ("2", DownloadsScreen),
+    ("3", HistoryScreen),
+    ("4", SettingsScreen),
+    ("5", AboutScreen),
+)
 
 
-async def test_app_starts_and_exits_cleanly() -> None:
+async def test_app_starts_on_dashboard() -> None:
     app = FetchyApp()
 
     async with app.run_test() as pilot:
         await pilot.pause()
         assert app.is_running
-        assert app.query_one("#welcome")
+        assert app.theme == "fetchy"
+        assert isinstance(app.screen, DashboardScreen)
+        assert app.screen.query_one(Navigation).active == "dashboard"
+
+
+@pytest.mark.parametrize(("key", "screen_type"), SCREEN_KEYS)
+async def test_number_keys_switch_screens(key: str, screen_type: type[Screen[Any]]) -> None:
+    app = FetchyApp()
+
+    async with app.run_test() as pilot:
+        await pilot.press(key)
+        await pilot.pause()
+        assert isinstance(app.screen, screen_type)
+
+
+async def test_navigation_tabs_follow_arrow_keys() -> None:
+    app = FetchyApp()
+
+    async with app.run_test() as pilot:
+        navigation = app.screen.query_one(Navigation)
+        navigation.focus()
+        await pilot.press("right")
+        await pilot.pause()
+
+        assert isinstance(app.screen, DownloadsScreen)
+        assert app.screen.query_one(Navigation).active == "downloads"
+
+
+async def test_placeholder_screens_show_empty_states() -> None:
+    app = FetchyApp()
+
+    async with app.run_test() as pilot:
+        for key in ("1", "2", "3", "4"):
+            await pilot.press(key)
+            await pilot.pause()
+            assert app.screen.query_one(EmptyState)
+
+
+async def test_about_screen_shows_version() -> None:
+    app = FetchyApp()
+
+    async with app.run_test() as pilot:
+        await pilot.press("5")
+        await pilot.pause()
+
+        assert isinstance(app.screen, AboutScreen)
+        version = app.screen.query_one("#about-version", Static)
+        assert __version__ in str(version.render())
+
+
+async def test_narrow_terminal_uses_compact_layout() -> None:
+    app = FetchyApp()
+
+    async with app.run_test(size=(60, 20)) as pilot:
+        await pilot.pause()
+        assert app.screen.has_class("narrow")
+        assert not app.screen.has_class("too-small")
+
+
+async def test_too_small_terminal_shows_message_instead_of_shell() -> None:
+    app = FetchyApp()
+
+    async with app.run_test(size=(40, 10)) as pilot:
+        await pilot.pause()
+        screen = app.screen
+        assert screen.has_class("too-small")
+
+        message = screen.query_one("#terminal-too-small", Static)
+        assert message.styles.display == "block"
+
+
+async def test_normal_terminal_hides_too_small_message() -> None:
+    app = FetchyApp()
+
+    async with app.run_test(size=(100, 30)) as pilot:
+        await pilot.pause()
+        screen = app.screen
+        assert not screen.has_class("too-small")
+
+        message = screen.query_one("#terminal-too-small", Static)
+        assert message.styles.display == "none"
 
 
 def test_console_entry_point_is_registered() -> None:
