@@ -21,7 +21,6 @@ from fetchy.ui.widgets.dependency_summary import DependencySummary
 from fetchy.ui.widgets.media_summary import MediaSummaryView
 
 IDLE_HINT = "Tab to the URL field, paste a link, then press Enter."
-PASTED_HINT = "Pasted from clipboard. Press Enter to inspect."
 
 
 class DashboardScreen(FetchyScreen):
@@ -143,6 +142,7 @@ class DashboardScreen(FetchyScreen):
         )
 
     async def _read_clipboard(self) -> None:
+        pasted = False
         try:
             text = await read_clipboard_text()
         except ClipboardError as exc:
@@ -159,10 +159,13 @@ class DashboardScreen(FetchyScreen):
             input_widget = self.query_one("#url-input", Input)
             input_widget.value = text
             input_widget.focus()
-            self._set_status(Text(PASTED_HINT, style="dim"), error=False)
+            pasted = True
         finally:
             if self.is_mounted:
                 self.query_one("#paste-button", Button).disabled = False
+
+        if pasted and self.is_mounted:
+            self._begin_inspection()
 
     def _set_busy(self, busy: bool) -> None:
         if not self.is_mounted:

@@ -64,9 +64,9 @@ smaller than 50 x 12.
 
 1. Press `Tab` to move focus from the navigation bar to the URL field, paste a
    YouTube link, and press `Enter` (or activate **Inspect**).
-2. **Paste** fills the field from the system clipboard when `wl-paste`, `xclip`, or
-   `xsel` is available. Otherwise use the terminal's own paste shortcut, usually
-   `Ctrl+Shift+V`.
+2. **Paste** fills the field from the system clipboard and immediately starts
+   inspection when `wl-paste`, `xclip`, or `xsel` is available. Otherwise use the
+   terminal's own paste shortcut, usually `Ctrl+Shift+V`.
 3. Fetchy reads metadata only — it does not download media — and shows a details view
    with title, uploader, duration, upload date, type, link, and thumbnail URL when
    available.

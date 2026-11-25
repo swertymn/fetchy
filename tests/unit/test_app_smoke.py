@@ -458,13 +458,20 @@ async def test_inspection_error_is_shown_inline(
         assert status.has_class("inspect-error")
 
 
-async def test_paste_button_fills_the_url_field(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_paste_button_inspects_immediately(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     pasted_url = "https://www.youtube.com/watch?v=pasted"
 
     async def fake_clipboard() -> str:
         return pasted_url
 
+    async def fake_inspection(url: str, executable: str) -> MediaInfo:
+        assert url == pasted_url
+        return FAKE_MEDIA
+
     monkeypatch.setattr("fetchy.ui.screens.dashboard.read_clipboard_text", fake_clipboard)
+    monkeypatch.setattr("fetchy.app.inspect_url", fake_inspection)
     app = FetchyApp()
 
     async with app.run_test() as pilot:
@@ -473,10 +480,35 @@ async def test_paste_button_fills_the_url_field(monkeypatch: pytest.MonkeyPatch)
         await app.workers.wait_for_complete()
         await pilot.pause()
 
-        input_widget = app.screen.query_one("#url-input", Input)
-        assert input_widget.value == pasted_url
+        assert app.screen.query_one("#url-input", Input).value == pasted_url
+        assert app.screen.query_one("#summary-view").display
+        title = app.screen.query_one("#media-title", Static)
+        assert str(title.render()) == "A test video"
+
+
+async def test_pasted_text_that_is_not_a_url_shows_an_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def fake_clipboard() -> str:
+        return "not a URL"
+
+    async def unexpected_inspection(url: str, executable: str) -> MediaInfo:
+        raise AssertionError("inspection must not run for pasted non-URL text")
+
+    monkeypatch.setattr("fetchy.ui.screens.dashboard.read_clipboard_text", fake_clipboard)
+    monkeypatch.setattr("fetchy.app.inspect_url", unexpected_inspection)
+    app = FetchyApp()
+
+    async with app.run_test() as pilot:
+        await pilot.click("#paste-button")
+        await pilot.pause()
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+
+        assert not app.screen.query_one("#summary-view").display
         status = app.screen.query_one("#inspect-status", Static)
-        assert "Pasted from clipboard" in str(status.render())
+        assert status.has_class("inspect-error")
+        assert "URL" in str(status.render())
 
 
 async def test_clipboard_error_is_shown_inline(monkeypatch: pytest.MonkeyPatch) -> None:
