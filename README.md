@@ -50,6 +50,7 @@ Press `F10` to quit.
 |---|---|
 | `1`–`6` | Open Dashboard, Downloads, History, Settings, About, or Debug |
 | `c` / `r` | Cancel or retry the selected task on Downloads |
+| `d` | Remove the selected finished task from the list (files are kept) |
 | `Tab` / `Shift+Tab` | Move focus between the navigation bar and content |
 | `←` / `→` | Move between sections when the navigation bar is focused |
 | `F10` | Quit |
@@ -102,7 +103,9 @@ The Downloads screen shows queued, active, and finished tasks:
 
 - select a task with the arrow keys and read its details below the table;
 - **Cancel** (`c`) removes a queued task or terminates an active download;
-- **Retry** (`r`) starts a failed or cancelled task again as a new attempt.
+- **Retry** (`r`) starts a failed or cancelled task again as a new attempt;
+- **Delete** (`d`) removes a completed, failed, or cancelled task from the list.
+  It never deletes downloaded or partial media files.
 
 Quitting Fetchy cancels active and queued downloads; there are no detached
 background processes. History persistence arrives in M6.
@@ -131,6 +134,19 @@ The full log is written to `$XDG_CACHE_HOME/fetchy/fetchy.log` (usually
 `~/.cache/fetchy/fetchy.log`) and rotated automatically. It contains commands,
 versions, progress-related process output, and stderr from failed yt-dlp/ffmpeg runs.
 Logs stay on this machine. Fetchy does not use cookies or authentication data.
+
+## Troubleshooting
+
+- **`YouTube rejected the download request` / `n challenge solving failed`**:
+  yt-dlp could not pass YouTube's JavaScript challenge. Update yt-dlp and make sure
+  its supported JavaScript runtime is working. Fetchy does not bypass these checks
+  and does not update external tools automatically.
+- **`Thumbnail embedding is not supported for this output format`**: disable
+  **Embed thumbnail** or choose MP3/M4A/FLAC for audio or MP4/MKV for video.
+- **`Metadata embedding requires the mutagen module`**: install `mutagen` for the
+  Python environment that provides yt-dlp, or disable **Embed metadata**.
+- Detailed process output is available in the **Debug** tab and in
+  `~/.cache/fetchy/fetchy.log`.
 
 ## Development commands
 

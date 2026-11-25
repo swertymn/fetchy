@@ -917,6 +917,8 @@ async def test_downloads_screen_renders_task_updates() -> None:
         assert not retry.disabled
         cancel = app.screen.query_one("#cancel-button", Button)
         assert cancel.disabled
+        delete = app.screen.query_one("#delete-button", Button)
+        assert not delete.disabled
 
 
 async def test_invalid_destination_is_shown_in_download_setup(
@@ -1027,6 +1029,14 @@ async def test_cancel_running_download_from_downloads(
         assert cancelled.state is TaskState.CANCELLED
         meta = app.screen.query_one("#task-meta", Static)
         assert "Cancelled" in str(meta.render())
+
+        delete = app.screen.query_one("#delete-button", Button)
+        assert not delete.disabled
+        await pilot.click("#delete-button")
+        await pilot.pause()
+
+        assert app.tasks_snapshot == ()
+        assert app.screen.query_one("#tasks-empty").display
 
 
 async def test_retry_failed_download_from_downloads(

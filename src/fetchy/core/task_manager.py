@@ -84,6 +84,23 @@ class TaskManager:
         self._schedule()
         return task
 
+    def remove(self, task_id: str) -> None:
+        """Remove a finished task from the in-memory list; files are not touched."""
+        task = self._tasks.get(task_id)
+        if task is None:
+            raise DownloadError("This task no longer exists.")
+        if task.state not in {
+            TaskState.COMPLETED,
+            TaskState.FAILED,
+            TaskState.CANCELLED,
+        }:
+            raise DownloadError(
+                "Only finished tasks can be removed.",
+                suggestion="Cancel the task first.",
+            )
+        del self._tasks[task_id]
+        self._notify()
+
     async def cancel(self, task_id: str) -> None:
         task = self._tasks.get(task_id)
         if task is None:

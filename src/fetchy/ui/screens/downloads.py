@@ -27,6 +27,7 @@ from fetchy.ui.widgets.empty_state import EmptyState
 _BAR_WIDTH = 30
 _ACTIVE_STATES = {TaskState.QUEUED, TaskState.DOWNLOADING}
 _RETRYABLE_STATES = {TaskState.FAILED, TaskState.CANCELLED}
+_REMOVABLE_STATES = {TaskState.COMPLETED, TaskState.FAILED, TaskState.CANCELLED}
 
 
 class DownloadsScreen(FetchyScreen):
@@ -36,6 +37,7 @@ class DownloadsScreen(FetchyScreen):
     BINDINGS: ClassVar[list[BindingType]] = [
         Binding("c", "cancel_task", "Cancel"),
         Binding("r", "retry_task", "Retry"),
+        Binding("d", "delete_task", "Delete"),
     ]
 
     def __init__(self) -> None:
@@ -62,8 +64,9 @@ class DownloadsScreen(FetchyScreen):
             with Horizontal(id="task-actions"):
                 yield Button("Cancel", id="cancel-button")
                 yield Button("Retry", id="retry-button")
+                yield Button("Delete", id="delete-button")
             yield Static(
-                "Quitting Fetchy cancels active and queued downloads.",
+                "",
                 id="task-note",
                 classes="muted",
             )
@@ -92,6 +95,8 @@ class DownloadsScreen(FetchyScreen):
             return task is not None and task.state in _ACTIVE_STATES
         if action == "retry_task":
             return task is not None and task.state in _RETRYABLE_STATES
+        if action == "delete_task":
+            return task is not None and task.state in _REMOVABLE_STATES
         return True
 
     def on_data_table_row_highlighted(self, event: DataTable.RowHighlighted) -> None:
@@ -105,6 +110,8 @@ class DownloadsScreen(FetchyScreen):
             await self.action_cancel_task()
         elif event.button.id == "retry-button":
             self.action_retry_task()
+        elif event.button.id == "delete-button":
+            self.action_delete_task()
 
     async def action_cancel_task(self) -> None:
         task = self._selected_task()
@@ -129,6 +136,18 @@ class DownloadsScreen(FetchyScreen):
         table = self.query_one("#task-table", DataTable)
         table.move_cursor(row=table.get_row_index(retried.id))
 
+    def action_delete_task(self) -> None:
+        task = self._selected_task()
+        if task is None or task.state not in _REMOVABLE_STATES:
+            return
+        try:
+            self.fetchy_app.task_manager.remove(task.id)
+        except DownloadError as exc:
+            self.notify(exc.summary, severity="warning")
+            return
+        self._selected_task_id = None
+        self._render_tasks(self.fetchy_app.tasks_snapshot)
+
     def _on_tasks_changed(
         self, old: tuple[DownloadTask, ...], new: tuple[DownloadTask, ...]
     ) -> None:
@@ -145,6 +164,13 @@ class DownloadsScreen(FetchyScreen):
     def _render_tasks(self, tasks: tuple[DownloadTask, ...]) -> None:
         empty = self.query_one("#tasks-empty", EmptyState)
         view = self.query_one("#task-view", Vertical)
+        table = self.query_one("#task-table", DataTable)
+
+        task_ids = {task.id for task in tasks}
+        for removed_id in self._known_task_ids - task_ids:
+            table.remove_row(removed_id)
+            self._known_task_ids.discard(removed_id)
+
         if not tasks:
             empty.display = True
             view.display = False
@@ -153,7 +179,6 @@ class DownloadsScreen(FetchyScreen):
 
         empty.display = False
         view.display = True
-        table = self.query_one("#task-table", DataTable)
         for task in tasks:
             if task.id not in self._known_task_ids:
                 table.add_row(
@@ -174,7 +199,15 @@ class DownloadsScreen(FetchyScreen):
         if self._selected_task_id not in task_ids:
             self._selected_task_id = tasks[0].id
             table.move_cursor(row=0)
-        self.query_one("#task-note").display = any(task.state in _ACTIVE_STATES for task in tasks)
+        note = self.query_one("#task-note", Static)
+        if any(task.state in _ACTIVE_STATES for task in tasks):
+            note.update(
+                "Quitting Fetchy cancels active and queued downloads. "
+                "Deleting a task never removes files."
+            )
+        else:
+            note.update("Deleting a task removes it from this list only; files are kept.")
+        note.display = True
         self._render_selected_task()
 
     def _render_selected_task(self) -> None:
@@ -250,6 +283,7 @@ class DownloadsScreen(FetchyScreen):
 
         self.query_one("#cancel-button", Button).disabled = task.state not in _ACTIVE_STATES
         self.query_one("#retry-button", Button).disabled = task.state not in _RETRYABLE_STATES
+        self.query_one("#delete-button", Button).disabled = task.state not in _REMOVABLE_STATES
         self.refresh_bindings()
 
     def _state_style(self, state: TaskState) -> Style:

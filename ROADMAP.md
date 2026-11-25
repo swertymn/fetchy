@@ -81,6 +81,7 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` complete
 - [x] Show queued and active tasks on Downloads screen.
 - [x] Implement cancellation.
 - [x] Implement retry for failed/cancelled tasks.
+- [x] Allow removing finished tasks from the list without deleting files.
 - [x] Show progress, speed, and ETA only when available.
 - [x] Handle app shutdown with active tasks safely and explain what happens.
 - [x] Test state transitions, cancellation, concurrency, and process cleanup.

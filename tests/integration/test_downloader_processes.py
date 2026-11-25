@@ -130,7 +130,20 @@ async def test_cancelled_download_terminates_the_process(tmp_path: Path) -> None
     ("stderr", "expected"),
     [
         ("ERROR: ffmpeg not found", "ffmpeg"),
-        ("ERROR: n challenge solving failed", "rejected"),
+        (
+            "WARNING: n challenge solving failed\nERROR: module mutagen was not found",
+            "mutagen",
+        ),
+        (
+            "WARNING: n challenge solving failed\n"
+            "ERROR: Postprocessing: Supported filetypes for thumbnail embedding are: mp3",
+            "thumbnail",
+        ),
+        (
+            "WARNING: n challenge solving failed\nERROR: Requested format is not available",
+            "rejected",
+        ),
+        ("ERROR: n challenge solving failed", "download failed"),
         ("ERROR: Permission denied", "write"),
         ("ERROR: Requested format is not available", "quality"),
         ("ERROR: Unable to download webpage", "connect"),

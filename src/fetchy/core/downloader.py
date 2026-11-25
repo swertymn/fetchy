@@ -168,12 +168,20 @@ def download_failure(stderr: str, returncode: int) -> DownloadError:
             suggestion="Install ffmpeg or set tools.ffmpeg_path in config.toml.",
             detail=detail,
         )
-    if "n challenge" in lowered or "challenge solver" in lowered:
+    if "mutagen" in lowered and "not found" in lowered:
         return DownloadError(
-            "YouTube rejected the download request.",
+            "Metadata embedding requires the mutagen module.",
             suggestion=(
-                "Update yt-dlp and check that its JavaScript runtime support works; "
-                "Fetchy cannot bypass YouTube checks."
+                "Install mutagen for the Python environment that provides yt-dlp, "
+                "or disable Embed metadata."
+            ),
+            detail=detail,
+        )
+    if "supported filetypes for thumbnail embedding" in lowered:
+        return DownloadError(
+            "Thumbnail embedding is not supported for this output format.",
+            suggestion=(
+                "Disable Embed thumbnail, or choose MP3/M4A/FLAC for audio or MP4/MKV for video."
             ),
             detail=detail,
         )
@@ -187,12 +195,6 @@ def download_failure(stderr: str, returncode: int) -> DownloadError:
         return DownloadError(
             "Fetchy cannot write to the destination.",
             suggestion="Choose a folder you can write to and try again.",
-            detail=detail,
-        )
-    if "requested format is not available" in lowered:
-        return DownloadError(
-            "The selected quality is not available for this video.",
-            suggestion="Choose another quality preset and try again.",
             detail=detail,
         )
     if "private video" in lowered or "sign in" in lowered:
@@ -215,6 +217,23 @@ def download_failure(stderr: str, returncode: int) -> DownloadError:
         return DownloadError(
             "Could not connect to YouTube.",
             suggestion="Check your internet connection and try again.",
+            detail=detail,
+        )
+    if (
+        "n challenge" in lowered or "challenge solver" in lowered
+    ) and "requested format is not available" in lowered:
+        return DownloadError(
+            "YouTube rejected the download request.",
+            suggestion=(
+                "Update yt-dlp and check that its JavaScript runtime support works; "
+                "Fetchy cannot bypass YouTube checks."
+            ),
+            detail=detail,
+        )
+    if "requested format is not available" in lowered:
+        return DownloadError(
+            "The selected quality is not available for this video.",
+            suggestion="Choose another quality preset and try again.",
             detail=detail,
         )
 

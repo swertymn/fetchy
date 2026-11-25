@@ -196,6 +196,40 @@ async def test_shutdown_cancels_everything() -> None:
         manager.add_task(MEDIA, _options())
 
 
+async def test_remove_finished_task_does_not_affect_active_tasks() -> None:
+    async def runner(task: DownloadTask, progress: TaskProgressCallback) -> Path:
+        return Path("/tmp/video.mp4")
+
+    manager = TaskManager(
+        max_concurrent=1,
+        runner=runner,
+        task_id_factory=_ids("a", "b"),
+    )
+    first = manager.add_task(MEDIA, _options())
+    second = manager.add_task(MEDIA, _options())
+    await manager.wait_for_idle()
+
+    manager.remove(first.id)
+
+    assert manager.get(first.id) is None
+    assert manager.get(second.id) is not None
+
+
+async def test_remove_rejects_unfinished_task() -> None:
+    async def runner(task: DownloadTask, progress: TaskProgressCallback) -> Path:
+        await asyncio.Event().wait()
+        raise AssertionError("unreachable")
+
+    manager = TaskManager(max_concurrent=1, runner=runner, task_id_factory=_ids("a"))
+    task = manager.add_task(MEDIA, _options())
+    await asyncio.sleep(0)
+
+    with pytest.raises(DownloadError):
+        manager.remove(task.id)
+
+    await manager.cancel(task.id)
+
+
 async def test_retry_rejects_active_task() -> None:
     async def runner(task: DownloadTask, progress: TaskProgressCallback) -> Path:
         await asyncio.Event().wait()
