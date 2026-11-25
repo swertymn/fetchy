@@ -23,3 +23,13 @@ class InspectionError(FetchyError):
 
 class InvalidUrlError(InspectionError):
     """The supplied URL is empty or not a supported HTTP(S) URL."""
+
+
+class ClipboardError(FetchyError):
+    """Reading the system clipboard failed."""
+
+    def __init__(self, summary: str, *, suggestion: str = "", detail: str = "") -> None:
+        super().__init__(summary)
+        self.summary = summary
+        self.suggestion = suggestion
+        self.detail = detail

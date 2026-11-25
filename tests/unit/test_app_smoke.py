@@ -15,7 +15,7 @@ from textual.widgets import Button, Header, Input, Static, Tab
 from fetchy import __version__
 from fetchy.app import FetchyApp
 from fetchy.domain.enums import ContentKind
-from fetchy.domain.errors import InspectionError
+from fetchy.domain.errors import ClipboardError, InspectionError
 from fetchy.domain.models import (
     AppSettings,
     DependencyReport,
@@ -30,7 +30,6 @@ from fetchy.ui.screens import (
     HistoryScreen,
     SettingsScreen,
 )
-from fetchy.ui.screens.media_summary import MediaSummaryScreen
 from fetchy.ui.widgets.empty_state import EmptyState
 from fetchy.ui.widgets.navigation import Navigation
 
@@ -261,6 +260,8 @@ async def test_about_shows_dependencies_and_locations() -> None:
 
         config_path = str(app.screen.query_one("#about-config-path", Static).render())
         assert config_path == str(app.paths.config_file)
+        author = app.screen.query_one("#about-author", Static)
+        assert str(author.render()) == "swertykk"
 
 
 async def test_about_warns_about_broken_config(tmp_path: Path) -> None:
@@ -356,15 +357,53 @@ async def test_successful_inspection_opens_media_summary(
         await app.workers.wait_for_complete()
         await pilot.pause()
 
-        assert isinstance(app.screen, MediaSummaryScreen)
-        title = app.screen.query_one(".media-title", Static)
+        assert isinstance(app.screen, DashboardScreen)
+        summary = app.screen.query_one("#summary-view")
+        assert summary.display
+        assert not app.screen.query_one("#inspect-view").display
+
+        title = app.screen.query_one("#media-title", Static)
         assert str(title.render()) == "A test video"
 
         await pilot.press("escape")
         await pilot.pause()
-        assert isinstance(app.screen, DashboardScreen)
+        assert not summary.display
+        assert app.screen.query_one("#inspect-view").display
         status = app.screen.query_one("#inspect-status", Static)
         assert "Tab to the URL field" in str(status.render())
+
+
+async def test_dashboard_summary_survives_tab_switch(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def fake_inspection(url: str, executable: str) -> MediaInfo:
+        return FAKE_MEDIA
+
+    monkeypatch.setattr("fetchy.app.inspect_url", fake_inspection)
+    app = FetchyApp()
+
+    async with app.run_test() as pilot:
+        input_widget = app.screen.query_one("#url-input", Input)
+        input_widget.value = FAKE_MEDIA.url
+        input_widget.focus()
+        await pilot.press("enter")
+        await pilot.pause()
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+
+        assert app.screen.query_one("#summary-view").display
+
+        await pilot.press("2")
+        await pilot.pause()
+        assert isinstance(app.screen, DownloadsScreen)
+        await pilot.press("1")
+        await pilot.pause()
+
+        assert isinstance(app.screen, DashboardScreen)
+        assert app.screen.query_one("#summary-view").display
+        title = app.screen.query_one("#media-title", Static)
+        assert str(title.render()) == "A test video"
+        assert app.screen.query_one("#url-input", Input).value == FAKE_MEDIA.url
 
 
 async def test_playlist_summary_is_explicit(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -383,8 +422,10 @@ async def test_playlist_summary_is_explicit(monkeypatch: pytest.MonkeyPatch) -> 
         await app.workers.wait_for_complete()
         await pilot.pause()
 
-        assert isinstance(app.screen, MediaSummaryScreen)
-        note = app.screen.query_one(".playlist-note", Static)
+        assert isinstance(app.screen, DashboardScreen)
+        assert app.screen.query_one("#summary-view").display
+        note = app.screen.query_one("#media-playlist-note", Static)
+        assert note.display
         assert "Playlist detected" in str(note.render())
 
 
@@ -417,6 +458,49 @@ async def test_inspection_error_is_shown_inline(
         assert status.has_class("inspect-error")
 
 
+async def test_paste_button_fills_the_url_field(monkeypatch: pytest.MonkeyPatch) -> None:
+    pasted_url = "https://www.youtube.com/watch?v=pasted"
+
+    async def fake_clipboard() -> str:
+        return pasted_url
+
+    monkeypatch.setattr("fetchy.ui.screens.dashboard.read_clipboard_text", fake_clipboard)
+    app = FetchyApp()
+
+    async with app.run_test() as pilot:
+        await pilot.click("#paste-button")
+        await pilot.pause()
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+
+        input_widget = app.screen.query_one("#url-input", Input)
+        assert input_widget.value == pasted_url
+        status = app.screen.query_one("#inspect-status", Static)
+        assert "Pasted from clipboard" in str(status.render())
+
+
+async def test_clipboard_error_is_shown_inline(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def failing_clipboard() -> str:
+        raise ClipboardError(
+            "No clipboard tool is available.",
+            suggestion="Use Ctrl+Shift+V to paste.",
+        )
+
+    monkeypatch.setattr("fetchy.ui.screens.dashboard.read_clipboard_text", failing_clipboard)
+    app = FetchyApp()
+
+    async with app.run_test() as pilot:
+        await pilot.click("#paste-button")
+        await pilot.pause()
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+
+        status = app.screen.query_one("#inspect-status", Static)
+        text = str(status.render())
+        assert "clipboard tool" in text.lower()
+        assert status.has_class("inspect-error")
+
+
 async def test_loading_state_is_visible(monkeypatch: pytest.MonkeyPatch) -> None:
     release = asyncio.Event()
 
@@ -441,7 +525,8 @@ async def test_loading_state_is_visible(monkeypatch: pytest.MonkeyPatch) -> None
         release.set()
         await app.workers.wait_for_complete()
         await pilot.pause()
-        assert isinstance(app.screen, MediaSummaryScreen)
+        assert isinstance(app.screen, DashboardScreen)
+        assert app.screen.query_one("#summary-view").display
 
 
 def test_console_entry_point_is_registered() -> None:

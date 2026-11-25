@@ -62,15 +62,20 @@ smaller than 50 x 12.
 
 ## Inspecting a link
 
-1. Press `Tab` to move focus from the navigation bar to the URL field.
-2. Paste a YouTube video or playlist link and press `Enter`, or activate **Inspect**.
-3. Fetchy reads metadata only — it does not download media — and opens a details screen
+1. Press `Tab` to move focus from the navigation bar to the URL field, paste a
+   YouTube link, and press `Enter` (or activate **Inspect**).
+2. **Paste** fills the field from the system clipboard when `wl-paste`, `xclip`, or
+   `xsel` is available. Otherwise use the terminal's own paste shortcut, usually
+   `Ctrl+Shift+V`.
+3. Fetchy reads metadata only — it does not download media — and shows a details view
    with title, uploader, duration, upload date, type, link, and thumbnail URL when
    available.
-4. Press `Esc` to go back to the Dashboard.
+4. Press `Esc` or **Back** to return to the URL form.
 
-Playlists are detected and shown with their item count. Fetchy never starts a whole
-playlist download automatically. Download setup arrives in the next milestone.
+The inspected result stays open in the Dashboard tab when you switch to another
+section and come back. Playlists are detected and shown with their item count.
+Fetchy never starts a whole playlist download automatically; download setup arrives in
+the next milestone.
 
 ## Configuration and diagnostics
 
@@ -102,7 +107,7 @@ src/fetchy/
 ├── domain/        typed models, enums, and domain errors
 ├── core/          URL validation, process runner, yt-dlp arguments, inspection
 ├── config/        defaults, validation, TOML load/save
-├── services/      XDG paths and dependency detection
+├── services/      XDG paths, dependency detection, clipboard access
 └── ui/
     ├── screens/   application shell and primary screens
     ├── widgets/   reusable widgets

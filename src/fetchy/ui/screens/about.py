@@ -35,6 +35,10 @@ class AboutScreen(FetchyScreen):
             yield Static("Python", classes="info-label")
             yield Static(platform.python_version(), classes="info-value")
 
+        with Horizontal(classes="info-row"):
+            yield Static("Created by", classes="info-label")
+            yield Static("swertykk", classes="info-value", id="about-author")
+
         yield Static("Diagnostics", classes="section-title")
         yield Static(
             "Checking yt-dlp and ffmpeg...",

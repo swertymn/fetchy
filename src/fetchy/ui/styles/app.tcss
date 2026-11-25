@@ -100,16 +100,40 @@ EmptyState {
 
 #url-form {
     height: auto;
-    max-width: 110;
+    width: 100%;
     margin-top: 1;
 }
 
 #url-input {
-    width: 1fr;
+    width: 100%;
 }
 
-#inspect-button {
-    margin-left: 1;
+#inspect-actions {
+    height: auto;
+    margin-top: 1;
+}
+
+#inspect-actions Button {
+    margin-right: 1;
+}
+
+#dashboard-views {
+    width: 100%;
+    height: auto;
+}
+
+#inspect-view {
+    width: 100%;
+}
+
+#summary-view {
+    width: 100%;
+    height: auto;
+}
+
+#summary-actions {
+    height: auto;
+    margin-top: 2;
 }
 
 #inspect-status {
