@@ -135,7 +135,7 @@ class DashboardScreen(FetchyScreen):
 
     def _show_summary(self, media: MediaInfo) -> None:
         self._media = media
-        self.query_one(MediaSummaryView).show_media(media)
+        self.query_one(MediaSummaryView).show_media(media, self.fetchy_app.settings)
         self.query_one(ContentSwitcher).current = "summary-view"
         self._summary_visible = True
         self.refresh_bindings()

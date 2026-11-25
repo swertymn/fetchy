@@ -67,10 +67,12 @@ Show available metadata:
 
 Download setup:
 - Mode: Video or Audio.
-- Quality/format preset appropriate to the mode.
-- Exact-format selection when real formats are available.
+- Quality list built from the formats actually available for this source, with one
+  concise option per resolution and an FPS suffix for high-frame-rate variants.
+  Resolutions that are not offered are not shown.
+- Container preference and audio format appropriate to the mode.
 - Audio-language preference when the source exposes multiple tracks.
-- Destination.
+- Destination and an editable filename template prefilled from Settings.
 - Optional extras.
 - Start and cancel/back actions.
 

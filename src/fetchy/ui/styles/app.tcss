@@ -32,8 +32,8 @@ Navigation Tab.-active {
 
 Navigation:focus Tab.-active {
     color: $background;
-    background: $accent;
-    text-style: bold;
+    background: $primary;
+    text-style: bold underline;
 }
 
 Navigation Tab:hover {
@@ -226,9 +226,28 @@ EmptyState {
     height: auto;
 }
 
+#video-primary-row,
+#extras-row {
+    height: auto;
+}
+
+.field-column {
+    width: 1fr;
+    height: auto;
+    padding-right: 1;
+}
+
+#extras-row Checkbox {
+    width: 1fr;
+}
+
+#download-setup .field-label {
+    padding-top: 0;
+}
+
 #download-actions {
     height: auto;
-    margin-top: 2;
+    margin-top: 1;
 }
 
 #settings-actions {
@@ -241,19 +260,10 @@ EmptyState {
     height: auto;
 }
 
-#filename-add-row,
-#filename-order-actions {
-    height: auto;
-}
-
-#filename-add-row Select {
-    width: 1fr;
-}
-
-#filename-tokens {
+#filename-fields {
     width: 100%;
-    height: 6;
-    min-height: 3;
+    height: 8;
+    min-height: 4;
     border: solid $panel;
 }
 
@@ -273,25 +283,6 @@ EmptyState {
 
 #update-actions Button {
     margin-right: 1;
-}
-
-#filename-tokens {
-    height: 6;
-    margin-top: 1;
-}
-
-#filename-add-row,
-#filename-order-actions {
-    height: auto;
-}
-
-#filename-add-row Select {
-    width: 1fr;
-}
-
-#filename-add-row Button,
-#filename-order-actions Button {
-    margin-left: 1;
 }
 
 #download-details {
@@ -448,4 +439,8 @@ Screen.narrow Navigation {
 Screen.narrow #task-table,
 Screen.narrow #history-table {
     max-height: 5;
+}
+
+Screen.narrow #extras-row {
+    layout: vertical;
 }

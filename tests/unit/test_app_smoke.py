@@ -104,6 +104,33 @@ FAKE_MEDIA_WITH_FORMATS = replace(
             filesize=50_000_000,
         ),
         MediaFormat(
+            id="299",
+            ext="webm",
+            height=1080,
+            fps=60,
+            vcodec="vp9",
+            acodec="none",
+            filesize=60_000_000,
+        ),
+        MediaFormat(
+            id="298",
+            ext="webm",
+            height=720,
+            fps=60,
+            vcodec="vp9",
+            acodec="none",
+            filesize=25_000_000,
+        ),
+        MediaFormat(
+            id="135",
+            ext="mp4",
+            height=480,
+            fps=30,
+            vcodec="avc1.4d401f",
+            acodec="none",
+            filesize=10_000_000,
+        ),
+        MediaFormat(
             id="140",
             ext="m4a",
             vcodec="none",
@@ -294,14 +321,20 @@ async def test_active_tab_is_highlighted_without_navigation_focus() -> None:
     app = FetchyApp()
 
     async with app.run_test() as pilot:
+        navigation = app.screen.query_one(Navigation)
+        navigation.focus()
+        await pilot.pause()
+        focused_tab = navigation.active_tab
+        assert isinstance(focused_tab, Tab)
+        focused_background = focused_tab.rich_style.bgcolor
+
         app.set_focus(None)
         await pilot.pause()
-
-        navigation = app.screen.query_one(Navigation)
         tab = navigation.active_tab
         assert isinstance(tab, Tab)
         background = tab.rich_style.bgcolor
         assert background is not None
+        assert background == focused_background
         assert background.get_truecolor().hex == app.current_theme.primary
 
 
@@ -503,12 +536,17 @@ async def test_successful_inspection_opens_media_summary(
 
         title = app.screen.query_one("#media-title", Static)
         assert str(title.render()) == "A test video"
-        assert not app.screen.query_one("#specific-format-row").display
-        assert not app.screen.query_one("#specific-audio-format-row").display
+        assert not app.screen.query("#specific-format")
+        assert not app.screen.query("#specific-audio-format")
         assert not app.screen.query_one("#audio-language-row").display
         assert str(app.screen.query_one("#media-formats", Static).render()) == (
             "No format details reported"
         )
+        quality_select = app.screen.query_one("#video-quality", Select)
+        assert [str(label) for label, _ in quality_select._options] == [
+            "Best available",
+            "Lowest available",
+        ]
 
         await pilot.press("escape")
         await pilot.pause()
@@ -539,11 +577,20 @@ async def test_format_analysis_and_audio_language_are_shown_when_available(
         await pilot.pause()
 
         assert str(app.screen.query_one("#media-formats", Static).render()) == (
-            "3 formats (1 video, 2 audio)"
+            "6 formats (4 video, 2 audio)"
         )
-        assert app.screen.query_one("#specific-format-row").display
-        format_select = app.screen.query_one("#specific-format", Select)
-        format_select.value = "137"
+        quality_select = app.screen.query_one("#video-quality", Select)
+        quality_labels = [str(label) for label, _ in quality_select._options]
+        assert quality_labels == [
+            "Best available",
+            "1080p60",
+            "720p60",
+            "480p",
+            "Lowest available",
+        ]
+        assert not any("2160" in label for label in quality_labels)
+
+        quality_select.value = "format:299"
         language_select = app.screen.query_one("#audio-language", Select)
         assert app.screen.query_one("#audio-language-row").display
         language_select.value = "de"
@@ -551,17 +598,52 @@ async def test_format_analysis_and_audio_language_are_shown_when_available(
 
         setup = app.screen.query_one(DownloadSetup)
         options = setup.build_options()
-        assert options.format_id == "137"
+        assert options.format_id == "299"
         assert options.format_has_audio is False
+        assert options.video_quality.value == "1080p"
 
         await pilot.click("#mode-audio")
         await pilot.pause()
-        assert app.screen.query_one("#specific-audio-format-row").display
-        audio_select = app.screen.query_one("#specific-audio-format", Select)
-        audio_select.value = "140"
         options = setup.build_options()
-        assert options.format_id == "140"
+        assert options.format_id is None
         assert options.audio_language == "de"
+
+
+async def test_download_form_uses_current_settings_as_editable_defaults(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    async def fake_inspection(
+        url: str, executable: str, *, logger: logging.Logger | None = None
+    ) -> MediaInfo:
+        return FAKE_MEDIA_WITH_FORMATS
+
+    config = tmp_path / "config.toml"
+    save_settings(
+        config,
+        replace(
+            default_settings(),
+            filename_template="from-settings.%(ext)s",
+            video_quality="720p",
+        ),
+    )
+    monkeypatch.setattr("fetchy.app.inspect_url", fake_inspection)
+    app = FetchyApp(config_path=config)
+
+    async with app.run_test(size=(100, 50)) as pilot:
+        input_widget = app.screen.query_one("#url-input", Input)
+        input_widget.value = FAKE_MEDIA_WITH_FORMATS.url
+        input_widget.focus()
+        await pilot.press("enter")
+        await pilot.pause()
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+
+        filename_input = app.screen.query_one("#filename-input", Input)
+        assert filename_input.value == "from-settings.%(ext)s"
+        filename_input.value = "custom-for-this-download.%(ext)s"
+        assert filename_input.value == "custom-for-this-download.%(ext)s"
+        quality_select = app.screen.query_one("#video-quality", Select)
+        assert quality_select.value == "format:298"
 
 
 async def test_dashboard_summary_survives_tab_switch(
@@ -1496,7 +1578,14 @@ async def test_settings_screen_has_no_duplicate_title_and_explains_tools() -> No
         assert "File naming" in sections
         assert "External tools" in sections
         assert app.screen.query_one(FilenameBuilder).size.height > 5
-        assert app.screen.query_one("#filename-tokens").size.height > 1
+        fields = app.screen.query_one("#filename-fields")
+        assert len(fields.children) == 6
+        assert fields.size.height > 1
+        app.screen.query_one("#content").scroll_to_widget(fields, animate=False)
+        await pilot.pause()
+        await pilot.click("#filename-fields", offset=(2, 1))
+        await pilot.pause()
+        assert "%(title)s" in app.screen.query_one("#filename-manual", Input).value
 
         theme_select = app.screen.query_one("#theme-select", Select)
         theme_select.value = "dracula"

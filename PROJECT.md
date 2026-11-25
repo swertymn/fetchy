@@ -136,11 +136,12 @@ restart; theme changes apply immediately.
 - Never download a whole playlist implicitly.
 
 ### Format selection
-- Show formats actually reported by yt-dlp for the inspected source.
-- Let the user choose an exact video format with resolution, codec, FPS, and
-  approximate size shown when available.
+- Generate quality choices from the formats actually reported by yt-dlp.
+- Collapse variants to one concise option per resolution, with an FPS suffix such as
+  `1080p60`.
+- Do not show resolutions the source does not offer.
 - Offer an audio-language preference when the source exposes audio tracks.
-- Keep **Best available** and **Audio only** as simple defaults.
+- Keep **Best available** and **Lowest available** as simple defaults.
 
 ### Downloads and history details
 - Show title, quality or audio format, duration, size, format, uploader, and state in

@@ -146,7 +146,8 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` complete
 ## M10 — Filename builder
 
 - [x] Add a widget for title, uploader, date, ID, resolution, and extension tokens.
-- [x] Support adding, reordering, and removing fields.
+- [x] List available fields above an editable template input.
+- [x] Append a field token when it is selected.
 - [x] Support manual template editing.
 - [x] Show a live preview and validate the template.
 - [x] Integrate the builder into Settings.
@@ -158,9 +159,10 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` complete
 
 - [x] Parse real formats, codecs, FPS, sizes, and audio languages from yt-dlp metadata.
 - [x] Show only formats reported for the inspected source.
-- [x] Add an exact-format selector with resolution, codec, FPS, and size labels.
+- [x] Build concise quality options from available resolutions, with an FPS suffix
+  such as `1080p60`; omit resolutions the source does not offer.
 - [x] Add audio-language selection and persist the preferred language.
-- [x] Build yt-dlp arguments centrally for exact formats and audio languages.
+- [x] Build yt-dlp arguments centrally for selected formats and audio languages.
 - [x] Keep best-quality and audio-only paths as simple defaults.
 
 **Exit criteria:** users control quality and audio tracks through the UI.

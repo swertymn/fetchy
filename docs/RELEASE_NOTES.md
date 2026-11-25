@@ -12,10 +12,10 @@ on top of the release candidate.
 - **Personalization:** English and Russian interfaces with system-locale detection,
   plus ten themes: Fetchy Dark/Light, Nord, Dracula, Gruvbox, Solarized Dark/Light,
   Catppuccin Mocha, Tokyo Night, and Monokai.
-- **Filename builder:** add, reorder, and remove title, uploader, date, ID, resolution,
-  and extension fields with a live preview.
-- **Formats:** real formats from yt-dlp with resolution, codec, FPS, and approximate
-  size; exact-format selection and audio-language preference.
+- **Filename builder:** a list of available fields above an editable template input;
+  click a field to append it, with a live preview.
+- **Formats:** quality choices built from the real formats and resolutions reported by
+  yt-dlp, such as `1080p60`, `720p`, or `480p`, plus audio-language preference.
 - **Playlists:** searchable entry list, per-item selection, select all/clear, selected
   count, and download of only chosen entries as separate tasks.
 - **Downloads and history:** cards with quality, duration, size, format, uploader, and

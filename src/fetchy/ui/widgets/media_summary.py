@@ -67,10 +67,11 @@ class MediaSummaryView(Vertical):
         yield self._playlist
         yield self._setup
 
-    def show_media(self, media: MediaInfo) -> None:
+    def show_media(self, media: MediaInfo, settings: AppSettings) -> None:
         """Populate the panel with inspected metadata."""
         t = self._translator.t
         is_video = media.content_kind is ContentKind.VIDEO
+        self._setup.apply_settings(settings)
 
         self.query_one("#media-title", Static).update(media.title or t("Untitled"))
         self.query_one("#media-uploader", Static).update(media.uploader or t("Unknown"))

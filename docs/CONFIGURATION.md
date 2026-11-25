@@ -96,8 +96,9 @@ schema, the version number will be used to migrate or reject the file safely.
 
 ## Filename template
 
-The Settings screen provides a visual filename builder and a live preview. Supported
-fields map to yt-dlp template tokens:
+The Settings screen provides a list of available fields above an editable template
+input and a live preview. Click a field to append its token. Supported fields map to
+yt-dlp template tokens:
 
 | Field | Token |
 |---|---|

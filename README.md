@@ -139,18 +139,17 @@ retrieved, the playlist cannot be queued from the selection view.
 After inspection, the Dashboard shows a download setup form:
 
 - **Mode:** Video or Audio.
-- **Video:** quality preset (best, 2160p, 1440p, 1080p, 720p, 480p, lowest) and
-  container preference (MP4, MKV, automatic). A preset is a maximum/preferred
-  resolution, not a guarantee that the source provides it.
-- **Specific format:** when yt-dlp reports real formats, choose an exact format from
-  the inspected source. The selector shows resolution, container, video codec, FPS,
-  and approximate size when available. Leave it on automatic to use the quality
-  preset.
+- **Video:** quality options are built from the formats actually reported for this
+  source, with one concise option per resolution (for example 1080p60, 720p, 480p).
+  Unavailable resolutions such as 4K are not shown. **Best available** and
+  **Lowest available** are always offered. Container preference is MP4, MKV, or
+  automatic.
 - **Audio:** best available without re-encoding, or MP3, M4A, Opus, FLAC, WAV.
 - **Audio language:** when the source exposes multiple audio languages, choose a
   preferred track or leave it to yt-dlp.
 - **Save to** and **filename template** (flat filenames only; subfolders are not
-  allowed in the template).
+  allowed in the template). The filename field is prefilled from Settings and can be
+  changed for this download.
 - **Extras:** embed metadata, embed thumbnail, subtitles with language codes.
 
 Cookies and the existing-file policy come from Settings and apply to new tasks.
@@ -193,8 +192,8 @@ The Settings tab edits the same values as the TOML file and saves them atomicall
   falls back to English.
 - **Downloads:** destination, maximum concurrent downloads, and existing-file policy
   (`skip` or `overwrite`).
-- **Filename builder:** add, reorder, and remove fields such as title, uploader, date,
-  video ID, quality, and extension, or edit the template manually with a live preview.
+- **Filename builder:** a list of available fields above an editable template input.
+  Click a field to append it, then adjust the template manually with a live preview.
 - **Video and audio:** default quality, container, and audio format.
 - **Metadata:** embed metadata and thumbnail, download subtitles, subtitle languages.
 - **Cookies:** a cookies file or browser cookies. The two sources are mutually
