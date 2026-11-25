@@ -1,0 +1,133 @@
+# Fetchy — Roadmap
+
+This roadmap is the implementation sequence. Complete milestones in order unless a dependency requires otherwise. Keep each milestone small enough to review and test.
+
+Status legend: `[ ]` not started · `[~]` in progress · `[x]` complete
+
+## M0 — Repository and development foundation
+
+- [x] Create the Python package using `src/` layout.
+- [x] Add `pyproject.toml` with Python version, Textual, pytest, Ruff, and chosen type checker.
+- [x] Add console entry point and `python -m fetchy` entry point.
+- [x] Configure formatting, linting, type checking, and pytest.
+- [x] Add minimal README with setup and development commands.
+- [x] Add a basic Textual app that starts and exits cleanly.
+- [x] Add smoke test for application startup.
+
+**Exit criteria:** project installs in a virtual environment, quality commands run, and a minimal TUI launches.
+**Status:** complete.
+
+## M1 — UI skeleton and navigation
+
+- [ ] Establish the visual language: restrained modern layout, spacing, typography hierarchy, semantic colors.
+- [ ] Implement main shell and navigation.
+- [ ] Add Dashboard, Downloads, History, Settings, and About/Diagnostics screens as simple placeholders.
+- [ ] Add global key bindings and visible key hints.
+- [ ] Handle terminal resize and minimum dimensions.
+- [ ] Add empty states for screens.
+
+**Exit criteria:** all primary screens are navigable with keyboard; no download logic is required yet.
+
+## M2 — Configuration and dependency diagnostics
+
+- [ ] Implement XDG-aware config/data/cache paths.
+- [ ] Add default settings model and TOML loading/saving.
+- [ ] Validate settings and handle malformed config gracefully.
+- [ ] Detect yt-dlp and ffmpeg executables and versions.
+- [ ] Allow custom executable paths.
+- [ ] Display dependency status in Diagnostics and relevant UI areas.
+- [ ] Add unit tests for paths, defaults, validation, and dependency detection.
+
+**Exit criteria:** settings survive restart; missing dependencies are clearly reported without crashing.
+
+## M3 — URL inspection
+
+- [ ] Implement URL validation for HTTP(S) URLs.
+- [ ] Build a centralized safe subprocess runner.
+- [ ] Implement metadata-only yt-dlp invocation.
+- [ ] Parse metadata into a typed `MediaInfo`.
+- [ ] Display title, uploader, duration, thumbnail when available, and content kind.
+- [ ] Detect playlist URLs and require an explicit playlist decision.
+- [ ] Add loading, empty, and error states.
+- [ ] Test with mocked subprocess output; keep tests offline.
+
+**Exit criteria:** user can inspect a supported YouTube URL and see useful metadata without downloading media.
+
+## M4 — Download options and first successful download
+
+- [ ] Define typed `DownloadOptions` and enums for video/audio presets.
+- [ ] Implement centralized command/argument builder.
+- [ ] Add Video and Audio selection flows.
+- [ ] Add video quality presets and container preference.
+- [ ] Add audio format presets.
+- [ ] Add destination selection and filename template handling.
+- [ ] Add optional metadata, thumbnail, and subtitle choices.
+- [ ] Execute one download asynchronously.
+- [ ] Add progress parsing and completion/failure result handling.
+- [ ] Verify ffmpeg requirement behavior.
+- [ ] Add unit tests for argument construction and mocked process tests.
+
+**Exit criteria:** one video and one audio download can be started from the UI; the UI remains responsive and reports truthful status.
+
+## M5 — Task manager and queue
+
+- [ ] Introduce stable task IDs and explicit lifecycle states.
+- [ ] Implement queue and configurable concurrency limit.
+- [ ] Show queued and active tasks on Downloads screen.
+- [ ] Implement cancellation.
+- [ ] Implement retry for failed/cancelled tasks.
+- [ ] Show progress, speed, and ETA only when available.
+- [ ] Handle app shutdown with active tasks safely and explain what happens.
+- [ ] Test state transitions, cancellation, concurrency, and process cleanup.
+
+**Exit criteria:** multiple tasks can be managed predictably without blocking the UI or corrupting task state.
+
+## M6 — SQLite history
+
+- [ ] Create database schema and schema versioning.
+- [ ] Implement repository layer.
+- [ ] Persist task details and terminal states.
+- [ ] Populate History screen.
+- [ ] Add open-folder/open-file action where supported.
+- [ ] Add clear-history action with confirmation; never delete media files.
+- [ ] Add tests for persistence and migration behavior.
+
+**Exit criteria:** history survives restart and clearing history never removes downloaded media.
+
+## M7 — UX refinement and resilience
+
+- [ ] Refine all loading, empty, success, warning, and error states.
+- [ ] Add useful diagnostic log location and secret redaction.
+- [ ] Test malformed URLs, unavailable content, network failures, disk errors, missing tools, and interrupted processes.
+- [ ] Improve narrow-terminal behavior.
+- [ ] Review key bindings and focus behavior.
+- [ ] Ensure playlist actions are explicit and safe.
+- [ ] Add user documentation and troubleshooting guide.
+
+**Exit criteria:** common and failure workflows are understandable and robust.
+
+## M8 — First release candidate
+
+- [ ] Review README and installation instructions.
+- [ ] Add version display and release notes.
+- [ ] Run full offline test suite, lint, and type checks.
+- [ ] Perform manual smoke test on Linux.
+- [ ] Verify clean install in a fresh virtual environment.
+- [ ] Confirm no local database, downloads, secrets, or caches are committed.
+- [ ] Tag first release candidate.
+
+**Exit criteria:** a new user can install Fetchy, understand dependencies, inspect a YouTube URL, download video/audio, and review history.
+
+## Deferred ideas (do not implement before the first release unless explicitly reprioritized)
+
+- Non-YouTube sources.
+- Cookie/authentication management.
+- Browser cookie import.
+- Channel subscriptions or monitoring.
+- Scheduled downloads.
+- Playlist range editor.
+- Download pause/resume if not reliable through the chosen process model.
+- Plugin system.
+- GUI frontend.
+- Bundled yt-dlp/ffmpeg.
+- Themes beyond a small initial selection.

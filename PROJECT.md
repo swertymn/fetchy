@@ -1,0 +1,283 @@
+# Fetchy — Project Definition
+
+## 1. Product summary
+
+**Fetchy** is a modern, keyboard-first TUI for downloading YouTube videos and audio with `yt-dlp`.
+
+Its purpose is to make the common download workflow approachable: paste a URL, inspect the content, choose a simple quality/format preset, select a destination when needed, and start the download. Users should not need to understand yt-dlp's large command-line option set.
+
+Fetchy is an interface and task manager around yt-dlp, not a replacement downloader engine.
+
+## 2. Product goals
+
+1. Make common YouTube downloads easy and predictable.
+2. Provide a clean, modern terminal interface with clear navigation.
+3. Offer video and audio workflows with understandable choices.
+4. Manage multiple download tasks and show honest progress.
+5. Preserve settings and a useful download history.
+6. Keep the codebase modular, testable, and friendly to incremental agent-driven development.
+7. Work especially well on Linux while avoiding unnecessary Linux-only assumptions in core code.
+
+## 3. Non-goals for the initial release
+
+- General support for every site supported by yt-dlp. Initial product scope is YouTube.
+- Browser extension or browser automation.
+- Built-in media player or media library.
+- Video editing, trimming, remuxing UI, or transcoding workbench.
+- Account management, cloud sync, telemetry, or user analytics.
+- Bundling yt-dlp or ffmpeg into the first release.
+- A graphical desktop application.
+- A complete visual replacement for every advanced yt-dlp option.
+
+Advanced options may be added later, but the default workflow must remain simple.
+
+## 4. Target user experience
+
+The core flow:
+
+1. User opens Fetchy.
+2. User pastes a YouTube URL.
+3. Fetchy inspects it and displays title, channel/uploader, duration, thumbnail when feasible, and whether it is a video or playlist.
+4. User chooses **Video** or **Audio**.
+5. Fetchy presents understandable presets rather than raw format selectors.
+6. User confirms destination and starts the task.
+7. The Downloads screen displays state, progress, speed, ETA when available, and output path.
+8. The completed item appears in History.
+
+The user should be able to complete a normal download without visiting Settings.
+
+## 5. UX principles
+
+- Modern, restrained, readable TUI. Use spacing and hierarchy instead of filling every area with borders.
+- Keyboard-first, with visible hints for important actions.
+- Minimal steps for common tasks.
+- Defaults over configuration fatigue.
+- Progressive disclosure: common options first, advanced options only when requested.
+- Clear status language and useful error messages.
+- Do not present unavailable metadata as if it were known.
+- Make potentially broad actions, especially playlist downloads, explicit and confirmable.
+
+## 6. Initial feature set
+
+### Dashboard
+- URL input.
+- Inspect URL action.
+- Quick actions for Video and Audio.
+- Recent activity summary.
+- Dependency status indicator.
+
+### URL inspection
+- Fetch metadata without downloading.
+- Display title, uploader/channel, duration, upload date if available, and content type.
+- Detect playlists and show the number of entries when available.
+- For playlists, ask whether to download the playlist or only the supplied video when applicable.
+- Handle unavailable/private/age-restricted/region-restricted content with a useful error. Authentication support is not part of the initial baseline.
+
+### Video download
+- Presets: Best available, 2160p, 1440p, 1080p, 720p, 480p, and lower/automatic where appropriate.
+- Container preference: MP4 or MKV/automatic. Explain that the final container depends on available streams and ffmpeg capabilities.
+- Prefer a sensible compatibility-oriented default without falsely promising that every source can provide a specific codec/container.
+- Merge separate audio/video streams through ffmpeg when required.
+
+### Audio download
+- Presets: Best available audio, MP3, M4A, Opus, FLAC, and WAV where supported by yt-dlp/ffmpeg.
+- Explain that conversion to a lossless format does not restore quality absent from the source.
+- Best available audio should avoid unnecessary lossy re-encoding when possible.
+- Embed metadata and thumbnail when supported and selected.
+
+### Optional metadata and extras
+- Embed thumbnail/cover where supported.
+- Embed metadata where supported.
+- Download subtitles: off by default; allow manual selection of available languages and automatic subtitles when available.
+- Download playlist: explicit mode, with playlist range selection deferred unless it can be added without complicating the initial UX.
+- Output filename template: configurable in Settings with a safe default.
+
+### Downloads
+- Queue and active task list.
+- Multiple concurrent downloads with a conservative configurable limit.
+- Progress, speed, ETA when available, status, and destination.
+- Cancel task.
+- Retry failed task.
+- Open destination directory where supported by the platform.
+- Do not promise pause/resume unless the underlying process and yt-dlp behavior can support it reliably. Initial release may offer cancel and retry only.
+
+### History
+- Persist completed, failed, and cancelled task records.
+- Show title, media type, date, status, and output path.
+- Open output file/directory where supported.
+- Retry a failed or cancelled task when enough request data is stored.
+- Do not automatically remove downloaded files when clearing history.
+
+### Settings
+- Default download directory.
+- Default video quality and container preference.
+- Default audio format.
+- Embed metadata and thumbnail defaults.
+- Subtitle defaults.
+- Maximum concurrent downloads.
+- Filename template.
+- yt-dlp and ffmpeg executable paths (auto-detect by default).
+- Theme selection may be limited to a small set initially.
+- Reset settings with confirmation.
+
+### About / diagnostics
+- Fetchy version.
+- Python version.
+- yt-dlp version.
+- ffmpeg version and availability.
+- Dependency troubleshooting guidance.
+
+## 7. Technical decisions
+
+| Area | Decision |
+|---|---|
+| Language | Python 3.12+ |
+| TUI | Textual |
+| Styling | Textual CSS (TCSS) |
+| Download engine | External `yt-dlp` executable |
+| Media processing | External `ffmpeg` executable |
+| Configuration | TOML |
+| Persistence | SQLite |
+| Async orchestration | asyncio and Textual workers/messages |
+| Tests | pytest |
+| Type checking | mypy or pyright, choose one and configure it |
+| Formatting/linting | Ruff |
+| Packaging | `pyproject.toml`, installable package and console entry point |
+| Platform priority | Linux-first, portable core |
+
+### Why invoke yt-dlp as a subprocess?
+
+Using the executable keeps Fetchy's download engine isolated, makes it easier to use the installed yt-dlp version, and avoids coupling the application to internal Python APIs. Build arguments centrally and invoke with `asyncio.create_subprocess_exec`, never through a shell.
+
+### Dependency behavior
+
+- Detect yt-dlp and ffmpeg at startup and in diagnostics.
+- Explain missing dependencies and provide installation guidance.
+- Do not silently install, update, or replace system tools.
+- Allow custom executable paths.
+- Report detected versions.
+
+## 8. Architecture
+
+Recommended package layout:
+
+```text
+fetchy/
+├── pyproject.toml
+├── README.md
+├── AGENTS.md
+├── PROJECT.md
+├── ROADMAP.md
+├── docs/
+│   └── SPECIFICATION.md
+├── src/
+│   └── fetchy/
+│       ├── __init__.py
+│       ├── __main__.py
+│       ├── app.py
+│       ├── domain/
+│       │   ├── models.py
+│       │   ├── enums.py
+│       │   └── errors.py
+│       ├── core/
+│       │   ├── url_inspector.py
+│       │   ├── options.py
+│       │   ├── command_builder.py
+│       │   ├── downloader.py
+│       │   ├── task_manager.py
+│       │   └── progress_parser.py
+│       ├── config/
+│       │   ├── manager.py
+│       │   └── defaults.py
+│       ├── storage/
+│       │   ├── database.py
+│       │   └── history_repository.py
+│       ├── services/
+│       │   ├── dependencies.py
+│       │   └── platform.py
+│       └── ui/
+│           ├── screens/
+│           ├── widgets/
+│           └── styles/
+└── tests/
+    ├── unit/
+    └── integration/
+```
+
+This is a target structure, not a requirement to create every empty file immediately. Introduce modules when their milestone begins.
+
+### Layer responsibilities
+
+- `domain`: typed models, enums, state definitions, and domain errors. No Textual or subprocess imports.
+- `core`: URL inspection, option validation, argument building, process execution, task orchestration, progress interpretation.
+- `config`: read/write/validate TOML configuration.
+- `storage`: SQLite schema, migrations, and repositories.
+- `services`: dependency detection and platform-specific helpers.
+- `ui`: Textual screens, widgets, styling, key bindings, and user-facing presentation.
+- `app.py`: composition root that wires services and UI together.
+
+## 9. Domain models
+
+Create typed models for at least:
+
+- `MediaInfo`: original URL, canonical webpage URL if available, title, uploader, duration, thumbnail URL if available, content kind, playlist metadata, and available formats only if needed by the UI.
+- `DownloadOptions`: media mode, quality preset, output container/format, destination, metadata/thumbnail/subtitle choices, playlist mode, and filename template.
+- `DownloadTask`: stable ID, URL, title, options snapshot, state, progress values, timestamps, output path, and safe error summary.
+- `DependencyStatus`: executable path, availability, version, and diagnostic detail.
+- `AppSettings`: validated user preferences.
+
+Use enums for task state, media mode, content kind, and quality presets. Avoid passing arbitrary dictionaries through the whole application.
+
+## 10. Task lifecycle
+
+Suggested states:
+
+`PENDING → INSPECTING → READY → QUEUED → DOWNLOADING → COMPLETED`
+
+Failure/cancellation paths:
+
+- Any active stage may transition to `FAILED` with a recorded error.
+- Queued or active tasks may transition to `CANCELLED`.
+- `FAILED` and `CANCELLED` may be retried by creating a new attempt or resetting a task according to a clearly defined policy.
+- Invalid transitions must be rejected or logged, not silently accepted.
+
+Progress fields should be optional. Unknown values remain unknown; never show fake zero speed or fabricated ETA.
+
+## 11. Configuration and filesystem locations
+
+On Linux, follow XDG:
+
+- Config: `$XDG_CONFIG_HOME/fetchy/config.toml`, default `~/.config/fetchy/config.toml`
+- Data/database: `$XDG_DATA_HOME/fetchy/history.sqlite3`, default `~/.local/share/fetchy/history.sqlite3`
+- Cache: `$XDG_CACHE_HOME/fetchy/`, default `~/.cache/fetchy/`
+
+Use platform-appropriate user directories on other systems if portability is implemented. Do not hardcode `/home/<user>`.
+
+Configuration must be versioned or migrated safely. Preserve unknown keys when feasible or clearly document migration behavior.
+
+## 12. Error handling
+
+Provide distinct user-facing cases for:
+- yt-dlp missing or not executable.
+- ffmpeg missing when required.
+- Invalid URL or unsupported URL.
+- Metadata extraction failure.
+- Network failure.
+- Content unavailable or restricted.
+- Disk full / permission denied.
+- Download process failure.
+- Cancellation.
+- Invalid settings.
+
+Show concise explanations in the UI. Keep detailed stderr and diagnostic context in a log file, with secrets redacted.
+
+## 13. Quality requirements
+
+- UI stays responsive during all external operations.
+- No shell command construction.
+- No network access in normal unit tests.
+- No secrets in logs or history.
+- No silent deletion or overwrite of user media.
+- Handle terminal resize and small terminal dimensions gracefully.
+- Core behavior remains testable without Textual.
+- Startup should fail gracefully if optional dependencies are missing.

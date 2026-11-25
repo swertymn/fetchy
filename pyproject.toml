@@ -1,0 +1,50 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "fetchy"
+dynamic = ["version"]
+description = "A keyboard-first terminal UI for downloading YouTube videos and audio with yt-dlp"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "textual>=8.2,<9",
+]
+
+[project.scripts]
+fetchy = "fetchy.app:main"
+
+[dependency-groups]
+dev = [
+    "mypy>=1.13",
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "ruff>=0.8",
+]
+
+[tool.hatch.version]
+path = "src/fetchy/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/fetchy"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "C4", "PT", "RUF"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+mypy_path = "src"
+files = ["src", "tests"]
