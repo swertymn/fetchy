@@ -31,15 +31,16 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` complete
 
 ## M2 — Configuration and dependency diagnostics
 
-- [ ] Implement XDG-aware config/data/cache paths.
-- [ ] Add default settings model and TOML loading/saving.
-- [ ] Validate settings and handle malformed config gracefully.
-- [ ] Detect yt-dlp and ffmpeg executables and versions.
-- [ ] Allow custom executable paths.
-- [ ] Display dependency status in Diagnostics and relevant UI areas.
-- [ ] Add unit tests for paths, defaults, validation, and dependency detection.
+- [x] Implement XDG-aware config/data/cache paths.
+- [x] Add default settings model and TOML loading/saving.
+- [x] Validate settings and handle malformed config gracefully.
+- [x] Detect yt-dlp and ffmpeg executables and versions.
+- [x] Allow custom executable paths.
+- [x] Display dependency status in Diagnostics and relevant UI areas.
+- [x] Add unit tests for paths, defaults, validation, and dependency detection.
 
 **Exit criteria:** settings survive restart; missing dependencies are clearly reported without crashing.
+**Status:** complete.
 
 ## M3 — URL inspection
 

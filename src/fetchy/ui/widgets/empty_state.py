@@ -17,7 +17,7 @@ class EmptyState(Vertical):
         self._hint = hint
 
     def compose(self) -> ComposeResult:
-        yield Static(self._title, classes="empty-state-title")
-        yield Static(self._message, classes="empty-state-message")
+        yield Static(self._title, classes="empty-state-title", markup=False)
+        yield Static(self._message, classes="empty-state-message", markup=False)
         if self._hint:
-            yield Static(self._hint, classes="empty-state-hint")
+            yield Static(self._hint, classes="empty-state-hint", markup=False)

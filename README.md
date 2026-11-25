@@ -8,19 +8,22 @@ Fetchy is an interface and task manager around yt-dlp; it does not download medi
 
 ## Status
 
-Early development. **M0 — repository and development foundation** and **M1 — UI
-skeleton and navigation** are complete: the application shell, primary screens, and
-keyboard navigation exist. The next milestone is M2, configuration and dependency
-diagnostics. Download workflows are not implemented yet.
+Early development. **M0 — repository and development foundation**, **M1 — UI
+skeleton and navigation**, and **M2 — configuration and dependency diagnostics** are
+complete. The next milestone is M3, URL inspection. Download workflows are not
+implemented yet.
 
-See [ROADMAP.md](ROADMAP.md) for the implementation sequence and
-[docs/SPECIFICATION.md](docs/SPECIFICATION.md) for the product and technical specification.
+See [ROADMAP.md](ROADMAP.md) for the implementation sequence,
+[docs/SPECIFICATION.md](docs/SPECIFICATION.md) for the product and technical
+specification, and [docs/CONFIGURATION.md](docs/CONFIGURATION.md) for the settings
+schema.
 
 ## Requirements
 
 - Python 3.12 or newer
 - [uv](https://docs.astral.sh/uv/) for development
-- `yt-dlp` and `ffmpeg` on `PATH` once download features land (not bundled with Fetchy)
+- `yt-dlp` and `ffmpeg` on `PATH` (or configured in `config.toml`) for downloads.
+  Fetchy detects them and reports missing tools; it does not bundle them.
 
 ## Setup
 
@@ -38,7 +41,7 @@ uv run fetchy
 uv run python -m fetchy
 ```
 
-Press `Ctrl+Q` to quit.
+Press `F10` to quit.
 
 ### Navigation
 
@@ -57,6 +60,17 @@ or `Ctrl+P`; Fetchy does not rely on them for its primary actions.
 The interface adapts to narrow terminals and shows a message when the terminal is
 smaller than 50 x 12.
 
+## Configuration and diagnostics
+
+Fetchy reads an optional TOML file at `$XDG_CONFIG_HOME/fetchy/config.toml`
+(usually `~/.config/fetchy/config.toml`). When it is missing, built-in defaults are
+used. Invalid values fall back safely and are reported in the app.
+
+The About screen shows detected `yt-dlp` and `ffmpeg` versions, executable paths,
+configuration path, data/cache directories, and the log location. The Dashboard shows
+a compact dependency summary. See [docs/CONFIGURATION.md](docs/CONFIGURATION.md) for
+the schema and validation rules.
+
 ## Development commands
 
 ```bash
@@ -72,13 +86,17 @@ Apply formatting with `uv run ruff format .`.
 
 ```text
 src/fetchy/
-├── app.py         root app, theme, global bindings
+├── app.py         root app, theme, global bindings, startup wiring
+├── domain/        typed models and domain errors
+├── config/        defaults, validation, TOML load/save
+├── services/      XDG paths and dependency detection
 └── ui/
     ├── screens/   application shell and primary screens
     ├── widgets/   reusable widgets
     └── styles/    Textual CSS
 tests/unit/        offline unit tests
-docs/              product and technical specification
+tests/integration/ controlled subprocess tests
+docs/              product, technical, and configuration documentation
 ```
 
 UI, application orchestration, download execution, configuration, and persistence

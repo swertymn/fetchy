@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any, ClassVar
 
 from textual.app import App
@@ -11,6 +13,10 @@ from textual.screen import Screen
 from textual.theme import Theme
 
 from fetchy import installed_version
+from fetchy.config.manager import load_settings
+from fetchy.domain.models import DependencyReport, DependencyStatus
+from fetchy.services.dependencies import detect_dependencies
+from fetchy.services.platform import AppPaths
 from fetchy.ui.screens import (
     AboutScreen,
     DashboardScreen,
@@ -63,13 +69,39 @@ class FetchyApp(App[None]):
         Binding("ctrl+c", "quit", "Quit", show=False, priority=True),
     ]
 
-    def __init__(self) -> None:
+    def __init__(self, config_path: Path | None = None) -> None:
         super().__init__()
+        self.paths = AppPaths.from_environment()
+        self.config_path = config_path or self.paths.config_file
+        self.settings_result = load_settings(self.config_path)
+        self.settings = self.settings_result.settings
+        self.dependency_report: DependencyReport | None = None
+        self._dependency_lock = asyncio.Lock()
         self.register_theme(FETCHY_THEME)
         self.theme = FETCHY_THEME.name
 
     def on_mount(self) -> None:
         self.push_screen("dashboard")
+        self.run_worker(
+            self.ensure_dependency_report(), group="dependency-check", exit_on_error=False
+        )
+
+    async def ensure_dependency_report(self) -> DependencyReport:
+        """Detect external tools once and share the cached result with screens."""
+        async with self._dependency_lock:
+            report = self.dependency_report
+            if report is None:
+                try:
+                    report = await detect_dependencies(self.settings)
+                except Exception as exc:
+                    self.log(f"Dependency detection failed: {type(exc).__name__}: {exc}")
+                    detail = "Dependency check failed."
+                    report = DependencyReport(
+                        yt_dlp=DependencyStatus(name="yt-dlp", available=False, detail=detail),
+                        ffmpeg=DependencyStatus(name="ffmpeg", available=False, detail=detail),
+                    )
+                self.dependency_report = report
+            return report
 
 
 def main() -> None:

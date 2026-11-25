@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from importlib.metadata import entry_points
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -11,6 +12,7 @@ from textual.widgets import Header, Static, Tab
 
 from fetchy import __version__
 from fetchy.app import FetchyApp
+from fetchy.domain.models import AppSettings, DependencyReport, DependencyStatus
 from fetchy.ui.screens import (
     AboutScreen,
     DashboardScreen,
@@ -21,6 +23,21 @@ from fetchy.ui.screens import (
 from fetchy.ui.widgets.empty_state import EmptyState
 from fetchy.ui.widgets.navigation import Navigation
 
+FAKE_REPORT = DependencyReport(
+    yt_dlp=DependencyStatus(
+        name="yt-dlp",
+        available=True,
+        path=Path("/usr/bin/yt-dlp"),
+        version="2026.11.25",
+    ),
+    ffmpeg=DependencyStatus(
+        name="ffmpeg",
+        available=True,
+        path=Path("/usr/bin/ffmpeg"),
+        version="7.1.1",
+    ),
+)
+
 SCREEN_KEYS: tuple[tuple[str, str, type[Screen[Any]]], ...] = (
     ("1", "dashboard", DashboardScreen),
     ("2", "downloads", DownloadsScreen),
@@ -28,6 +45,18 @@ SCREEN_KEYS: tuple[tuple[str, str, type[Screen[Any]]], ...] = (
     ("4", "settings", SettingsScreen),
     ("5", "about", AboutScreen),
 )
+
+
+@pytest.fixture(autouse=True)
+def isolated_environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+
+    async def fake_detect(settings: AppSettings, *, timeout: float = 5.0) -> DependencyReport:
+        return FAKE_REPORT
+
+    monkeypatch.setattr("fetchy.app.detect_dependencies", fake_detect)
 
 
 async def test_app_starts_on_dashboard() -> None:
@@ -166,6 +195,70 @@ async def test_normal_terminal_hides_too_small_message() -> None:
 
         message = screen.query_one("#terminal-too-small", Static)
         assert message.styles.display == "none"
+
+
+async def test_dashboard_shows_dependency_status() -> None:
+    app = FetchyApp()
+
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+
+        summary = app.screen.query_one("#dependency-summary", Static)
+        text = str(summary.render())
+        assert "yt-dlp" in text
+        assert "2026.11.25" in text
+        assert "ffmpeg" in text
+        assert "7.1.1" in text
+
+
+async def test_about_shows_dependencies_and_locations() -> None:
+    app = FetchyApp()
+
+    async with app.run_test() as pilot:
+        await pilot.press("5")
+        await pilot.pause()
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+
+        details = str(app.screen.query_one("#about-dependencies", Static).render())
+        assert "yt-dlp" in details
+        assert "2026.11.25" in details
+        assert "ffmpeg" in details
+        assert "7.1.1" in details
+
+        config_path = str(app.screen.query_one("#about-config-path", Static).render())
+        assert config_path == str(app.paths.config_file)
+
+
+async def test_about_warns_about_broken_config(tmp_path: Path) -> None:
+    config = tmp_path / "broken.toml"
+    config.write_text("[general\n", encoding="utf-8")
+    app = FetchyApp(config_path=config)
+
+    async with app.run_test() as pilot:
+        await pilot.press("5")
+        await pilot.pause()
+
+        warning = app.screen.query_one("#about-config-warning", Static)
+        assert "TOML" in str(warning.render())
+
+
+async def test_dependency_check_failure_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def failing_detect(settings: AppSettings, *, timeout: float = 5.0) -> DependencyReport:
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr("fetchy.app.detect_dependencies", failing_detect)
+    app = FetchyApp()
+
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+
+        summary = app.screen.query_one("#dependency-summary", Static)
+        assert "not found" in str(summary.render())
 
 
 def test_console_entry_point_is_registered() -> None:

@@ -1,0 +1,72 @@
+# Fetchy — Configuration
+
+Fetchy reads an optional TOML file on startup. When the file is missing, the built-in
+defaults are used and nothing is written. Invalid TOML, invalid values, or a configuration
+from a newer Fetchy version fall back to safe defaults; the problem is reported on the
+About/Diagnostics screen.
+
+## Location
+
+On Linux, Fetchy follows the XDG Base Directory specification:
+
+| Purpose | Path |
+|---|---|
+| Configuration | `$XDG_CONFIG_HOME/fetchy/config.toml` (default `~/.config/fetchy/config.toml`) |
+| Data | `$XDG_DATA_HOME/fetchy/` (default `~/.local/share/fetchy/`) |
+| Cache and logs | `$XDG_CACHE_HOME/fetchy/` (default `~/.cache/fetchy/`) |
+
+Custom executable paths come from the same configuration file. Editing settings inside
+the application is not implemented yet; for now the file can be edited by hand.
+
+## Example
+
+```toml
+config_version = 1
+
+[general]
+download_directory = "~/Downloads/Fetchy"
+max_concurrent_downloads = 2
+filename_template = "%(title)s [%(id)s].%(ext)s"
+
+[video]
+quality = "best"
+container = "mp4"
+
+[audio]
+format = "best"
+
+[metadata]
+embed_metadata = true
+embed_thumbnail = true
+download_subtitles = false
+
+[tools]
+yt_dlp_path = ""
+ffmpeg_path = ""
+```
+
+## Validation
+
+| Setting | Default | Rules |
+|---|---|---|
+| `general.download_directory` | `~/Downloads/Fetchy` | Absolute path or a path starting with `~` |
+| `general.max_concurrent_downloads` | `2` | Integer from 1 to 8 |
+| `general.filename_template` | `%(title)s [%(id)s].%(ext)s` | Non-empty, no line breaks |
+| `video.quality` | `best` | `best`, `2160p`, `1440p`, `1080p`, `720p`, `480p`, `worst` |
+| `video.container` | `mp4` | `mp4`, `mkv`, `auto` |
+| `audio.format` | `best` | `best`, `mp3`, `m4a`, `opus`, `flac`, `wav` |
+| `metadata.embed_metadata` | `true` | Boolean |
+| `metadata.embed_thumbnail` | `true` | Boolean |
+| `metadata.download_subtitles` | `false` | Boolean |
+| `tools.yt_dlp_path` | empty (use `PATH`) | Absolute path, `~` path, or command name |
+| `tools.ffmpeg_path` | empty (use `PATH`) | Absolute path, `~` path, or command name |
+
+Invalid values are replaced individually with their defaults, and a warning is shown in
+the application. Unknown keys are ignored when loading.
+
+## Saving behavior
+
+Saving settings is atomic: Fetchy writes a temporary file in the same directory, flushes
+it, and replaces the configuration file in one step. Saved files use the current schema
+and `config_version = 1`; unknown keys are not preserved. If a future release changes the
+schema, the version number will be used to migrate or reject the file safely.

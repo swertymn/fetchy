@@ -88,6 +88,16 @@ EmptyState {
     color: $text-muted;
 }
 
+.warning {
+    color: $warning;
+}
+
+.dependency-summary {
+    height: auto;
+    padding-bottom: 2;
+    color: $text-muted;
+}
+
 .info-row {
     height: auto;
 }

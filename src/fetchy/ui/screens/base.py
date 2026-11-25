@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, cast
+
 from textual import events
 from textual.app import ComposeResult
 from textual.containers import Container
@@ -10,6 +12,9 @@ from textual.widgets import Footer, Static
 
 from fetchy.ui.widgets.header import AppHeader
 from fetchy.ui.widgets.navigation import Navigation
+
+if TYPE_CHECKING:
+    from fetchy.app import FetchyApp
 
 MIN_WIDTH = 50
 MIN_HEIGHT = 12
@@ -20,6 +25,11 @@ class FetchyScreen(Screen[None]):
     """Primary screen with the shared header, navigation, content area, and footer."""
 
     NAV_ID = ""
+
+    @property
+    def fetchy_app(self) -> FetchyApp:
+        """The running Fetchy application."""
+        return cast("FetchyApp", self.app)
 
     def compose(self) -> ComposeResult:
         yield AppHeader()
