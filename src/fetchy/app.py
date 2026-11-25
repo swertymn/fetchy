@@ -28,11 +28,13 @@ from fetchy.domain.models import (
     DownloadSnapshot,
     MediaInfo,
 )
+from fetchy.services.debug_log import DebugLog
 from fetchy.services.dependencies import detect_dependencies
 from fetchy.services.platform import AppPaths
 from fetchy.ui.screens import (
     AboutScreen,
     DashboardScreen,
+    DebugScreen,
     DownloadsScreen,
     HistoryScreen,
     SettingsScreen,
@@ -69,6 +71,7 @@ class FetchyApp(App[None]):
         "history": HistoryScreen,
         "settings": SettingsScreen,
         "about": AboutScreen,
+        "debug": DebugScreen,
     }
     BINDINGS: ClassVar[list[BindingType]] = [
         Binding("f10", "quit", "Quit", key_display="F10", priority=True),
@@ -77,6 +80,7 @@ class FetchyApp(App[None]):
         Binding("3", "switch_screen('history')", "History"),
         Binding("4", "switch_screen('settings')", "Settings"),
         Binding("5", "switch_screen('about')", "About"),
+        Binding("6", "switch_screen('debug')", "Debug"),
         Binding("0", "quit", "Quit", show=False, priority=True),
         Binding("q", "quit", "Quit", show=False, priority=True),
         Binding("ctrl+q", "quit", "Quit", show=False, priority=True),
@@ -89,6 +93,12 @@ class FetchyApp(App[None]):
         self.config_path = config_path or self.paths.config_file
         self.settings_result = load_settings(self.config_path)
         self.settings = self.settings_result.settings
+        self.debug_log = DebugLog(self.paths.log_file)
+        self.debug_log.fetchy.info("configuration: %s", self.config_path)
+        if self.settings_result.error:
+            self.debug_log.fetchy.warning("configuration problem: %s", self.settings_result.error)
+        for warning in self.settings_result.warnings:
+            self.debug_log.fetchy.warning("configuration: %s", warning)
         self.dependency_report: DependencyReport | None = None
         self._dependency_lock = asyncio.Lock()
         self._download_active = False
@@ -110,13 +120,37 @@ class FetchyApp(App[None]):
                     report = await detect_dependencies(self.settings)
                 except Exception as exc:
                     self.log(f"Dependency detection failed: {type(exc).__name__}: {exc}")
+                    self.debug_log.fetchy.error(
+                        "dependency detection failed: %s: %s",
+                        type(exc).__name__,
+                        exc,
+                    )
                     detail = "Dependency check failed."
                     report = DependencyReport(
                         yt_dlp=DependencyStatus(name="yt-dlp", available=False, detail=detail),
                         ffmpeg=DependencyStatus(name="ffmpeg", available=False, detail=detail),
                     )
+                self._log_dependency_report(report)
                 self.dependency_report = report
             return report
+
+    def _log_dependency_report(self, report: DependencyReport) -> None:
+        for status, logger in (
+            (report.yt_dlp, self.debug_log.yt_dlp),
+            (report.ffmpeg, self.debug_log.ffmpeg),
+        ):
+            if status.available:
+                logger.info(
+                    "%s %s at %s",
+                    status.name,
+                    status.version or "(unknown version)",
+                    status.path or "(unknown path)",
+                )
+            else:
+                logger.warning("%s unavailable: %s", status.name, status.detail)
+
+    def on_unmount(self) -> None:
+        self.debug_log.close()
 
     async def inspect_media(self, url: str) -> MediaInfo:
         """Inspect a URL through the detected yt-dlp executable."""
@@ -128,7 +162,11 @@ class FetchyApp(App[None]):
                 suggestion=yt_dlp.detail
                 or "Install yt-dlp or set tools.yt_dlp_path in config.toml.",
             )
-        return await inspect_url(url, str(yt_dlp.path))
+        return await inspect_url(
+            url,
+            str(yt_dlp.path),
+            logger=self.debug_log.yt_dlp,
+        )
 
     def start_download(self, media: MediaInfo, options: DownloadOptions) -> None:
         """Start the single active download shown on the Downloads screen."""
@@ -150,6 +188,15 @@ class FetchyApp(App[None]):
             title=media.title,
             mode=options.mode,
         )
+        self.debug_log.fetchy.info("download requested: %s", media.title or media.url)
+        self.debug_log.yt_dlp.info(
+            "mode=%s quality=%s container=%s audio=%s destination=%s",
+            options.mode.value,
+            options.video_quality.value,
+            options.video_container.value,
+            options.audio_format.value,
+            options.destination,
+        )
         self.run_worker(
             self._run_download(media, options),
             group="download",
@@ -167,6 +214,12 @@ class FetchyApp(App[None]):
                     suggestion=yt_dlp.detail
                     or "Install yt-dlp or set tools.yt_dlp_path in config.toml.",
                 )
+            self.debug_log.ffmpeg.info(
+                "ffmpeg required=%s available=%s version=%s",
+                options.requires_ffmpeg,
+                report.ffmpeg.available,
+                report.ffmpeg.version or "unknown",
+            )
             if options.requires_ffmpeg and not report.ffmpeg.available:
                 raise DownloadError(
                     "ffmpeg is required for these download options.",
@@ -189,8 +242,13 @@ class FetchyApp(App[None]):
                 options,
                 str(yt_dlp.path),
                 progress_callback=self._on_download_progress,
+                logger=self.debug_log.yt_dlp,
             )
             if result.returncode != 0:
+                if "ffmpeg" in result.stderr.lower():
+                    self.debug_log.ffmpeg.warning(
+                        "yt-dlp reported ffmpeg output:\n%s", result.stderr
+                    )
                 raise download_failure(result.stderr, result.returncode)
 
             self._update_download(
@@ -199,17 +257,27 @@ class FetchyApp(App[None]):
                 error_summary=None,
                 error_suggestion=None,
             )
+            self.debug_log.fetchy.info(
+                "download completed: %s", result.output_path or "(path unknown)"
+            )
         except DownloadError as exc:
+            self.debug_log.fetchy.error("download failed: %s", exc.summary)
+            if exc.detail:
+                self.debug_log.yt_dlp.warning("download detail: %s", exc.detail)
             self._update_download(
                 state=DownloadState.FAILED,
                 error_summary=exc.summary,
                 error_suggestion=exc.suggestion,
             )
         except asyncio.CancelledError:
+            self.debug_log.fetchy.warning("download cancelled")
             self._update_download(state=DownloadState.CANCELLED)
             raise
         except Exception as exc:
             self.log(f"Download failed: {type(exc).__name__}: {exc}")
+            self.debug_log.fetchy.error(
+                "unexpected download failure: %s: %s", type(exc).__name__, exc
+            )
             self._update_download(
                 state=DownloadState.FAILED,
                 error_summary="The download failed.",

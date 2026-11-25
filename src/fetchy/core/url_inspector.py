@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
+import shlex
 from collections.abc import Mapping, Sequence
 from datetime import date, datetime
 from typing import Any, Protocol
@@ -42,13 +44,16 @@ async def inspect_url(
     *,
     runner: ProcessRunner | None = None,
     timeout: float = INSPECT_TIMEOUT_SECONDS,
+    logger: logging.Logger | None = None,
 ) -> MediaInfo:
     """Fetch metadata for a URL without downloading media."""
+    log = logger or logging.getLogger("fetchy.yt_dlp")
     validated_url = validate_url(url)
     if not executable.strip():
         raise InspectionError("yt-dlp is not available.", suggestion=_YTDLP_SUGGESTION)
 
     arguments = build_inspect_command(executable, validated_url)
+    log.info("metadata command: %s", shlex.join(arguments))
     actual_runner = run_process if runner is None else runner
     try:
         result = await actual_runner(
@@ -57,18 +62,21 @@ async def inspect_url(
             max_output_bytes=MAX_METADATA_BYTES,
         )
     except FileNotFoundError as exc:
+        log.error("yt-dlp executable not found: %s", exc)
         raise InspectionError(
             "yt-dlp is not available.",
             suggestion=_YTDLP_SUGGESTION,
             detail=str(exc),
         ) from exc
     except OSError as exc:
+        log.error("could not start yt-dlp: %s", exc)
         raise InspectionError(
             "Could not start yt-dlp.",
             suggestion="Check the configured yt-dlp path and try again.",
             detail=str(exc),
         ) from exc
     except ValueError as exc:
+        log.error("invalid yt-dlp command: %s", exc)
         raise InspectionError(
             "The yt-dlp command could not be started.",
             suggestion="Check the configured yt-dlp path and try again.",
@@ -76,19 +84,28 @@ async def inspect_url(
         ) from exc
 
     if result.timed_out:
+        log.warning("metadata command timed out after %s seconds", timeout)
         raise InspectionError(
             "Reading video information took too long.",
             suggestion="Check your connection and try again.",
         )
     if result.stdout_truncated:
+        log.warning("metadata output exceeded the size limit")
         raise InspectionError(
             "The information for this URL is too large to inspect.",
             suggestion="Try a single video or a smaller playlist.",
         )
     if result.returncode != 0:
-        raise _error_from_output(result.stderr, result.returncode)
+        error = _error_from_output(result.stderr, result.returncode)
+        log.warning(
+            "metadata command failed with code %s: %s",
+            result.returncode,
+            error.detail or error.summary,
+        )
+        raise error
 
     if not result.stdout.strip():
+        log.warning("metadata command returned no output")
         raise InspectionError(
             "yt-dlp returned no information.",
             suggestion="Check that the link opens in a browser and try again.",
@@ -97,6 +114,7 @@ async def inspect_url(
     try:
         payload = json.loads(result.stdout.decode("utf-8", errors="replace"))
     except json.JSONDecodeError as exc:
+        log.warning("metadata output was not valid JSON: %s", exc)
         raise InspectionError(
             "Could not understand the information returned by yt-dlp.",
             suggestion="Make sure yt-dlp is up to date and try again.",
@@ -104,12 +122,15 @@ async def inspect_url(
         ) from exc
 
     if not isinstance(payload, dict):
+        log.warning("metadata output was not a JSON object")
         raise InspectionError(
             "yt-dlp returned an unexpected response.",
             suggestion="Make sure yt-dlp is up to date and try again.",
         )
 
-    return parse_media_info(payload, url=validated_url)
+    media = parse_media_info(payload, url=validated_url)
+    log.info("metadata fetched: %s", media.title or validated_url)
+    return media
 
 
 def parse_media_info(payload: Mapping[str, Any], *, url: str) -> MediaInfo:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import sys
 from pathlib import Path
 
@@ -75,6 +76,20 @@ async def test_download_streams_progress_and_final_path(tmp_path: Path) -> None:
     assert result.output_path.exists()
     assert [item.percent for item in progress] == [50.0, 100.0]
     assert progress[-1].status == "finished"
+
+
+async def test_download_logs_the_command(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO, logger="fetchy.yt_dlp")
+    tool = _write_executable(tmp_path / "fake-yt-dlp", GOOD_TOOL)
+
+    await download_media(
+        "https://www.youtube.com/watch?v=abc",
+        _options(tmp_path / "media"),
+        str(tool),
+    )
+
+    assert "download command" in caplog.text
+    assert "download process exited" in caplog.text
 
 
 async def test_download_reports_failure_output(tmp_path: Path) -> None:

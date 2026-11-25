@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from collections.abc import Sequence
 from datetime import date
 
@@ -263,3 +264,16 @@ async def test_non_object_json_is_reported() -> None:
 def test_validate_url_is_still_used_by_inspector_helpers() -> None:
     with pytest.raises(InvalidUrlError):
         validate_url("")
+
+
+async def test_inspection_command_is_logged(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO, logger="fetchy.yt_dlp")
+
+    await inspect_url(
+        URL,
+        "yt-dlp",
+        runner=_encoding_runner({"_type": "video", "title": "Logged video"}),
+    )
+
+    assert "metadata command" in caplog.text
+    assert "metadata fetched: Logged video" in caplog.text

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from dataclasses import replace
 from datetime import date
 from importlib.metadata import entry_points
@@ -11,7 +12,7 @@ from typing import Any
 
 import pytest
 from textual.screen import Screen
-from textual.widgets import Button, Header, Input, RadioButton, Static, Tab
+from textual.widgets import Button, Header, Input, RadioButton, RichLog, Static, Tab
 
 from fetchy import __version__
 from fetchy.app import FetchyApp
@@ -31,6 +32,7 @@ from fetchy.domain.models import (
 from fetchy.ui.screens import (
     AboutScreen,
     DashboardScreen,
+    DebugScreen,
     DownloadsScreen,
     HistoryScreen,
     SettingsScreen,
@@ -79,6 +81,7 @@ SCREEN_KEYS: tuple[tuple[str, str, type[Screen[Any]]], ...] = (
     ("3", "history", HistoryScreen),
     ("4", "settings", SettingsScreen),
     ("5", "about", AboutScreen),
+    ("6", "debug", DebugScreen),
 )
 
 
@@ -308,7 +311,9 @@ async def test_dashboard_has_url_input_and_inspect_button() -> None:
 
 
 async def test_empty_url_shows_a_validation_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    async def unexpected_inspection(url: str, executable: str) -> MediaInfo:
+    async def unexpected_inspection(
+        url: str, executable: str, *, logger: logging.Logger | None = None
+    ) -> MediaInfo:
         raise AssertionError("inspection must not run for an empty URL")
 
     monkeypatch.setattr("fetchy.app.inspect_url", unexpected_inspection)
@@ -325,7 +330,9 @@ async def test_empty_url_shows_a_validation_error(monkeypatch: pytest.MonkeyPatc
 
 
 async def test_invalid_url_shows_a_validation_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    async def unexpected_inspection(url: str, executable: str) -> MediaInfo:
+    async def unexpected_inspection(
+        url: str, executable: str, *, logger: logging.Logger | None = None
+    ) -> MediaInfo:
         raise AssertionError("inspection must not run for an invalid URL")
 
     monkeypatch.setattr("fetchy.app.inspect_url", unexpected_inspection)
@@ -345,7 +352,9 @@ async def test_invalid_url_shows_a_validation_error(monkeypatch: pytest.MonkeyPa
 async def test_successful_inspection_opens_media_summary(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    async def fake_inspection(url: str, executable: str) -> MediaInfo:
+    async def fake_inspection(
+        url: str, executable: str, *, logger: logging.Logger | None = None
+    ) -> MediaInfo:
         assert url == FAKE_MEDIA.url
         assert executable == "/usr/bin/yt-dlp"
         return FAKE_MEDIA
@@ -381,7 +390,9 @@ async def test_successful_inspection_opens_media_summary(
 async def test_dashboard_summary_survives_tab_switch(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    async def fake_inspection(url: str, executable: str) -> MediaInfo:
+    async def fake_inspection(
+        url: str, executable: str, *, logger: logging.Logger | None = None
+    ) -> MediaInfo:
         return FAKE_MEDIA
 
     monkeypatch.setattr("fetchy.app.inspect_url", fake_inspection)
@@ -412,7 +423,9 @@ async def test_dashboard_summary_survives_tab_switch(
 
 
 async def test_playlist_summary_is_explicit(monkeypatch: pytest.MonkeyPatch) -> None:
-    async def fake_inspection(url: str, executable: str) -> MediaInfo:
+    async def fake_inspection(
+        url: str, executable: str, *, logger: logging.Logger | None = None
+    ) -> MediaInfo:
         return FAKE_PLAYLIST
 
     monkeypatch.setattr("fetchy.app.inspect_url", fake_inspection)
@@ -439,7 +452,9 @@ async def test_playlist_summary_is_explicit(monkeypatch: pytest.MonkeyPatch) -> 
 async def test_inspection_error_is_shown_inline(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    async def failing_inspection(url: str, executable: str) -> MediaInfo:
+    async def failing_inspection(
+        url: str, executable: str, *, logger: logging.Logger | None = None
+    ) -> MediaInfo:
         raise InspectionError(
             "This video is private.",
             suggestion="Try a public video.",
@@ -473,7 +488,9 @@ async def test_paste_button_inspects_immediately(
     async def fake_clipboard() -> str:
         return pasted_url
 
-    async def fake_inspection(url: str, executable: str) -> MediaInfo:
+    async def fake_inspection(
+        url: str, executable: str, *, logger: logging.Logger | None = None
+    ) -> MediaInfo:
         assert url == pasted_url
         return FAKE_MEDIA
 
@@ -499,7 +516,9 @@ async def test_pasted_text_that_is_not_a_url_shows_an_error(
     async def fake_clipboard() -> str:
         return "not a URL"
 
-    async def unexpected_inspection(url: str, executable: str) -> MediaInfo:
+    async def unexpected_inspection(
+        url: str, executable: str, *, logger: logging.Logger | None = None
+    ) -> MediaInfo:
         raise AssertionError("inspection must not run for pasted non-URL text")
 
     monkeypatch.setattr("fetchy.ui.screens.dashboard.read_clipboard_text", fake_clipboard)
@@ -543,7 +562,9 @@ async def test_clipboard_error_is_shown_inline(monkeypatch: pytest.MonkeyPatch) 
 async def test_loading_state_is_visible(monkeypatch: pytest.MonkeyPatch) -> None:
     release = asyncio.Event()
 
-    async def slow_inspection(url: str, executable: str) -> MediaInfo:
+    async def slow_inspection(
+        url: str, executable: str, *, logger: logging.Logger | None = None
+    ) -> MediaInfo:
         await release.wait()
         return FAKE_MEDIA
 
@@ -571,7 +592,9 @@ async def test_loading_state_is_visible(monkeypatch: pytest.MonkeyPatch) -> None
 async def test_download_setup_switches_between_video_and_audio(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    async def fake_inspection(url: str, executable: str) -> MediaInfo:
+    async def fake_inspection(
+        url: str, executable: str, *, logger: logging.Logger | None = None
+    ) -> MediaInfo:
         return FAKE_MEDIA
 
     monkeypatch.setattr("fetchy.app.inspect_url", fake_inspection)
@@ -602,7 +625,9 @@ async def test_start_video_download_shows_progress_on_downloads(
 ) -> None:
     captured: list[tuple[str, DownloadOptions]] = []
 
-    async def fake_inspection(url: str, executable: str) -> MediaInfo:
+    async def fake_inspection(
+        url: str, executable: str, *, logger: logging.Logger | None = None
+    ) -> MediaInfo:
         return FAKE_MEDIA
 
     async def fake_download(
@@ -612,6 +637,7 @@ async def test_start_video_download_shows_progress_on_downloads(
         *,
         progress_callback: ProgressCallback | None = None,
         max_stderr_bytes: int = 65536,
+        logger: logging.Logger | None = None,
     ) -> DownloadResult:
         captured.append((url, options))
         callback = progress_callback
@@ -677,7 +703,9 @@ async def test_audio_mode_passes_audio_options(
 ) -> None:
     captured: list[DownloadOptions] = []
 
-    async def fake_inspection(url: str, executable: str) -> MediaInfo:
+    async def fake_inspection(
+        url: str, executable: str, *, logger: logging.Logger | None = None
+    ) -> MediaInfo:
         return FAKE_MEDIA
 
     async def fake_download(
@@ -687,6 +715,7 @@ async def test_audio_mode_passes_audio_options(
         *,
         progress_callback: ProgressCallback | None = None,
         max_stderr_bytes: int = 65536,
+        logger: logging.Logger | None = None,
     ) -> DownloadResult:
         captured.append(options)
         return DownloadResult(
@@ -729,7 +758,9 @@ async def test_missing_ffmpeg_fails_without_starting_download(
 ) -> None:
     called = False
 
-    async def fake_inspection(url: str, executable: str) -> MediaInfo:
+    async def fake_inspection(
+        url: str, executable: str, *, logger: logging.Logger | None = None
+    ) -> MediaInfo:
         return FAKE_MEDIA
 
     async def fake_download(
@@ -739,6 +770,7 @@ async def test_missing_ffmpeg_fails_without_starting_download(
         *,
         progress_callback: ProgressCallback | None = None,
         max_stderr_bytes: int = 65536,
+        logger: logging.Logger | None = None,
     ) -> DownloadResult:
         nonlocal called
         called = True
@@ -838,7 +870,9 @@ async def test_downloads_screen_renders_live_snapshot_updates() -> None:
 async def test_invalid_destination_is_shown_in_download_setup(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    async def fake_inspection(url: str, executable: str) -> MediaInfo:
+    async def fake_inspection(
+        url: str, executable: str, *, logger: logging.Logger | None = None
+    ) -> MediaInfo:
         return FAKE_MEDIA
 
     monkeypatch.setattr("fetchy.app.inspect_url", fake_inspection)
@@ -862,6 +896,27 @@ async def test_invalid_destination_is_shown_in_download_setup(
         status = app.screen.query_one("#download-setup-status", Static)
         assert "absolute path" in str(status.render()).lower()
         assert isinstance(app.screen, DashboardScreen)
+
+
+async def test_debug_screen_shows_ytdlp_and_ffmpeg_logs() -> None:
+    app = FetchyApp()
+
+    async with app.run_test() as pilot:
+        app.debug_log.yt_dlp.info("visible yt-dlp line")
+        app.debug_log.ffmpeg.warning("visible ffmpeg line")
+
+        await pilot.press("6")
+        await pilot.pause()
+
+        assert isinstance(app.screen, DebugScreen)
+        app.screen.refresh_logs()
+        rich_log = app.screen.query_one("#debug-log", RichLog)
+        rendered = "\n".join(line.text for line in rich_log.lines)
+        assert "visible yt-dlp line" in rendered
+        assert "visible ffmpeg line" in rendered
+
+        path = app.screen.query_one("#debug-path", Static)
+        assert str(app.paths.log_file) in str(path.render())
 
 
 def test_console_entry_point_is_registered() -> None:

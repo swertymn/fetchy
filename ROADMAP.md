@@ -37,6 +37,7 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` complete
 - [x] Detect yt-dlp and ffmpeg executables and versions.
 - [x] Allow custom executable paths.
 - [x] Display dependency status in Diagnostics and relevant UI areas.
+- [x] Add a Debug screen for recent yt-dlp and ffmpeg logs.
 - [x] Add unit tests for paths, defaults, validation, and dependency detection.
 
 **Exit criteria:** settings survive restart; missing dependencies are clearly reported without crashing.

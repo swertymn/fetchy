@@ -10,6 +10,7 @@ NAV_ITEMS: tuple[tuple[str, str], ...] = (
     ("history", "History"),
     ("settings", "Settings"),
     ("about", "About"),
+    ("debug", "Debug"),
 )
 
 

@@ -207,6 +207,13 @@ EmptyState {
     padding-top: 1;
 }
 
+#debug-log {
+    height: 1fr;
+    min-height: 8;
+    padding: 0 1;
+    border: solid $panel;
+}
+
 .info-row {
     height: auto;
 }

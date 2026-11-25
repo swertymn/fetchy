@@ -47,7 +47,7 @@ Press `F10` to quit.
 
 | Key | Action |
 |---|---|
-| `1`–`5` | Open Dashboard, Downloads, History, Settings, or About |
+| `1`–`6` | Open Dashboard, Downloads, History, Settings, About, or Debug |
 | `Tab` / `Shift+Tab` | Move focus between the navigation bar and content |
 | `←` / `→` | Move between sections when the navigation bar is focused |
 | `F10` | Quit |
@@ -109,6 +109,17 @@ configuration path, data/cache directories, and the log location. The Dashboard 
 a compact dependency summary. See [docs/CONFIGURATION.md](docs/CONFIGURATION.md) for
 the schema and validation rules.
 
+## Debug logs
+
+The **Debug** tab (`6`) shows recent logs from Fetchy, `yt-dlp`, and `ffmpeg`, with
+live updates while a download is running. Entries are tagged by source (`yt-dlp`,
+`ffmpeg`, or `fetchy`); warnings and errors are highlighted.
+
+The full log is written to `$XDG_CACHE_HOME/fetchy/fetchy.log` (usually
+`~/.cache/fetchy/fetchy.log`) and rotated automatically. It contains commands,
+versions, progress-related process output, and stderr from failed yt-dlp/ffmpeg runs.
+Logs stay on this machine. Fetchy does not use cookies or authentication data.
+
 ## Development commands
 
 ```bash
@@ -128,7 +139,7 @@ src/fetchy/
 ├── domain/        typed models, enums, and domain errors
 ├── core/          URL validation, process runner, yt-dlp arguments, inspection
 ├── config/        defaults, validation, TOML load/save
-├── services/      XDG paths, dependency detection, clipboard access
+├── services/      XDG paths, dependency detection, clipboard, debug logging
 └── ui/
     ├── screens/   application shell and primary screens
     ├── widgets/   reusable widgets

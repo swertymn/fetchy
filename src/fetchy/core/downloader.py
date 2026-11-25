@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import logging
 import os
 import re
+import shlex
 import signal
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -38,9 +40,12 @@ async def download_media(
     *,
     progress_callback: ProgressCallback | None = None,
     max_stderr_bytes: int = MAX_STDERR_BYTES,
+    logger: logging.Logger | None = None,
 ) -> DownloadResult:
     """Run yt-dlp, stream progress, and return the final path when known."""
+    log = logger or logging.getLogger("fetchy.yt_dlp")
     arguments = build_download_command(executable, url, options)
+    log.info("download command: %s", shlex.join(arguments))
     if os.name == "posix":
         process = await asyncio.create_subprocess_exec(
             *arguments,
@@ -76,6 +81,7 @@ async def download_media(
     try:
         await process.wait()
     except asyncio.CancelledError:
+        log.warning("download cancelled; terminating yt-dlp")
         await _terminate_process_group(process)
         stdout_task.cancel()
         stderr_task.cancel()
@@ -84,10 +90,18 @@ async def download_media(
 
     output_path = await stdout_task
     stderr = await stderr_task
+    stderr_text = stderr.decode("utf-8", errors="replace").strip()
+    log.info(
+        "download process exited with code %s; output=%s",
+        process.returncode,
+        output_path or "unknown",
+    )
+    if stderr_text:
+        log.debug("download stderr:\n%s", stderr_text)
     return DownloadResult(
         returncode=process.returncode if process.returncode is not None else -1,
         output_path=output_path,
-        stderr=stderr.decode("utf-8", errors="replace").strip(),
+        stderr=stderr_text,
     )
 
 
