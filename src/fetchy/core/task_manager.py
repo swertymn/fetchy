@@ -123,6 +123,22 @@ class TaskManager:
             return
         raise DownloadError("This task has already finished.")
 
+    async def cancel_all(self) -> None:
+        """Cancel every queued and active task, leaving the manager usable."""
+        queued = list(self._queue)
+        for task_id in queued:
+            self._finish(task_id, TaskState.CANCELLED, notify=False)
+        self._queue.clear()
+        for task_id in queued:
+            await self._persist_terminal(task_id)
+
+        running = list(self._running.values())
+        for task in running:
+            task.cancel()
+        if running:
+            await asyncio.gather(*running, return_exceptions=True)
+        self._notify()
+
     async def shutdown(self) -> None:
         """Cancel queued and active tasks, waiting for processes to stop."""
         self._shutting_down = True

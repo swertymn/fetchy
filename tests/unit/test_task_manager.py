@@ -196,6 +196,35 @@ async def test_shutdown_cancels_everything() -> None:
         manager.add_task(MEDIA, _options())
 
 
+async def test_cancel_all_clears_queue_and_manager_remains_usable() -> None:
+    blocked = asyncio.Event()
+
+    async def runner(task: DownloadTask, progress: TaskProgressCallback) -> Path:
+        if task.id in {"a", "b"}:
+            await blocked.wait()
+        return Path("/tmp/video.mp4")
+
+    manager = TaskManager(
+        max_concurrent=1,
+        runner=runner,
+        task_id_factory=_ids("a", "b", "c"),
+    )
+    first = manager.add_task(MEDIA, _options())
+    second = manager.add_task(MEDIA, _options())
+    await asyncio.sleep(0)
+    assert _state(manager, first.id) is TaskState.DOWNLOADING
+    assert _state(manager, second.id) is TaskState.QUEUED
+
+    await manager.cancel_all()
+
+    assert _state(manager, first.id) is TaskState.CANCELLED
+    assert _state(manager, second.id) is TaskState.CANCELLED
+
+    third = manager.add_task(MEDIA, _options())
+    await manager.wait_for_idle()
+    assert _state(manager, third.id) is TaskState.COMPLETED
+
+
 async def test_terminal_callback_receives_completed_and_cancelled_tasks() -> None:
     release = asyncio.Event()
     seen: list[tuple[str, TaskState]] = []

@@ -8,6 +8,7 @@ dynamic = ["version"]
 description = "A keyboard-first terminal UI for downloading YouTube videos and audio with yt-dlp"
 readme = "README.md"
 requires-python = ">=3.12"
+authors = [{ name = "swertykk" }]
 dependencies = [
     "textual>=8.2,<9",
 ]

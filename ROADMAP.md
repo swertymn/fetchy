@@ -119,15 +119,16 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` complete
 
 ## M8 — First release candidate
 
-- [ ] Review README and installation instructions.
-- [ ] Add version display and release notes.
-- [ ] Run full offline test suite, lint, and type checks.
-- [ ] Perform manual smoke test on Linux.
-- [ ] Verify clean install in a fresh virtual environment.
-- [ ] Confirm no local database, downloads, secrets, or caches are committed.
-- [ ] Tag first release candidate.
+- [x] Review README and installation instructions.
+- [x] Add version display and release notes.
+- [x] Run full offline test suite, lint, and type checks.
+- [x] Perform manual smoke test on Linux.
+- [x] Verify clean install in a fresh virtual environment.
+- [x] Confirm no local database, downloads, secrets, or caches are committed.
+- [x] Tag first release candidate.
 
 **Exit criteria:** a new user can install Fetchy, understand dependencies, inspect a YouTube URL, download video/audio, and review history.
+**Status:** complete — release candidate `0.1.0rc1`.
 
 ## Deferred ideas (do not implement before the first release unless explicitly reprioritized)
 

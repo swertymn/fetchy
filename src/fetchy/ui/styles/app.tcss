@@ -249,8 +249,14 @@ EmptyState {
     margin-top: 1;
 }
 
-#task-actions Button {
+#task-actions Button,
+#task-bulk-actions Button {
     margin-right: 1;
+}
+
+#task-bulk-actions {
+    height: auto;
+    margin-top: 1;
 }
 
 ConfirmScreen {

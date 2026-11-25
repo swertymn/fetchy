@@ -54,6 +54,7 @@ from fetchy.ui.screens import (
     HistoryScreen,
     SettingsScreen,
 )
+from fetchy.ui.screens.confirm import ConfirmScreen
 from fetchy.ui.widgets.empty_state import EmptyState
 from fetchy.ui.widgets.navigation import Navigation
 
@@ -1202,6 +1203,62 @@ async def test_retry_failed_download_from_downloads(
         assert app.tasks_snapshot[0].state is TaskState.FAILED
         assert app.tasks_snapshot[1].state is TaskState.COMPLETED
         assert attempts == 2
+
+
+async def test_cancel_all_downloads_from_downloads_screen(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    async def fake_download(
+        url: str,
+        options: DownloadOptions,
+        executable: str,
+        *,
+        progress_callback: ProgressCallback | None = None,
+        max_stderr_bytes: int = 65536,
+        logger: logging.Logger | None = None,
+    ) -> DownloadResult:
+        await asyncio.Event().wait()
+        raise AssertionError("unreachable")
+
+    monkeypatch.setattr("fetchy.app.download_media", fake_download)
+    app = FetchyApp()
+    options = replace(
+        FAKE_OPTIONS,
+        destination=tmp_path / "media",
+        embed_metadata=False,
+        embed_thumbnail=False,
+    )
+
+    async with app.run_test(size=(100, 40)) as pilot:
+        await pilot.pause()
+        await app.workers.wait_for_complete()
+        for _ in range(3):
+            app.start_download(FAKE_MEDIA, options)
+        await pilot.pause()
+
+        assert {task.state for task in app.tasks_snapshot} == {
+            TaskState.DOWNLOADING,
+            TaskState.QUEUED,
+        }
+
+        await pilot.press("2")
+        await pilot.pause()
+
+        button = app.screen.query_one("#cancel-all-button", Button)
+        assert not button.disabled
+        button.focus()
+        await pilot.press("enter")
+        await pilot.pause()
+
+        assert isinstance(app.screen, ConfirmScreen)
+        await pilot.click("#confirm-yes")
+        await pilot.pause()
+        await app.workers.wait_for_complete()
+        await app.task_manager.wait_for_idle()
+        await pilot.pause()
+
+        assert isinstance(app.screen, DownloadsScreen)
+        assert all(task.state is TaskState.CANCELLED for task in app.tasks_snapshot)
 
 
 async def test_quitting_cancels_active_downloads(

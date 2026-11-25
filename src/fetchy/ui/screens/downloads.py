@@ -22,6 +22,7 @@ from fetchy.ui.formatting import (
     format_speed,
 )
 from fetchy.ui.screens.base import FetchyScreen
+from fetchy.ui.screens.confirm import ConfirmScreen
 from fetchy.ui.widgets.empty_state import EmptyState
 
 _BAR_WIDTH = 30
@@ -38,6 +39,7 @@ class DownloadsScreen(FetchyScreen):
         Binding("c", "cancel_task", "Cancel"),
         Binding("r", "retry_task", "Retry"),
         Binding("d", "delete_task", "Delete"),
+        Binding("a", "cancel_all", "Cancel all"),
     ]
 
     def __init__(self) -> None:
@@ -65,6 +67,12 @@ class DownloadsScreen(FetchyScreen):
                 yield Button("Cancel", id="cancel-button")
                 yield Button("Retry", id="retry-button")
                 yield Button("Delete", id="delete-button")
+            with Horizontal(id="task-bulk-actions"):
+                yield Button(
+                    "Cancel all downloads",
+                    id="cancel-all-button",
+                    variant="warning",
+                )
             yield Static(
                 "",
                 id="task-note",
@@ -99,6 +107,8 @@ class DownloadsScreen(FetchyScreen):
             return task is not None and task.state in _RETRYABLE_STATES
         if action == "delete_task":
             return task is not None and task.state in _REMOVABLE_STATES
+        if action == "cancel_all":
+            return any(task.state in _ACTIVE_STATES for task in self.fetchy_app.tasks_snapshot)
         return True
 
     def on_data_table_row_highlighted(self, event: DataTable.RowHighlighted) -> None:
@@ -114,6 +124,8 @@ class DownloadsScreen(FetchyScreen):
             self.action_retry_task()
         elif event.button.id == "delete-button":
             self.action_delete_task()
+        elif event.button.id == "cancel-all-button":
+            self.action_cancel_all()
 
     async def action_cancel_task(self) -> None:
         task = self._selected_task()
@@ -157,6 +169,32 @@ class DownloadsScreen(FetchyScreen):
             return
         self._selected_task_id = None
         self._render_tasks(self.fetchy_app.tasks_snapshot)
+
+    def action_cancel_all(self) -> None:
+        active = [task for task in self.fetchy_app.tasks_snapshot if task.state in _ACTIVE_STATES]
+        if not active:
+            return
+        self.app.push_screen(
+            ConfirmScreen(
+                "Cancel all downloads?",
+                f"This stops {len(active)} active or queued download(s). "
+                "Partial files, if any, are kept.",
+                confirm_label="Cancel all",
+            ),
+            self._on_cancel_all_confirmed,
+        )
+
+    def _on_cancel_all_confirmed(self, confirmed: bool | None) -> None:
+        if confirmed:
+            self.run_worker(
+                self._cancel_all_tasks(),
+                group="cancel-all",
+                exclusive=True,
+                exit_on_error=False,
+            )
+
+    async def _cancel_all_tasks(self) -> None:
+        await self.fetchy_app.task_manager.cancel_all()
 
     def _on_tasks_changed(
         self, old: tuple[DownloadTask, ...], new: tuple[DownloadTask, ...]
@@ -294,6 +332,9 @@ class DownloadsScreen(FetchyScreen):
         self.query_one("#cancel-button", Button).disabled = task.state not in _ACTIVE_STATES
         self.query_one("#retry-button", Button).disabled = task.state not in _RETRYABLE_STATES
         self.query_one("#delete-button", Button).disabled = task.state not in _REMOVABLE_STATES
+        self.query_one("#cancel-all-button", Button).disabled = not any(
+            candidate.state in _ACTIVE_STATES for candidate in self.fetchy_app.tasks_snapshot
+        )
         self.refresh_bindings()
 
     def _state_style(self, state: TaskState) -> Style:

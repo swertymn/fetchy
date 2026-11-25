@@ -8,16 +8,15 @@ Fetchy is an interface and task manager around yt-dlp; it does not download medi
 
 ## Status
 
-Early development. **M0 — repository and development foundation**, **M1 — UI
-skeleton and navigation**, **M2 — configuration and dependency diagnostics**,
-**M3 — URL inspection**, **M4 — download options and first downloads**,
-**M5 — task manager and queue**, **M6 — SQLite history**, and **M7 — UX refinement
-and resilience** are complete. The next milestone is M8, the first release candidate.
+Early development. Fetchy is at release candidate **0.1.0rc1**. Milestones **M0–M8**
+are complete: the application shell, configuration and diagnostics, URL inspection,
+download presets and queueing, SQLite history, explicit playlist downloads, and release
+packaging.
 
 See [ROADMAP.md](ROADMAP.md) for the implementation sequence,
 [docs/SPECIFICATION.md](docs/SPECIFICATION.md) for the product and technical
-specification, and [docs/CONFIGURATION.md](docs/CONFIGURATION.md) for the settings
-schema.
+specification, [docs/CONFIGURATION.md](docs/CONFIGURATION.md) for the settings schema,
+and [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md) for release notes.
 
 ## Requirements
 
@@ -28,11 +27,20 @@ schema.
 
 ## Setup
 
+Install Fetchy as a tool (recommended for normal use):
+
+```bash
+uv tool install .
+fetchy
+```
+
+For development, create the project environment:
+
 ```bash
 uv sync
 ```
 
-This creates `.venv` and installs Fetchy in editable mode with development tools.
+This installs Fetchy in editable mode with development tools.
 
 ## Running
 
@@ -41,6 +49,8 @@ uv run fetchy
 # or
 uv run python -m fetchy
 ```
+
+When installed with `uv tool install .`, run `fetchy` directly.
 
 Press `F10` to quit.
 
@@ -51,6 +61,7 @@ Press `F10` to quit.
 | `1`–`6` | Open Dashboard, Downloads, History, Settings, About, or Debug |
 | `c` / `r` | Cancel or retry the selected task on Downloads |
 | `d` | Remove the selected finished task (files are kept) |
+| `a` | Cancel all active and queued downloads (with confirmation) |
 | `o` / `r` / `x` | Open, retry, or clear the selected History record |
 | `Tab` / `Shift+Tab` | Move focus between the navigation bar and content |
 | `←` / `→` | Move between sections when the navigation bar is focused |
@@ -107,6 +118,8 @@ The Downloads screen shows queued, active, and finished tasks:
 - select a task with the arrow keys and read its details below the table;
 - **Cancel** (`c`) removes a queued task or terminates an active download;
 - **Retry** (`r`) starts a failed or cancelled task again as a new attempt;
+- **Cancel all** (`a`) stops every active and queued download after confirmation;
+  partial files are kept.
 - **Delete** (`d`) removes a completed, failed, or cancelled task from the list
   and from History. It never deletes downloaded or partial media files.
 
