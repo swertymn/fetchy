@@ -12,7 +12,16 @@ from typing import Any
 
 import pytest
 from textual.screen import Screen
-from textual.widgets import Button, Header, Input, RadioButton, RichLog, Static, Tab
+from textual.widgets import (
+    Button,
+    Checkbox,
+    Header,
+    Input,
+    RadioButton,
+    RichLog,
+    Static,
+    Tab,
+)
 
 from fetchy import __version__
 from fetchy.app import FetchyApp
@@ -25,7 +34,7 @@ from fetchy.domain.enums import (
     VideoContainer,
     VideoQuality,
 )
-from fetchy.domain.errors import ClipboardError, InspectionError
+from fetchy.domain.errors import ClipboardError, DownloadError, InspectionError
 from fetchy.domain.models import (
     AppSettings,
     DependencyReport,
@@ -34,6 +43,7 @@ from fetchy.domain.models import (
     DownloadProgress,
     DownloadTask,
     MediaInfo,
+    PlaylistEntry,
     PlaylistInfo,
 )
 from fetchy.ui.screens import (
@@ -79,7 +89,23 @@ FAKE_PLAYLIST = MediaInfo(
     webpage_url="https://www.youtube.com/playlist?list=PL123",
     title="A test playlist",
     uploader="Test Channel",
-    playlist=PlaylistInfo(id="PL123", title="A test playlist", entry_count=12),
+    playlist=PlaylistInfo(
+        id="PL123",
+        title="A test playlist",
+        entry_count=2,
+        entries=(
+            PlaylistEntry(
+                url="https://www.youtube.com/watch?v=one",
+                title="First entry",
+                id="one",
+            ),
+            PlaylistEntry(
+                url="https://www.youtube.com/watch?v=two",
+                title="Second entry",
+                id="two",
+            ),
+        ),
+    ),
 )
 
 FAKE_OPTIONS = DownloadOptions(
@@ -491,6 +517,75 @@ async def test_playlist_summary_is_explicit(monkeypatch: pytest.MonkeyPatch) -> 
         assert "Playlist detected" in str(note.render())
         start = app.screen.query_one("#start-button", Button)
         assert start.disabled
+        confirm = app.screen.query_one("#playlist-confirm", Checkbox)
+        assert confirm.display
+        assert not confirm.value
+
+
+async def test_playlist_download_queues_every_entry_after_confirmation(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    async def fake_inspection(
+        url: str, executable: str, *, logger: logging.Logger | None = None
+    ) -> MediaInfo:
+        return FAKE_PLAYLIST
+
+    async def fake_download(
+        url: str,
+        options: DownloadOptions,
+        executable: str,
+        *,
+        progress_callback: ProgressCallback | None = None,
+        max_stderr_bytes: int = 65536,
+        logger: logging.Logger | None = None,
+    ) -> DownloadResult:
+        return DownloadResult(0, tmp_path / "media" / "item.mp4", "")
+
+    monkeypatch.setattr("fetchy.app.inspect_url", fake_inspection)
+    monkeypatch.setattr("fetchy.app.download_media", fake_download)
+    app = FetchyApp()
+
+    async with app.run_test(size=(100, 40)) as pilot:
+        input_widget = app.screen.query_one("#url-input", Input)
+        input_widget.value = FAKE_PLAYLIST.url
+        input_widget.focus()
+        await pilot.press("enter")
+        await pilot.pause()
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+
+        app.screen.query_one("#destination-input", Input).value = str(tmp_path / "media")
+        start = app.screen.query_one("#start-button", Button)
+        assert start.disabled
+
+        confirm = app.screen.query_one("#playlist-confirm", Checkbox)
+        confirm.focus()
+        await pilot.press("space")
+        await pilot.pause()
+        assert app.screen.query_one("#start-button", Button).disabled is False
+
+        start.focus()
+        await pilot.press("enter")
+        await pilot.pause()
+        await app.task_manager.wait_for_idle()
+        await pilot.pause()
+
+        assert isinstance(app.screen, DownloadsScreen)
+        tasks = app.tasks_snapshot
+        assert len(tasks) == 2
+        assert {task.url for task in tasks} == {
+            "https://www.youtube.com/watch?v=one",
+            "https://www.youtube.com/watch?v=two",
+        }
+        assert all(task.state is TaskState.COMPLETED for task in tasks)
+
+
+def test_playlist_download_requires_confirmation(tmp_path: Path) -> None:
+    app = FetchyApp()
+    options = replace(FAKE_OPTIONS, destination=tmp_path / "media")
+
+    with pytest.raises(DownloadError):
+        app.start_playlist_download(FAKE_PLAYLIST, options, confirmed=False)
 
 
 async def test_inspection_error_is_shown_inline(
@@ -1149,6 +1244,17 @@ async def test_quitting_cancels_active_downloads(
         cancelled = app.task_manager.get(task.id)
         assert cancelled is not None
         assert cancelled.state is TaskState.CANCELLED
+
+
+async def test_all_primary_screens_open_at_minimum_size() -> None:
+    app = FetchyApp()
+
+    async with app.run_test(size=(50, 12)) as pilot:
+        for key in ("2", "3", "4", "5", "6", "1"):
+            await pilot.press(key)
+            await pilot.pause()
+            assert app.is_running
+            assert not app.screen.has_class("too-small")
 
 
 def test_console_entry_point_is_registered() -> None:

@@ -20,7 +20,7 @@ from fetchy.core.process_runner import ProcessResult, run_process
 from fetchy.core.urls import validate_url
 from fetchy.domain.enums import ContentKind
 from fetchy.domain.errors import InspectionError
-from fetchy.domain.models import MediaInfo, PlaylistInfo
+from fetchy.domain.models import MediaInfo, PlaylistEntry, PlaylistInfo
 
 _ANSI_ESCAPE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
 _YTDLP_SUGGESTION = "Install yt-dlp or set tools.yt_dlp_path in config.toml."
@@ -144,8 +144,23 @@ def parse_media_info(payload: Mapping[str, Any], *, url: str) -> MediaInfo:
 
     if is_playlist:
         entry_count = _non_negative_int(payload.get("playlist_count"))
-        if entry_count is None and isinstance(entries, list):
-            entry_count = len(entries)
+        parsed_entries: list[PlaylistEntry] = []
+        if isinstance(entries, list):
+            if entry_count is None:
+                entry_count = len(entries)
+            for item in entries:
+                if not isinstance(item, dict):
+                    continue
+                entry_url = _http_url(item.get("url")) or _http_url(item.get("webpage_url"))
+                if entry_url is None:
+                    continue
+                parsed_entries.append(
+                    PlaylistEntry(
+                        url=entry_url,
+                        title=_text(item.get("title")),
+                        id=_text(item.get("id")),
+                    )
+                )
         return MediaInfo(
             url=url,
             content_kind=ContentKind.PLAYLIST,
@@ -157,6 +172,7 @@ def parse_media_info(payload: Mapping[str, Any], *, url: str) -> MediaInfo:
                 id=_text(payload.get("id")),
                 title=title,
                 entry_count=entry_count,
+                entries=tuple(parsed_entries),
             ),
         )
 

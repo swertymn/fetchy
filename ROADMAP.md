@@ -105,16 +105,17 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` complete
 
 ## M7 — UX refinement and resilience
 
-- [ ] Refine all loading, empty, success, warning, and error states.
-- [ ] Add useful diagnostic log location and secret redaction.
-- [ ] Test malformed URLs, unavailable content, network failures, disk errors, missing tools, and interrupted processes.
-- [ ] Improve narrow-terminal behavior.
-- [ ] Review key bindings and focus behavior.
-- [ ] Ensure playlist actions are explicit and safe.
-- [ ] Implement an explicit playlist download mode instead of blocking playlist downloads.
-- [ ] Add user documentation and troubleshooting guide.
+- [x] Refine all loading, empty, success, warning, and error states.
+- [x] Add useful diagnostic log location and secret redaction.
+- [x] Test malformed URLs, unavailable content, network failures, disk errors, missing tools, and interrupted processes.
+- [x] Improve narrow-terminal behavior.
+- [x] Review key bindings and focus behavior.
+- [x] Ensure playlist actions are explicit and safe.
+- [x] Implement an explicit playlist download mode instead of blocking playlist downloads.
+- [x] Add user documentation and troubleshooting guide.
 
 **Exit criteria:** common and failure workflows are understandable and robust.
+**Status:** complete.
 
 ## M8 — First release candidate
 

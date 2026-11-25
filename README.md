@@ -11,8 +11,8 @@ Fetchy is an interface and task manager around yt-dlp; it does not download medi
 Early development. **M0 — repository and development foundation**, **M1 — UI
 skeleton and navigation**, **M2 — configuration and dependency diagnostics**,
 **M3 — URL inspection**, **M4 — download options and first downloads**,
-**M5 — task manager and queue**, and **M6 — SQLite history** are complete. The next
-milestone is M7, UX refinement and resilience.
+**M5 — task manager and queue**, **M6 — SQLite history**, and **M7 — UX refinement
+and resilience** are complete. The next milestone is M8, the first release candidate.
 
 See [ROADMAP.md](ROADMAP.md) for the implementation sequence,
 [docs/SPECIFICATION.md](docs/SPECIFICATION.md) for the product and technical
@@ -77,9 +77,9 @@ smaller than 50 x 12.
 4. Press `Esc` or **Back** to return to the URL form.
 
 The inspected result stays open in the Dashboard tab when you switch to another
-section and come back. Playlists are detected and shown with their item count.
-Downloading all playlist items is not available yet; inspect a single video link to
-download it.
+section and come back. Playlist URLs are detected and shown with their entry count.
+Downloading every playlist item requires an explicit confirmation and queues each
+item as a separate task. For a single video, inspect its direct video link instead.
 
 ## Downloading
 
@@ -93,6 +93,8 @@ After inspection, the Dashboard shows a download setup form:
 - **Save to** and **filename template** (flat filenames only; subfolders are not
   allowed in the template).
 - **Extras:** embed metadata, embed thumbnail, subtitles with language codes.
+- **Playlist URLs:** tick the explicit confirmation to queue every playlist entry as a
+  separate task. Fetchy never starts a whole playlist automatically.
 
 Press **Start download** and Fetchy switches to Downloads. Progress, speed, ETA,
 and the final path are shown only when yt-dlp provides them. Existing files are not
@@ -165,7 +167,10 @@ Logs stay on this machine. Fetchy does not use cookies or authentication data.
 - **`Metadata embedding requires the mutagen module`**: install `mutagen` for the
   Python environment that provides yt-dlp, or disable **Embed metadata**.
 - Detailed process output is available in the **Debug** tab and in
-  `~/.cache/fetchy/fetchy.log`.
+  `~/.cache/fetchy/fetchy.log`. Credentials and signed-URL values are redacted.
+
+See [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) for more cases, including
+playlists, clipboard tools, disk errors, history, and terminal key handling.
 
 ## Development commands
 
@@ -194,7 +199,7 @@ src/fetchy/
     └── styles/    Textual CSS
 tests/unit/        offline unit tests
 tests/integration/ controlled subprocess tests
-docs/              product, technical, and configuration documentation
+docs/              product, technical, configuration, and troubleshooting documentation
 ```
 
 UI, application orchestration, download execution, configuration, and persistence

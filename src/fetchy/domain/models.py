@@ -85,12 +85,22 @@ class DownloadTask:
 
 
 @dataclass(frozen=True, slots=True)
+class PlaylistEntry:
+    """One entry from a flattened playlist inspection."""
+
+    url: str
+    title: str | None = None
+    id: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class PlaylistInfo:
     """Metadata about a playlist or multi-video URL."""
 
     id: str | None = None
     title: str | None = None
     entry_count: int | None = None
+    entries: tuple[PlaylistEntry, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

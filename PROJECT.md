@@ -71,6 +71,7 @@ The user should be able to complete a normal download without visiting Settings.
 - Display title, uploader/channel, duration, upload date if available, and content type.
 - Detect playlists and show the number of entries when available.
 - For playlists, ask whether to download the playlist or only the supplied video when applicable.
+- An explicitly confirmed playlist download queues each entry as a separate single-video task, preserving per-item progress, cancellation, retry, and history.
 - Handle unavailable/private/age-restricted/region-restricted content with a useful error. Authentication support is not part of the initial baseline.
 
 ### Video download

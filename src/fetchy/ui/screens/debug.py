@@ -53,6 +53,7 @@ class DebugScreen(FetchyScreen):
     def on_screen_resume(self, event: events.ScreenResume) -> None:
         super().on_screen_resume(event)
         self.refresh_logs()
+        self.query_one("#debug-log", RichLog).focus()
 
     def _refresh_if_active(self) -> None:
         if self.app.screen is self:

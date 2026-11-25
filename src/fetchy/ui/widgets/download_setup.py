@@ -49,6 +49,8 @@ class DownloadSetup(Vertical):
     def __init__(self, settings: AppSettings) -> None:
         super().__init__(id="download-setup")
         self.settings = settings
+        self._playlist_mode = False
+        self._playlist_entries_available = False
 
     def compose(self) -> ComposeResult:
         yield Static("Download", classes="section-title")
@@ -125,6 +127,17 @@ class DownloadSetup(Vertical):
             compact=True,
         )
 
+        yield Checkbox(
+            "Download all items in this playlist",
+            id="playlist-confirm",
+        )
+        yield Static(
+            "",
+            id="playlist-download-note",
+            classes="playlist-note",
+            markup=False,
+        )
+
         with Horizontal(id="download-actions"):
             yield Button("Start download", id="start-button", variant="primary")
 
@@ -134,30 +147,65 @@ class DownloadSetup(Vertical):
             classes="muted",
             markup=False,
         )
-        yield Static(
-            "",
-            id="playlist-download-note",
-            classes="playlist-note",
-            markup=False,
-        )
 
     def on_mount(self) -> None:
         self.query_one("#audio-options").display = False
+        self.query_one("#playlist-confirm", Checkbox).display = False
         self.query_one("#playlist-download-note").display = False
         subtitles = self.query_one("#subtitles", Checkbox).value
         self.query_one("#subtitle-languages", Input).disabled = not subtitles
 
     def set_media(self, media: MediaInfo) -> None:
-        """Enable or block starting based on the inspected content kind."""
+        """Enable single-video options or require explicit playlist confirmation."""
         playlist = media.content_kind is ContentKind.PLAYLIST
-        self.query_one("#start-button", Button).disabled = playlist
+        self._playlist_mode = playlist
+        start = self.query_one("#start-button", Button)
+        confirm = self.query_one("#playlist-confirm", Checkbox)
         note = self.query_one("#playlist-download-note", Static)
-        note.display = playlist
-        if playlist:
+
+        if not playlist:
+            self._playlist_entries_available = False
+            confirm.display = False
+            confirm.value = False
+            note.display = False
+            start.disabled = False
+            start.label = "Start download"
+            return
+
+        entries = media.playlist.entries if media.playlist is not None else ()
+        count = len(entries)
+        if not count and media.playlist is not None:
+            count = media.playlist.entry_count or 0
+        self._playlist_entries_available = bool(entries)
+        confirm.value = False
+        confirm.display = True
+        confirm.disabled = not entries
+        confirm.label = (
+            f"Download all {count} items in this playlist"
+            if count
+            else "Download all items in this playlist"
+        )
+        note.display = True
+        start.label = "Start playlist download"
+        if entries:
             note.update(
-                "Playlist detected. Downloading all playlist items is not available yet; "
-                "inspect a single video link to download it."
+                f"Playlist detected with {count} item(s). "
+                "Confirm above to queue every item as a separate download."
             )
+            start.disabled = True
+        else:
+            note.update(
+                "Playlist entries could not be loaded. Inspect the playlist again "
+                "or use a direct video link."
+            )
+            start.disabled = True
+
+    def playlist_confirmed(self) -> bool:
+        if not self._playlist_mode:
+            return False
+        return (
+            self._playlist_entries_available and self.query_one("#playlist-confirm", Checkbox).value
+        )
 
     def on_radio_set_changed(self, event: RadioSet.Changed) -> None:
         if event.radio_set.id != "mode-select":
@@ -167,9 +215,13 @@ class DownloadSetup(Vertical):
         self.query_one("#audio-options").display = not is_video
 
     def on_checkbox_changed(self, event: Checkbox.Changed) -> None:
-        if event.checkbox.id != "subtitles":
+        if event.checkbox.id == "subtitles":
+            self.query_one("#subtitle-languages", Input).disabled = not event.value
             return
-        self.query_one("#subtitle-languages", Input).disabled = not event.value
+        if event.checkbox.id == "playlist-confirm" and self._playlist_mode:
+            self.query_one("#start-button", Button).disabled = not (
+                self._playlist_entries_available and event.value
+            )
 
     def build_options(self) -> DownloadOptions:
         """Validate the form and return typed options."""

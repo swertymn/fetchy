@@ -12,6 +12,8 @@ from datetime import datetime
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
+from fetchy.services.redaction import redact_secrets
+
 MAX_ENTRIES = 500
 MAX_FILE_BYTES = 1_000_000
 _ANSI_ESCAPE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
@@ -100,6 +102,7 @@ class _MemoryHandler(logging.Handler):
             message = record.getMessage()
         except Exception:
             message = str(record.msg)
+        message = redact_secrets(message)
         message = _ANSI_ESCAPE.sub("", message).replace("\r", "")
         source = record.name.rsplit(".", 1)[-1]
         lines = [line.rstrip() for line in message.splitlines() if line.strip()]
@@ -115,4 +118,4 @@ class _FileFormatter(logging.Formatter):
             message = record.getMessage()
         except Exception:
             message = str(record.msg)
-        return f"{timestamp} {record.levelname:<7} {source:<7} {message}"
+        return f"{timestamp} {record.levelname:<7} {source:<7} {redact_secrets(message)}"

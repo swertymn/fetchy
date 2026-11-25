@@ -225,6 +225,8 @@ class HistoryScreen(FetchyScreen):
             self._selected_id = self._records[0].id
             table.move_cursor(row=0)
         self._render_selected()
+        if self.app.screen is self:
+            table.focus()
 
     def _render_selected(self) -> None:
         record = self._selected_record()

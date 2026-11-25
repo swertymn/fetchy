@@ -13,6 +13,7 @@ from textual.containers import Horizontal, Vertical
 from textual.widgets import Button, ContentSwitcher, Input, Static
 
 from fetchy.core.urls import validate_url
+from fetchy.domain.enums import ContentKind
 from fetchy.domain.errors import ClipboardError, DownloadError, InspectionError, InvalidUrlError
 from fetchy.domain.models import MediaInfo
 from fetchy.services.clipboard import read_clipboard_text
@@ -143,11 +144,14 @@ class DashboardScreen(FetchyScreen):
         setup.clear_error()
         try:
             options = setup.build_options()
-        except DownloadError as exc:
-            setup.show_error(exc)
-            return
-        try:
-            self.fetchy_app.start_download(self._media, options)
+            if self._media.content_kind is ContentKind.PLAYLIST:
+                self.fetchy_app.start_playlist_download(
+                    self._media,
+                    options,
+                    confirmed=setup.playlist_confirmed(),
+                )
+            else:
+                self.fetchy_app.start_download(self._media, options)
         except DownloadError as exc:
             setup.show_error(exc)
             return

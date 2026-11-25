@@ -327,3 +327,8 @@ Screen.narrow #content {
 Screen.narrow Navigation {
     padding: 0 1;
 }
+
+Screen.narrow #task-table,
+Screen.narrow #history-table {
+    max-height: 5;
+}

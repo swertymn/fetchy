@@ -180,11 +180,11 @@ class FetchyApp(App[None]):
         )
 
     def start_download(self, media: MediaInfo, options: DownloadOptions) -> DownloadTask:
-        """Queue a download task and start it when concurrency allows."""
+        """Queue a single-video download task."""
         if media.content_kind is ContentKind.PLAYLIST:
             raise DownloadError(
-                "Playlist downloads are not available yet.",
-                suggestion="Inspect a single video link to download it.",
+                "This is a playlist URL.",
+                suggestion="Use the explicit playlist download action instead.",
             )
         self.debug_log.fetchy.info("download requested: %s", media.title or media.url)
         self.debug_log.yt_dlp.info(
@@ -196,6 +196,43 @@ class FetchyApp(App[None]):
             options.destination,
         )
         return self.task_manager.add_task(media, options)
+
+    def start_playlist_download(
+        self, media: MediaInfo, options: DownloadOptions, *, confirmed: bool
+    ) -> list[DownloadTask]:
+        """Queue every playlist entry only after an explicit confirmation."""
+        if media.content_kind is not ContentKind.PLAYLIST:
+            raise DownloadError("This is not a playlist URL.")
+        if not confirmed:
+            raise DownloadError(
+                "Confirm that you want to download every playlist item first.",
+                suggestion="Tick the playlist confirmation box.",
+            )
+        entries = media.playlist.entries if media.playlist is not None else ()
+        if not entries:
+            raise DownloadError(
+                "Playlist entries are not available.",
+                suggestion="Inspect the playlist again or use a direct video link.",
+            )
+
+        self.debug_log.fetchy.info(
+            "playlist download requested: %s (%s items)",
+            media.title or media.url,
+            len(entries),
+        )
+        tasks: list[DownloadTask] = []
+        for entry in entries:
+            tasks.append(
+                self.task_manager.add_task(
+                    MediaInfo(
+                        url=entry.url,
+                        content_kind=ContentKind.VIDEO,
+                        title=entry.title,
+                    ),
+                    options,
+                )
+            )
+        return tasks
 
     def _refresh_tasks(self) -> None:
         self.tasks_snapshot = self.task_manager.tasks()

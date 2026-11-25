@@ -13,6 +13,7 @@ def test_logs_are_kept_in_memory_and_on_disk(tmp_path: Path) -> None:
         debug.yt_dlp.info("metadata command: yt-dlp --version")
         debug.yt_dlp.warning("first line\nsecond line")
         debug.ffmpeg.warning("\x1b[31mffmpeg merge failed\x1b[0m")
+        debug.yt_dlp.info("signed url https://cdn.example/video?token=supersecret&id=ok")
 
         entries = debug.entries()
 
@@ -27,5 +28,8 @@ def test_logs_are_kept_in_memory_and_on_disk(tmp_path: Path) -> None:
         log_text = debug.path.read_text(encoding="utf-8")
         assert "metadata command" in log_text
         assert "ffmpeg merge failed" in log_text
+        assert "supersecret" not in log_text
+        assert "token=[REDACTED]" in log_text
+        assert all("supersecret" not in entry.message for entry in entries)
     finally:
         debug.close()

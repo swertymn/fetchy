@@ -88,6 +88,8 @@ class DownloadsScreen(FetchyScreen):
     def on_screen_resume(self, event: events.ScreenResume) -> None:
         super().on_screen_resume(event)
         self._render_tasks(self.fetchy_app.tasks_snapshot)
+        if self.fetchy_app.tasks_snapshot:
+            self.query_one("#task-table", DataTable).focus()
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
         task = self._selected_task()

@@ -87,7 +87,18 @@ async def test_inspects_playlist_metadata() -> None:
         "uploader": "Test Channel",
         "playlist_count": 25,
         "webpage_url": "https://www.youtube.com/playlist?list=PL123",
-        "entries": [{"id": "one"}, {"id": "two"}],
+        "entries": [
+            {
+                "id": "one",
+                "title": "First entry",
+                "url": "https://www.youtube.com/watch?v=one",
+            },
+            {
+                "id": "two",
+                "title": "Second entry",
+                "url": "https://www.youtube.com/watch?v=two",
+            },
+        ],
     }
 
     media = await inspect_url(
@@ -103,19 +114,29 @@ async def test_inspects_playlist_metadata() -> None:
     assert media.playlist.entry_count == 25
     assert media.duration_seconds is None
     assert media.playlist.title == "A test playlist"
+    assert [entry.url for entry in media.playlist.entries] == [
+        "https://www.youtube.com/watch?v=one",
+        "https://www.youtube.com/watch?v=two",
+    ]
+    assert media.playlist.entries[0].title == "First entry"
 
 
 async def test_playlist_entry_count_falls_back_to_entries_length() -> None:
     payload = {
         "_type": "playlist",
         "title": "Mix",
-        "entries": [{"id": "one"}, {"id": "two"}, {"id": "three"}],
+        "entries": [
+            {"id": "one", "url": "https://www.youtube.com/watch?v=one"},
+            {"id": "two", "url": "https://www.youtube.com/watch?v=two"},
+            {"id": "three", "url": "https://www.youtube.com/watch?v=three"},
+        ],
     }
 
     media = await inspect_url(URL, "yt-dlp", runner=_encoding_runner(payload))
 
     assert media.playlist is not None
     assert media.playlist.entry_count == 3
+    assert len(media.playlist.entries) == 3
 
 
 async def test_missing_metadata_is_tolerated() -> None:
