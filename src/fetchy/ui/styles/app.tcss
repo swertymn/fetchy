@@ -219,7 +219,13 @@ EmptyState {
 }
 
 #task-table {
-    height: 8;
+    height: auto;
+    max-height: 8;
+}
+
+#history-table {
+    height: auto;
+    max-height: 8;
 }
 
 #task-title {
@@ -244,6 +250,38 @@ EmptyState {
 }
 
 #task-actions Button {
+    margin-right: 1;
+}
+
+ConfirmScreen {
+    align: center middle;
+    background: $background 60%;
+}
+
+#confirm-dialog {
+    width: 90%;
+    max-width: 64;
+    height: auto;
+    padding: 1 2;
+    border: thick $border;
+    background: $surface;
+}
+
+#confirm-title {
+    padding-bottom: 1;
+    text-style: bold;
+}
+
+#confirm-message {
+    padding-bottom: 1;
+    color: $text-muted;
+}
+
+#confirm-actions {
+    height: auto;
+}
+
+#confirm-actions Button {
     margin-right: 1;
 }
 

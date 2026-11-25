@@ -196,6 +196,35 @@ async def test_shutdown_cancels_everything() -> None:
         manager.add_task(MEDIA, _options())
 
 
+async def test_terminal_callback_receives_completed_and_cancelled_tasks() -> None:
+    release = asyncio.Event()
+    seen: list[tuple[str, TaskState]] = []
+
+    async def runner(task: DownloadTask, progress: TaskProgressCallback) -> Path:
+        await release.wait()
+        return Path("/tmp/video.mp4")
+
+    async def on_terminal(task: DownloadTask) -> None:
+        seen.append((task.id, task.state))
+
+    manager = TaskManager(
+        max_concurrent=1,
+        runner=runner,
+        on_terminal=on_terminal,
+        task_id_factory=_ids("a", "b"),
+    )
+    first = manager.add_task(MEDIA, _options())
+    second = manager.add_task(MEDIA, _options())
+    await asyncio.sleep(0)
+
+    await manager.cancel(second.id)
+    release.set()
+    await manager.wait_for_idle()
+
+    assert (second.id, TaskState.CANCELLED) in seen
+    assert (first.id, TaskState.COMPLETED) in seen
+
+
 async def test_remove_finished_task_does_not_affect_active_tasks() -> None:
     async def runner(task: DownloadTask, progress: TaskProgressCallback) -> Path:
         return Path("/tmp/video.mp4")

@@ -10,9 +10,9 @@ Fetchy is an interface and task manager around yt-dlp; it does not download medi
 
 Early development. **M0 — repository and development foundation**, **M1 — UI
 skeleton and navigation**, **M2 — configuration and dependency diagnostics**,
-**M3 — URL inspection**, **M4 — download options and first downloads**, and
-**M5 — task manager and queue** are complete. The next milestone is M6, SQLite
-history.
+**M3 — URL inspection**, **M4 — download options and first downloads**,
+**M5 — task manager and queue**, and **M6 — SQLite history** are complete. The next
+milestone is M7, UX refinement and resilience.
 
 See [ROADMAP.md](ROADMAP.md) for the implementation sequence,
 [docs/SPECIFICATION.md](docs/SPECIFICATION.md) for the product and technical
@@ -50,7 +50,8 @@ Press `F10` to quit.
 |---|---|
 | `1`–`6` | Open Dashboard, Downloads, History, Settings, About, or Debug |
 | `c` / `r` | Cancel or retry the selected task on Downloads |
-| `d` | Remove the selected finished task from the list (files are kept) |
+| `d` | Remove the selected finished task (files are kept) |
+| `o` / `r` / `x` | Open, retry, or clear the selected History record |
 | `Tab` / `Shift+Tab` | Move focus between the navigation bar and content |
 | `←` / `→` | Move between sections when the navigation bar is focused |
 | `F10` | Quit |
@@ -104,8 +105,8 @@ The Downloads screen shows queued, active, and finished tasks:
 - select a task with the arrow keys and read its details below the table;
 - **Cancel** (`c`) removes a queued task or terminates an active download;
 - **Retry** (`r`) starts a failed or cancelled task again as a new attempt;
-- **Delete** (`d`) removes a completed, failed, or cancelled task from the list.
-  It never deletes downloaded or partial media files.
+- **Delete** (`d`) removes a completed, failed, or cancelled task from the list
+  and from History. It never deletes downloaded or partial media files.
 
 Quitting Fetchy cancels active and queued downloads; there are no detached
 background processes. History persistence arrives in M6.
@@ -123,6 +124,24 @@ The About screen shows detected `yt-dlp` and `ffmpeg` versions, executable paths
 configuration path, data/cache directories, and the log location. The Dashboard shows
 a compact dependency summary. See [docs/CONFIGURATION.md](docs/CONFIGURATION.md) for
 the schema and validation rules.
+
+## History
+
+Completed, failed, and cancelled downloads are saved to the local SQLite database at
+`$XDG_DATA_HOME/fetchy/history.sqlite3` (usually `~/.local/share/fetchy/history.sqlite3`).
+History survives restarts.
+
+On the History screen:
+
+- select a record with the arrow keys to see its mode, date, state, output path, and
+  error details;
+- **Open** (`o`) opens the output file, or its containing folder when the file is gone;
+- **Retry** (`r`) queues failed or cancelled records again using the saved options;
+- **Clear history** (`x`) asks for confirmation. It removes database records only and
+  never deletes downloaded or partial media files.
+
+History entries are schema-versioned. Deleting a task from Downloads also removes its
+History entry, but not any media files.
 
 ## Debug logs
 
@@ -168,6 +187,7 @@ src/fetchy/
 ├── core/          URL validation, process runner, yt-dlp arguments, inspection
 ├── config/        defaults, validation, TOML load/save
 ├── services/      XDG paths, dependency detection, clipboard, debug logging
+├── storage/       SQLite schema and history repository
 └── ui/
     ├── screens/   application shell and primary screens
     ├── widgets/   reusable widgets

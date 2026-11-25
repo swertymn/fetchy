@@ -22,6 +22,7 @@ from fetchy.domain.models import (
 
 TaskProgressCallback = Callable[[DownloadProgress], None]
 TaskRunner = Callable[[DownloadTask, TaskProgressCallback], Awaitable[Path | None]]
+TerminalCallback = Callable[[DownloadTask], Awaitable[None]]
 
 
 class TaskManager:
@@ -33,11 +34,13 @@ class TaskManager:
         max_concurrent: int,
         runner: TaskRunner,
         on_change: Callable[[], None] | None = None,
+        on_terminal: TerminalCallback | None = None,
         task_id_factory: Callable[[], str] | None = None,
     ) -> None:
         self.max_concurrent = max(1, max_concurrent)
         self._runner = runner
         self._on_change = on_change
+        self._on_terminal = on_terminal
         self._task_id_factory = task_id_factory or (lambda: uuid.uuid4().hex)
         self._tasks: dict[str, DownloadTask] = {}
         self._queue: deque[str] = deque()
@@ -108,7 +111,9 @@ class TaskManager:
         if task.state is TaskState.QUEUED:
             with contextlib.suppress(ValueError):
                 self._queue.remove(task_id)
-            self._finish(task_id, TaskState.CANCELLED)
+            self._finish(task_id, TaskState.CANCELLED, notify=False)
+            await self._persist_terminal(task_id)
+            self._notify()
             return
         if task.state is TaskState.DOWNLOADING:
             running = self._running.get(task_id)
@@ -121,9 +126,12 @@ class TaskManager:
     async def shutdown(self) -> None:
         """Cancel queued and active tasks, waiting for processes to stop."""
         self._shutting_down = True
-        for task_id in list(self._queue):
-            self._finish(task_id, TaskState.CANCELLED)
+        queued = list(self._queue)
+        for task_id in queued:
+            self._finish(task_id, TaskState.CANCELLED, notify=False)
         self._queue.clear()
+        for task_id in queued:
+            await self._persist_terminal(task_id)
         running = list(self._running.values())
         for task in running:
             task.cancel()
@@ -161,7 +169,9 @@ class TaskManager:
                 task, lambda progress: self._progress(task_id, progress)
             )
         except asyncio.CancelledError:
-            self._finish(task_id, TaskState.CANCELLED)
+            self._finish(task_id, TaskState.CANCELLED, notify=False)
+            await self._persist_terminal(task_id)
+            self._notify()
             raise
         except DownloadError as exc:
             self._finish(
@@ -169,20 +179,29 @@ class TaskManager:
                 TaskState.FAILED,
                 error_summary=exc.summary,
                 error_suggestion=exc.suggestion,
+                notify=False,
             )
+            await self._persist_terminal(task_id)
+            self._notify()
         except Exception as exc:
             self._finish(
                 task_id,
                 TaskState.FAILED,
                 error_summary=f"The download failed ({type(exc).__name__}).",
                 error_suggestion="Check the destination folder and try again.",
+                notify=False,
             )
+            await self._persist_terminal(task_id)
+            self._notify()
         else:
             self._finish(
                 task_id,
                 TaskState.COMPLETED,
                 output_path=output_path,
+                notify=False,
             )
+            await self._persist_terminal(task_id)
+            self._notify()
         finally:
             self._running.pop(task_id, None)
             self._schedule()
@@ -202,6 +221,7 @@ class TaskManager:
         output_path: Path | None = None,
         error_summary: str | None = None,
         error_suggestion: str | None = None,
+        notify: bool = True,
     ) -> None:
         task = self._tasks.get(task_id)
         if task is None:
@@ -214,7 +234,15 @@ class TaskManager:
             error_suggestion=error_suggestion,
             finished_at=datetime.now(UTC),
         )
-        self._notify()
+        if notify:
+            self._notify()
+
+    async def _persist_terminal(self, task_id: str) -> None:
+        callback = self._on_terminal
+        task = self._tasks.get(task_id)
+        if callback is None or task is None:
+            return
+        await callback(task)
 
     def _notify(self) -> None:
         if self._on_change is not None:

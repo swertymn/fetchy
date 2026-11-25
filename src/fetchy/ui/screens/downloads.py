@@ -140,8 +140,16 @@ class DownloadsScreen(FetchyScreen):
         task = self._selected_task()
         if task is None or task.state not in _REMOVABLE_STATES:
             return
+        self.run_worker(
+            self._delete_task(task.id),
+            group="delete-task",
+            exclusive=True,
+            exit_on_error=False,
+        )
+
+    async def _delete_task(self, task_id: str) -> None:
         try:
-            self.fetchy_app.task_manager.remove(task.id)
+            await self.fetchy_app.remove_task(task_id)
         except DownloadError as exc:
             self.notify(exc.summary, severity="warning")
             return
@@ -203,10 +211,10 @@ class DownloadsScreen(FetchyScreen):
         if any(task.state in _ACTIVE_STATES for task in tasks):
             note.update(
                 "Quitting Fetchy cancels active and queued downloads. "
-                "Deleting a task never removes files."
+                "Deleting a task removes it from this list and history; files are kept."
             )
         else:
-            note.update("Deleting a task removes it from this list only; files are kept.")
+            note.update("Deleting a task removes it from this list and history; files are kept.")
         note.display = True
         self._render_selected_task()
 

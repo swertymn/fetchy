@@ -91,15 +91,17 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` complete
 
 ## M6 — SQLite history
 
-- [ ] Create database schema and schema versioning.
-- [ ] Implement repository layer.
-- [ ] Persist task details and terminal states.
-- [ ] Populate History screen.
-- [ ] Add open-folder/open-file action where supported.
-- [ ] Add clear-history action with confirmation; never delete media files.
-- [ ] Add tests for persistence and migration behavior.
+- [x] Create database schema and schema versioning.
+- [x] Implement repository layer.
+- [x] Persist task details and terminal states.
+- [x] Populate History screen.
+- [x] Add open-folder/open-file action where supported.
+- [x] Add clear-history action with confirmation; never delete media files.
+- [x] Add tests for persistence and migration behavior.
+- [x] Retry failed/cancelled records from History.
 
 **Exit criteria:** history survives restart and clearing history never removes downloaded media.
+**Status:** complete.
 
 ## M7 — UX refinement and resilience
 

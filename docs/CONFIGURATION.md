@@ -13,6 +13,7 @@ On Linux, Fetchy follows the XDG Base Directory specification:
 |---|---|
 | Configuration | `$XDG_CONFIG_HOME/fetchy/config.toml` (default `~/.config/fetchy/config.toml`) |
 | Data | `$XDG_DATA_HOME/fetchy/` (default `~/.local/share/fetchy/`) |
+| History database | `$XDG_DATA_HOME/fetchy/history.sqlite3` |
 | Cache and logs | `$XDG_CACHE_HOME/fetchy/` (default `~/.cache/fetchy/`) |
 
 Custom executable paths come from the same configuration file. Editing settings inside

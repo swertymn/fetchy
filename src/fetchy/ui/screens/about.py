@@ -56,6 +56,9 @@ class AboutScreen(FetchyScreen):
             yield Static("Data", classes="info-label")
             yield Static(str(app.paths.data_dir), classes="info-value", markup=False)
         with Horizontal(classes="info-row"):
+            yield Static("History DB", classes="info-label")
+            yield Static(str(app.paths.history_db), classes="info-value", markup=False)
+        with Horizontal(classes="info-row"):
             yield Static("Cache", classes="info-label")
             yield Static(str(app.paths.cache_dir), classes="info-value", markup=False)
         with Horizontal(classes="info-row"):

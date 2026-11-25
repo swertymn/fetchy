@@ -43,3 +43,13 @@ class DownloadError(FetchyError):
         self.summary = summary
         self.suggestion = suggestion
         self.detail = detail
+
+
+class StorageError(FetchyError):
+    """Local storage could not be read or written."""
+
+    def __init__(self, summary: str, *, suggestion: str = "", detail: str = "") -> None:
+        super().__init__(summary)
+        self.summary = summary
+        self.suggestion = suggestion
+        self.detail = detail

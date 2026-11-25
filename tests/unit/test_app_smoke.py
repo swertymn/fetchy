@@ -742,6 +742,9 @@ async def test_start_video_download_shows_progress_on_downloads(
         path = app.screen.query_one("#task-result", Static)
         assert "result.mp4" in str(path.render())
 
+        stored = await asyncio.to_thread(app.history_repository.list_tasks)
+        assert [record.id for record in stored] == [task.id]
+
 
 async def test_audio_mode_passes_audio_options(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
@@ -856,6 +859,9 @@ async def test_missing_ffmpeg_fails_without_starting_download(
         assert not called
         error = app.screen.query_one("#task-error", Static)
         assert "ffmpeg" in str(error.render()).lower()
+        stored = await asyncio.to_thread(app.history_repository.list_tasks)
+        assert len(stored) == 1
+        assert stored[0].state is TaskState.FAILED
 
 
 async def test_downloads_screen_renders_task_updates() -> None:
@@ -1029,14 +1035,19 @@ async def test_cancel_running_download_from_downloads(
         assert cancelled.state is TaskState.CANCELLED
         meta = app.screen.query_one("#task-meta", Static)
         assert "Cancelled" in str(meta.render())
+        stored = await asyncio.to_thread(app.history_repository.list_tasks)
+        assert [record.id for record in stored] == [task_id]
 
         delete = app.screen.query_one("#delete-button", Button)
         assert not delete.disabled
         await pilot.click("#delete-button")
         await pilot.pause()
+        await app.workers.wait_for_complete()
+        await pilot.pause()
 
         assert app.tasks_snapshot == ()
         assert app.screen.query_one("#tasks-empty").display
+        assert await asyncio.to_thread(app.history_repository.list_tasks) == []
 
 
 async def test_retry_failed_download_from_downloads(

@@ -19,7 +19,11 @@ from fetchy.core.downloader import download_failure, download_media
 from fetchy.core.task_manager import TaskManager, TaskProgressCallback
 from fetchy.core.url_inspector import inspect_url
 from fetchy.domain.enums import ContentKind
-from fetchy.domain.errors import DownloadError, InspectionError
+from fetchy.domain.errors import (
+    DownloadError,
+    InspectionError,
+    StorageError,
+)
 from fetchy.domain.models import (
     DependencyReport,
     DependencyStatus,
@@ -30,6 +34,8 @@ from fetchy.domain.models import (
 from fetchy.services.debug_log import DebugLog
 from fetchy.services.dependencies import detect_dependencies
 from fetchy.services.platform import AppPaths
+from fetchy.storage.database import Database
+from fetchy.storage.history_repository import HistoryRepository
 from fetchy.ui.screens import (
     AboutScreen,
     DashboardScreen,
@@ -100,10 +106,12 @@ class FetchyApp(App[None]):
             self.debug_log.fetchy.warning("configuration: %s", warning)
         self.dependency_report: DependencyReport | None = None
         self._dependency_lock = asyncio.Lock()
+        self.history_repository = HistoryRepository(Database(self.paths.history_db))
         self.task_manager = TaskManager(
             max_concurrent=self.settings.max_concurrent_downloads,
             runner=self._run_task_download,
             on_change=self._refresh_tasks,
+            on_terminal=self._persist_task,
         )
         self.register_theme(FETCHY_THEME)
         self.theme = FETCHY_THEME.name
@@ -191,6 +199,29 @@ class FetchyApp(App[None]):
 
     def _refresh_tasks(self) -> None:
         self.tasks_snapshot = self.task_manager.tasks()
+
+    async def _persist_task(self, task: DownloadTask) -> None:
+        try:
+            await asyncio.to_thread(self.history_repository.save_task, task)
+            self.debug_log.fetchy.info("history saved: task %s", task.id)
+        except StorageError as exc:
+            self.debug_log.fetchy.error(
+                "could not save task %s to history: %s", task.id, exc.summary
+            )
+
+    async def remove_task(self, task_id: str) -> None:
+        """Remove a finished task from the list and from history; files stay."""
+        self.task_manager.remove(task_id)
+        try:
+            await asyncio.to_thread(self.history_repository.delete_task, task_id)
+        except StorageError as exc:
+            self.debug_log.fetchy.error(
+                "could not delete task %s from history: %s", task_id, exc.summary
+            )
+            raise DownloadError(
+                "The task was removed, but its history entry could not be deleted.",
+                suggestion="Clear history from the History screen and try again.",
+            ) from exc
 
     async def _run_task_download(
         self, task: DownloadTask, progress_callback: TaskProgressCallback
