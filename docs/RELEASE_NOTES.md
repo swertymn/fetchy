@@ -1,8 +1,8 @@
-# Fetchy 0.1.0rc1 — Release Notes
+# Fetchy 1.0.0 — Release Notes
 
 Fetchy is a keyboard-first terminal UI for YouTube downloads through the installed
-`yt-dlp` and `ffmpeg` executables. This build includes the post-MVP milestones M9–M15
-on top of the release candidate.
+`yt-dlp` and `ffmpeg` executables. Version 1.0.0 completes the post-MVP milestones
+M9–M15 and provides a single-file installer with the application embedded.
 
 ## Highlights
 
@@ -23,9 +23,11 @@ on top of the release candidate.
   the original error line and full detail in logs.
 - **yt-dlp maintenance:** installed version, update check, and explicit manual update
   from About.
-- **Installation:** guided Linux installer for Arch, Debian/Ubuntu/Mint, Fedora,
-  openSUSE, and Alpine, with dependency checks, consent-based package installation,
-  isolated virtual environment, launcher, desktop entry, and uninstaller.
+- **Installation:** one self-contained `fetchy-1.0.0.sh` file with an interactive
+  install/update/uninstall/status hub. It supports Arch, Debian/Ubuntu/Mint, Fedora,
+  openSUSE, and Alpine, checks dependencies, creates an isolated virtual environment,
+  installs a launcher, adds `~/.local/bin` to bash/zsh/fish/POSIX shell paths, and
+  never removes downloaded media.
 
 Existing features also include asynchronous queueing with configurable concurrency,
 truthful progress, cancellation/retry, SQLite history, Debug logs with credential

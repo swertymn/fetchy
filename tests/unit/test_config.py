@@ -22,6 +22,10 @@ def test_missing_file_uses_defaults(tmp_path: Path) -> None:
 def test_every_configured_theme_is_registered() -> None:
     assert set(THEMES) == set(BUILT_IN_THEMES)
     assert len(THEMES) >= 10
+    assert all(
+        theme.variables.get("button-focus-text-style") == "none"
+        for theme in BUILT_IN_THEMES.values()
+    )
 
 
 def test_settings_round_trip(tmp_path: Path) -> None:

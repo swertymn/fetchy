@@ -1518,6 +1518,9 @@ async def test_russian_interface_is_loaded_from_config(tmp_path: Path) -> None:
         assert tab.label_text == "Панель"
         title = app.screen.query_one(".screen-title", Static)
         assert str(title.render()) == "Проверить ссылку YouTube"
+        assert "Панель" in {binding.description for _, binding in app._bindings}
+        assert "Выход" in {binding.description for _, binding in app._bindings}
+        assert "Назад" in {binding.description for _, binding in app.screen._bindings}
 
 
 async def test_settings_screen_saves_values(tmp_path: Path) -> None:

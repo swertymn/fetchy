@@ -10,6 +10,7 @@ from textual.containers import Container
 from textual.screen import Screen
 from textual.widgets import Footer, Static
 
+from fetchy.ui.bindings import localize_bindings
 from fetchy.ui.widgets.active_download import ActiveDownloadBar
 from fetchy.ui.widgets.header import AppHeader
 from fetchy.ui.widgets.navigation import Navigation
@@ -33,6 +34,7 @@ class FetchyScreen(Screen[None]):
         return cast("FetchyApp", self.app)
 
     def compose(self) -> ComposeResult:
+        self._bindings = localize_bindings(self._bindings, self.fetchy_app.translator)
         yield AppHeader()
         yield Navigation(
             active=self.NAV_ID,

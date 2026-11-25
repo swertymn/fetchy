@@ -179,3 +179,7 @@ THEMES = {
         MONOKAI,
     )
 }
+
+# Textual reverses button text on focus by default, which looks like a selection.
+for _theme in THEMES.values():
+    _theme.variables.setdefault("button-focus-text-style", "none")

@@ -1,18 +1,25 @@
-"""Dry-run tests for the Linux installer and uninstaller scripts."""
+"""Dry-run tests for the single-file Fetchy installer hub."""
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import io
 import os
+import re
 import shutil
 import subprocess
+import zipfile
 from pathlib import Path
 
 import pytest
 
+from fetchy import __version__
+
 ROOT = Path(__file__).resolve().parents[2]
-INSTALL = ROOT / "scripts" / "install.sh"
-UNINSTALL = ROOT / "scripts" / "uninstall.sh"
-BASH = shutil.which("bash") or "/bin/bash"
+SCRIPT = ROOT / "scripts" / "fetchy.sh"
+RELEASE = ROOT / "release" / f"fetchy-{__version__}.sh"
+SH = shutil.which("sh") or "/bin/sh"
 
 _DISTROS = {
     "arch": ("arch", "sudo pacman -S --needed --noconfirm"),
@@ -28,7 +35,6 @@ def _fake_tools(tmp_path: Path) -> Path:
     bin_dir.mkdir()
     for utility in (
         "dirname",
-        "basename",
         "grep",
         "head",
         "cut",
@@ -38,6 +44,12 @@ def _fake_tools(tmp_path: Path) -> Path:
         "rm",
         "rmdir",
         "ln",
+        "awk",
+        "tail",
+        "base64",
+        "mktemp",
+        "sha256sum",
+        "cat",
     ):
         source = shutil.which(utility)
         assert source is not None
@@ -57,10 +69,7 @@ def _os_release(tmp_path: Path, distro_id: str, like: str | None = None) -> Path
     return path
 
 
-@pytest.mark.parametrize(("distro_id", "expected"), _DISTROS.values())
-def test_installer_dry_run_uses_distro_package_manager(
-    tmp_path: Path, distro_id: str, expected: str
-) -> None:
+def _environment(tmp_path: Path) -> dict[str, str]:
     env = os.environ.copy()
     env.update(
         {
@@ -71,28 +80,41 @@ def test_installer_dry_run_uses_distro_package_manager(
             "PATH": str(_fake_tools(tmp_path)),
         }
     )
+    (tmp_path / "home").mkdir(exist_ok=True)
+    return env
 
-    result = subprocess.run(
-        [
-            BASH,
-            str(INSTALL),
-            "--dry-run",
-            "--yes",
-            "--os-release",
-            str(_os_release(tmp_path, distro_id)),
-        ],
+
+def _run(env: dict[str, str], *arguments: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [SH, str(SCRIPT), *arguments],
         capture_output=True,
         text=True,
         env=env,
-        timeout=10,
+        timeout=15,
         check=False,
+    )
+
+
+@pytest.mark.parametrize(("distro_id", "expected"), _DISTROS.values())
+def test_installer_dry_run_uses_distro_package_manager(
+    tmp_path: Path, distro_id: str, expected: str
+) -> None:
+    result = _run(
+        _environment(tmp_path),
+        "install",
+        "--dry-run",
+        "--yes",
+        "--source",
+        str(ROOT),
+        "--os-release",
+        str(_os_release(tmp_path, distro_id)),
     )
 
     output = result.stdout + result.stderr
     assert result.returncode == 0, output
     assert expected in output
     assert "[dry-run]" in output
-    assert "Downloaded media files" not in output
+    assert "fetchy.desktop" in output
 
 
 @pytest.mark.parametrize(
@@ -106,31 +128,15 @@ def test_installer_dry_run_uses_distro_package_manager(
 def test_installer_handles_real_os_release_variants(
     tmp_path: Path, distro_id: str, like: str | None, expected: str
 ) -> None:
-    env = os.environ.copy()
-    env.update(
-        {
-            "HOME": str(tmp_path / "home"),
-            "XDG_DATA_HOME": str(tmp_path / "data"),
-            "XDG_CACHE_HOME": str(tmp_path / "cache"),
-            "XDG_CONFIG_HOME": str(tmp_path / "config"),
-            "PATH": str(_fake_tools(tmp_path)),
-        }
-    )
-
-    result = subprocess.run(
-        [
-            BASH,
-            str(INSTALL),
-            "--dry-run",
-            "--yes",
-            "--os-release",
-            str(_os_release(tmp_path, distro_id, like)),
-        ],
-        capture_output=True,
-        text=True,
-        env=env,
-        timeout=10,
-        check=False,
+    result = _run(
+        _environment(tmp_path),
+        "install",
+        "--dry-run",
+        "--yes",
+        "--source",
+        str(ROOT),
+        "--os-release",
+        str(_os_release(tmp_path, distro_id, like)),
     )
 
     output = result.stdout + result.stderr
@@ -139,51 +145,79 @@ def test_installer_handles_real_os_release_variants(
 
 
 def test_installer_rejects_unsupported_distro(tmp_path: Path) -> None:
-    env = os.environ.copy()
-    env["PATH"] = str(_fake_tools(tmp_path))
-
-    result = subprocess.run(
-        [
-            BASH,
-            str(INSTALL),
-            "--dry-run",
-            "--yes",
-            "--os-release",
-            str(_os_release(tmp_path, "plan9")),
-        ],
-        capture_output=True,
-        text=True,
-        env=env,
-        timeout=10,
-        check=False,
+    result = _run(
+        _environment(tmp_path),
+        "install",
+        "--dry-run",
+        "--yes",
+        "--source",
+        str(ROOT),
+        "--os-release",
+        str(_os_release(tmp_path, "plan9")),
     )
 
     assert result.returncode != 0
     assert "Unsupported distribution" in (result.stdout + result.stderr)
 
 
-def test_uninstaller_purge_never_touches_media(tmp_path: Path) -> None:
-    env = os.environ.copy()
-    env.update(
-        {
-            "HOME": str(tmp_path / "home"),
-            "XDG_DATA_HOME": str(tmp_path / "data"),
-            "XDG_CACHE_HOME": str(tmp_path / "cache"),
-            "XDG_CONFIG_HOME": str(tmp_path / "config"),
-        }
+def test_installer_adds_path_entries_for_available_shells(tmp_path: Path) -> None:
+    env = _environment(tmp_path)
+    home = Path(env["HOME"])
+    (home / ".bashrc").write_text("# existing bashrc\n", encoding="utf-8")
+    (home / ".zshrc").write_text("# existing zshrc\n", encoding="utf-8")
+
+    result = _run(
+        env,
+        "install",
+        "--dry-run",
+        "--yes",
+        "--source",
+        str(ROOT),
+        "--os-release",
+        str(_os_release(tmp_path, "arch")),
     )
 
-    result = subprocess.run(
-        [BASH, str(UNINSTALL), "--dry-run", "--purge"],
-        capture_output=True,
-        text=True,
-        env=env,
-        timeout=10,
-        check=False,
-    )
+    output = result.stdout + result.stderr
+    assert result.returncode == 0, output
+    assert f"add {home / '.local' / 'bin'} to PATH in {home / '.profile'}" in output
+    assert f"add {home / '.local' / 'bin'} to PATH in {home / '.bashrc'}" in output
+    assert f"add {home / '.local' / 'bin'} to PATH in {home / '.zshrc'}" in output
+
+
+def test_uninstaller_purge_never_touches_media(tmp_path: Path) -> None:
+    env = _environment(tmp_path)
+    result = _run(env, "uninstall", "--dry-run", "--purge")
 
     output = result.stdout + result.stderr
     assert result.returncode == 0, output
     assert str(tmp_path / "config" / "fetchy") in output
     assert str(tmp_path / "data" / "fetchy") in output
+    assert str(tmp_path / "cache" / "fetchy") in output
     assert "Downloaded media files were not touched." in output
+
+
+def test_installer_help_lists_all_commands(tmp_path: Path) -> None:
+    result = _run(_environment(tmp_path), "--help")
+
+    output = result.stdout + result.stderr
+    assert result.returncode == 0, output
+    assert "install|update|uninstall|status" in output
+    assert "interactive menu" in output
+
+
+def test_release_installer_embeds_the_current_wheel() -> None:
+    assert RELEASE.is_file()
+    text = RELEASE.read_text(encoding="utf-8")
+    assert f'FETCHY_EMBEDDED_VERSION="{__version__}"' in text
+    checksum = re.search(r'FETCHY_PAYLOAD_SHA256="([0-9a-f]{64})"', text)
+    assert checksum is not None
+    payload = text.split("\n__FETCHY_PAYLOAD_BELOW__\n", 1)[1].strip()
+    wheel = base64.b64decode(payload)
+    assert hashlib.sha256(wheel).hexdigest() == checksum.group(1)
+    with zipfile.ZipFile(io.BytesIO(wheel)) as archive:
+        metadata_name = next(
+            name for name in archive.namelist() if name.endswith(".dist-info/METADATA")
+        )
+        metadata = archive.read(metadata_name).decode("utf-8")
+    assert f"Version: {__version__}" in metadata
+    assert RELEASE.stat().st_mode & 0o111

@@ -8,10 +8,10 @@ Fetchy is an interface and task manager around yt-dlp; it does not download medi
 
 ## Status
 
-Fetchy is at release candidate **0.1.0rc1** with the post-MVP milestones **M9–M15**
-implemented: interface language and themes, filename builder, real format selection,
+Fetchy is at **1.0.0**. It includes the complete MVP plus the post-MVP milestones
+**M9–M15**: interface language and themes, filename builder, real format selection,
 playlist item selection, richer download/history cards, an active-download bar,
-yt-dlp update checking, and Linux installer/uninstaller scripts.
+yt-dlp update checking, and a self-contained Linux installer.
 
 See [ROADMAP.md](ROADMAP.md) for the implementation sequence,
 [docs/SPECIFICATION.md](docs/SPECIFICATION.md) for the product and technical
@@ -27,32 +27,39 @@ and [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md) for release notes.
 
 ## Installation
 
-The guided installer supports Arch Linux, Debian/Ubuntu/Linux Mint, Fedora,
-openSUSE, and Alpine Linux. It detects the distribution and package manager, checks
-Python 3.12+, `yt-dlp`, and `ffmpeg`, asks before installing missing system packages,
-creates an isolated virtual environment under
-`$XDG_DATA_HOME/fetchy/venv`, installs Fetchy, and adds a launcher and desktop entry.
-
-From a source checkout:
-
-```bash
-./scripts/install.sh            # interactive
-./scripts/install.sh --dry-run  # show every action without changing the system
-./scripts/install.sh --yes      # install missing system packages without prompting
-```
-
-The launcher is written to `~/.local/bin/fetchy`; make sure that directory is on
-`PATH`. Configuration stays in `~/.config/fetchy`, and history stays in
-`~/.local/share/fetchy`.
-
-To remove Fetchy:
+The release installer is a single shell script with Fetchy embedded inside it. It
+supports Arch Linux, Debian/Ubuntu/Linux Mint, Fedora, openSUSE, and Alpine Linux. It
+detects the distribution and package manager, checks Python 3.12+, `yt-dlp`, and
+`ffmpeg`, asks before installing missing system packages, creates an isolated virtual
+environment under `$XDG_DATA_HOME/fetchy/venv`, installs Fetchy, and adds a launcher
+and desktop entry.
 
 ```bash
-./scripts/uninstall.sh          # remove the app, launcher, and desktop entry
-./scripts/uninstall.sh --purge  # also remove configuration, history, and cache
+./release/fetchy-1.0.0.sh                 # interactive menu
+./release/fetchy-1.0.0.sh install --yes   # install dependencies without prompting
+./release/fetchy-1.0.0.sh update          # update Fetchy to this embedded version
+./release/fetchy-1.0.0.sh status          # show installed version and paths
+./release/fetchy-1.0.0.sh uninstall       # remove the app, launcher, and desktop entry
+./release/fetchy-1.0.0.sh uninstall --purge  # also remove settings, history, cache
 ```
 
-Downloaded media files are never removed by the uninstaller.
+The launcher is written to `~/.local/bin/fetchy`. The installer adds that directory to
+`PATH` for POSIX shells, bash, zsh, and fish, so after opening a new terminal Fetchy
+starts from any directory with:
+
+```bash
+fetchy
+```
+
+Use `--dry-run` with any command to preview changes. Downloaded media files are never
+removed by the uninstaller.
+
+For development from a source checkout, the same hub works without an embedded
+payload:
+
+```bash
+./scripts/fetchy.sh install --source .
+```
 
 ## Setup for development
 
@@ -291,12 +298,14 @@ src/fetchy/
 ├── domain/        typed models, enums, and domain errors
 ├── core/          URL validation, process runner, yt-dlp arguments, inspection
 ├── config/        defaults, validation, TOML load/save
-├── services/      XDG paths, dependency detection, clipboard, debug logging
+├── services/      dependencies, i18n, updates, clipboard, logging, XDG paths
 ├── storage/       SQLite schema and history repository
 └── ui/
     ├── screens/   application shell and primary screens
     ├── widgets/   reusable widgets
     └── styles/    Textual CSS
+scripts/           installer template and release builder
+release/           self-contained Fetchy installer
 tests/unit/        offline unit tests
 tests/integration/ controlled subprocess tests
 docs/              product, technical, configuration, and troubleshooting documentation

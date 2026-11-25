@@ -217,7 +217,7 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` complete
 - [x] Document installation and removal in the README.
 
 **Exit criteria:** Fetchy can be handed to another user and installed without manual environment setup.
-**Status:** complete. Clean-system installation should still be verified manually on real hosts.
+**Status:** complete. Version `1.0.0` ships a single-file installer with the application embedded, an install/update/uninstall/status hub, PATH setup for bash/zsh/fish/POSIX shells, and dry-run tests. Clean-system installation should still be verified manually on real hosts.
 
 ## Deferred ideas
 

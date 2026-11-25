@@ -39,6 +39,7 @@ from fetchy.services.i18n import Translator
 from fetchy.services.platform import AppPaths
 from fetchy.storage.database import Database
 from fetchy.storage.history_repository import HistoryRepository
+from fetchy.ui.bindings import localize_bindings
 from fetchy.ui.screens import (
     AboutScreen,
     DashboardScreen,
@@ -87,6 +88,7 @@ class FetchyApp(App[None]):
         self.settings_result = load_settings(self.config_path)
         self.settings = self.settings_result.settings
         self.translator = Translator(self.settings.interface_language)
+        self._bindings = localize_bindings(self._bindings, self.translator)
         self.debug_log = DebugLog(self.paths.log_file)
         self.debug_log.fetchy.info("configuration: %s", self.config_path)
         if self.settings_result.error:

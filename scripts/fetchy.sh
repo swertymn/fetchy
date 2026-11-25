@@ -1,0 +1,512 @@
+#!/bin/sh
+# Fetchy installer and maintenance hub.
+set -eu
+
+FETCHY_VERSION="1.0.0"
+FETCHY_EMBEDDED_VERSION=""
+FETCHY_PAYLOAD_SHA256=""
+PAYLOAD_MARKER="__FETCHY_PAYLOAD_BELOW__"
+PATH_MARKER="# >>> fetchy >>>"
+PATH_END="# <<< fetchy <<<"
+
+DRY_RUN=0
+ASSUME_YES=0
+PURGE=0
+OS_RELEASE="${OS_RELEASE:-/etc/os-release}"
+SOURCE_DIR=""
+COMMAND=""
+FAMILY=""
+TMP_DIR=""
+
+usage() {
+    cat <<EOF
+Fetchy $FETCHY_VERSION installer and manager
+
+Usage:
+  $0 [install|update|uninstall|status] [options]
+  $0                         interactive menu
+
+Options:
+  --yes                      install missing system packages without asking
+  --dry-run                  print actions without changing the system
+  --purge                    with uninstall: also remove config, history, cache
+  --os-release FILE          read distribution information from FILE
+  --source DIR               install from a source checkout (no embedded payload)
+  -h, --help                 show this help
+
+The release copy of this file contains the Fetchy program itself. Install it
+with one command; it creates an isolated virtual environment and adds a
+"fetchy" launcher to your PATH for bash, zsh, fish, and POSIX shells.
+EOF
+}
+
+log() {
+    printf '%s\n' "$*"
+}
+
+die() {
+    printf 'Fetchy: %s\n' "$*" >&2
+    exit 1
+}
+
+run() {
+    if [ "$DRY_RUN" -eq 1 ]; then
+        printf '[dry-run]'
+        printf ' %s' "$@"
+        printf '\n'
+    else
+        "$@"
+    fi
+}
+
+run_sudo() {
+    if [ "$DRY_RUN" -eq 1 ]; then
+        printf '[dry-run] sudo'
+        printf ' %s' "$@"
+        printf '\n'
+    else
+        sudo "$@"
+    fi
+}
+
+cleanup() {
+    if [ -n "$TMP_DIR" ] && [ -d "$TMP_DIR" ]; then
+        rm -rf "$TMP_DIR"
+    fi
+}
+
+parse_args() {
+    while [ "$#" -gt 0 ]; do
+        case "$1" in
+            install|update|uninstall|remove|status|help)
+                COMMAND=$1
+                ;;
+            --yes)
+                ASSUME_YES=1
+                ;;
+            --dry-run)
+                DRY_RUN=1
+                ;;
+            --purge)
+                PURGE=1
+                ;;
+            --os-release)
+                [ "$#" -ge 2 ] || die "--os-release needs a file"
+                OS_RELEASE=$2
+                shift
+                ;;
+            --source)
+                [ "$#" -ge 2 ] || die "--source needs a directory"
+                SOURCE_DIR=$2
+                shift
+                ;;
+            -h|--help)
+                COMMAND=help
+                ;;
+            *)
+                die "unknown option: $1 (use --help)"
+                ;;
+        esac
+        shift
+    done
+}
+
+read_value() {
+    grep -E "^$1=" "$OS_RELEASE" 2>/dev/null | head -n1 | cut -d= -f2- | tr -d '"' || true
+}
+
+detect_family() {
+    if [ ! -r "$OS_RELEASE" ]; then
+        die "cannot read $OS_RELEASE; unsupported system"
+    fi
+    _distro_id=$(read_value ID)
+    _distro_like=$(read_value ID_LIKE)
+    case " $_distro_id $_distro_like " in
+        *" arch "*) FAMILY=arch ;;
+        *" debian "*|*" ubuntu "*|*" linuxmint "*) FAMILY=debian ;;
+        *" fedora "*) FAMILY=fedora ;;
+        *" opensuse"*|*" suse "*) FAMILY=opensuse ;;
+        *" alpine "*) FAMILY=alpine ;;
+        *) FAMILY=unsupported ;;
+    esac
+    if [ "$FAMILY" = unsupported ]; then
+        printf 'Unsupported distribution: ID=%s ID_LIKE=%s\n' "$_distro_id" "$_distro_like" >&2
+        printf 'Supported: Arch, Debian/Ubuntu/Mint, Fedora, openSUSE, Alpine.\n' >&2
+        exit 1
+    fi
+}
+
+python_ok() {
+    command -v python3 >/dev/null 2>&1 &&
+        python3 -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 12) else 1)' >/dev/null 2>&1
+}
+
+missing_dependencies() {
+    _missing=""
+    python_ok || _missing="$_missing python>=3.12"
+    command -v yt-dlp >/dev/null 2>&1 || _missing="$_missing yt-dlp"
+    command -v ffmpeg >/dev/null 2>&1 || _missing="$_missing ffmpeg"
+    printf '%s' "$_missing"
+}
+
+install_system_packages() {
+    case "$FAMILY" in
+        arch)
+            run_sudo pacman -S --needed --noconfirm python yt-dlp ffmpeg
+            ;;
+        debian)
+            run_sudo apt-get update
+            run_sudo apt-get install -y python3 python3-venv python3-pip yt-dlp ffmpeg
+            ;;
+        fedora)
+            run_sudo dnf install -y python3 python3-pip yt-dlp ffmpeg
+            ;;
+        opensuse)
+            run_sudo zypper --non-interactive install python3 python3-venv python3-pip yt-dlp ffmpeg
+            ;;
+        alpine)
+            run_sudo apk add python3 py3-pip yt-dlp ffmpeg
+            ;;
+    esac
+}
+
+install_dependencies() {
+    _missing=$(missing_dependencies)
+    if [ -z "$_missing" ]; then
+        return 0
+    fi
+    log "Missing dependencies:$_missing"
+    _install=0
+    if [ "$ASSUME_YES" -eq 1 ] || [ "$DRY_RUN" -eq 1 ]; then
+        _install=1
+    else
+        printf 'Install missing system packages now? [y/N] '
+        read -r _answer || _answer=""
+        case "$_answer" in
+            y|Y|yes|YES) _install=1 ;;
+        esac
+    fi
+    if [ "$_install" -eq 0 ]; then
+        die "install the missing tools manually and run the installer again"
+    fi
+    install_system_packages
+}
+
+data_paths() {
+    DATA_HOME=${XDG_DATA_HOME:-$HOME/.local/share}
+    CACHE_HOME=${XDG_CACHE_HOME:-$HOME/.cache}
+    CONFIG_HOME=${XDG_CONFIG_HOME:-$HOME/.config}
+    DATA_DIR="$DATA_HOME/fetchy"
+    BIN_DIR="$HOME/.local/bin"
+    APPS_DIR="$DATA_HOME/applications"
+    VENV="$DATA_DIR/venv"
+    LAUNCHER="$BIN_DIR/fetchy"
+    DESKTOP_FILE="$APPS_DIR/fetchy.desktop"
+}
+
+find_source() {
+    if [ -n "$SOURCE_DIR" ]; then
+        _source=$SOURCE_DIR
+    else
+        _script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+        _source=$(CDPATH= cd -- "$_script_dir/.." && pwd)
+    fi
+    if [ ! -f "$_source/pyproject.toml" ]; then
+        return 1
+    fi
+    printf '%s\n' "$_source"
+}
+
+checksum_file() {
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum "$1" | awk '{print $1}'
+    elif command -v shasum >/dev/null 2>&1; then
+        shasum -a 256 "$1" | awk '{print $1}'
+    elif command -v openssl >/dev/null 2>&1; then
+        openssl dgst -sha256 "$1" | awk '{print $NF}'
+    else
+        die "no SHA-256 tool found (sha256sum, shasum, or openssl)"
+    fi
+}
+
+extract_payload() {
+    _line=$(awk -v marker="$PAYLOAD_MARKER" '$0 == marker { print NR + 1; exit }' "$0")
+    [ -n "$_line" ] || die "embedded program not found in this installer"
+    _wheel="$TMP_DIR/fetchy-$FETCHY_EMBEDDED_VERSION-py3-none-any.whl"
+    if base64 -d </dev/null >/dev/null 2>&1; then
+        tail -n +"$_line" "$0" | base64 -d > "$_wheel"
+    else
+        tail -n +"$_line" "$0" | base64 --decode > "$_wheel"
+    fi
+    [ -s "$_wheel" ] || die "could not extract the embedded program"
+    _actual=$(checksum_file "$_wheel")
+    if [ "$_actual" != "$FETCHY_PAYLOAD_SHA256" ]; then
+        die "embedded program checksum mismatch"
+    fi
+    printf '%s\n' "$_wheel"
+}
+
+install_package() {
+    if [ -n "$FETCHY_PAYLOAD_SHA256" ]; then
+        if [ "$DRY_RUN" -eq 1 ]; then
+            log "[dry-run] install embedded Fetchy $FETCHY_EMBEDDED_VERSION wheel"
+        else
+            _wheel=$(extract_payload)
+            run "$VENV/bin/python" -m pip install --force-reinstall "$_wheel"
+        fi
+    else
+        _source=$(find_source) || die "no embedded wheel and no source checkout found"
+        if [ "$DRY_RUN" -eq 1 ]; then
+            log "[dry-run] install Fetchy from $_source"
+        else
+            run "$VENV/bin/python" -m pip install --force-reinstall "$_source"
+        fi
+    fi
+}
+
+path_block_shell() {
+    _file=$1
+    if [ -f "$_file" ] && grep -qF "$PATH_MARKER" "$_file"; then
+        return 0
+    fi
+    if [ "$DRY_RUN" -eq 1 ]; then
+        log "[dry-run] add $BIN_DIR to PATH in $_file"
+        return 0
+    fi
+    mkdir -p "$(dirname "$_file")"
+    if [ -s "$_file" ]; then
+        printf '\n' >> "$_file"
+    fi
+    {
+        printf '%s\n' "$PATH_MARKER"
+        printf 'case ":$PATH:" in *":%s:"*) ;; *) export PATH="%s:$PATH" ;; esac\n' "$BIN_DIR" "$BIN_DIR"
+        printf '%s\n' "$PATH_END"
+    } >> "$_file"
+}
+
+path_block_fish() {
+    _file="$HOME/.config/fish/conf.d/fetchy.fish"
+    if [ -f "$_file" ] && grep -qF "$PATH_MARKER" "$_file"; then
+        return 0
+    fi
+    if [ "$DRY_RUN" -eq 1 ]; then
+        log "[dry-run] add $BIN_DIR to fish PATH in $_file"
+        return 0
+    fi
+    mkdir -p "$(dirname "$_file")"
+    {
+        printf '%s\n' "$PATH_MARKER"
+        printf 'fish_add_path "%s"\n' "$BIN_DIR"
+        printf '%s\n' "$PATH_END"
+    } > "$_file"
+}
+
+ensure_path() {
+    path_block_shell "$HOME/.profile"
+    if command -v bash >/dev/null 2>&1 || [ -f "$HOME/.bashrc" ]; then
+        path_block_shell "$HOME/.bashrc"
+    fi
+    if [ -f "$HOME/.bash_profile" ]; then
+        path_block_shell "$HOME/.bash_profile"
+    fi
+    if command -v zsh >/dev/null 2>&1 || [ -f "$HOME/.zshrc" ]; then
+        path_block_shell "$HOME/.zshrc"
+    fi
+    if command -v fish >/dev/null 2>&1 || [ -d "$HOME/.config/fish" ]; then
+        path_block_fish
+    fi
+}
+
+remove_path_block() {
+    _file=$1
+    [ -f "$_file" ] || return 0
+    if ! grep -qF "$PATH_MARKER" "$_file" 2>/dev/null; then
+        return 0
+    fi
+    if [ "$DRY_RUN" -eq 1 ]; then
+        log "[dry-run] remove Fetchy PATH block from $_file"
+        return 0
+    fi
+    _tmp="$_file.fetchy.$$"
+    awk -v start="$PATH_MARKER" -v end="$PATH_END" '
+        $0 == start { skip = 1; next }
+        $0 == end { skip = 0; next }
+        !skip { print }
+    ' "$_file" > "$_tmp" && mv "$_tmp" "$_file"
+}
+
+remove_path_blocks() {
+    remove_path_block "$HOME/.profile"
+    remove_path_block "$HOME/.bashrc"
+    remove_path_block "$HOME/.bash_profile"
+    remove_path_block "$HOME/.zshrc"
+    remove_path_block "$HOME/.config/fish/conf.d/fetchy.fish"
+}
+
+write_desktop_file() {
+    _content="[Desktop Entry]
+Type=Application
+Name=Fetchy
+Comment=Download YouTube video and audio
+Exec=$LAUNCHER
+Terminal=true
+Categories=AudioVideo;Network;"
+    if [ "$DRY_RUN" -eq 1 ]; then
+        printf '[dry-run] write %s:\n%s\n' "$DESKTOP_FILE" "$_content"
+    else
+        mkdir -p "$APPS_DIR"
+        printf '%s\n' "$_content" > "$DESKTOP_FILE"
+    fi
+}
+
+show_paths() {
+    log "Configuration: $CONFIG_HOME/fetchy/config.toml"
+    log "History:       $DATA_DIR/history.sqlite3"
+    log "Cache/logs:    $CACHE_HOME/fetchy"
+    log "Launcher:      $LAUNCHER"
+}
+
+install_fetchy() {
+    detect_family
+    install_dependencies
+    if [ "$DRY_RUN" -eq 0 ] && ! python_ok; then
+        die "Python 3.12 or newer is required"
+    fi
+    data_paths
+    if [ "$DRY_RUN" -eq 0 ]; then
+        TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/fetchy-install.XXXXXX")
+    fi
+
+    run mkdir -p "$DATA_DIR" "$BIN_DIR" "$APPS_DIR"
+    if [ ! -x "$VENV/bin/python" ]; then
+        run python3 -m venv "$VENV"
+    fi
+    run "$VENV/bin/python" -m pip install --upgrade pip
+    install_package
+    run ln -sfn "$VENV/bin/fetchy" "$LAUNCHER"
+    write_desktop_file
+    ensure_path
+
+    log ""
+    log "Fetchy installed."
+    show_paths
+    log ""
+    log "Open a new terminal (or reload your shell) and run: fetchy"
+    log "For this terminal session: export PATH=\"$BIN_DIR:\$PATH\""
+}
+
+update_fetchy() {
+    data_paths
+    if [ ! -x "$VENV/bin/python" ] || [ ! -x "$LAUNCHER" ]; then
+        log "Fetchy is not installed yet; installing now."
+        install_fetchy
+        return 0
+    fi
+    detect_family
+    install_dependencies
+    if [ "$DRY_RUN" -eq 0 ]; then
+        TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/fetchy-update.XXXXXX")
+    fi
+    run "$VENV/bin/python" -m pip install --upgrade pip
+    install_package
+    run ln -sfn "$VENV/bin/fetchy" "$LAUNCHER"
+    write_desktop_file
+    ensure_path
+    log "Fetchy updated."
+    show_paths
+}
+
+uninstall_fetchy() {
+    data_paths
+    if [ "$ASSUME_YES" -eq 0 ] && [ "$DRY_RUN" -eq 0 ]; then
+        printf 'Remove Fetchy? [y/N] '
+        read -r _answer || _answer=""
+        case "$_answer" in
+            y|Y|yes|YES) ;;
+            *) log "Cancelled."; return 0 ;;
+        esac
+    fi
+    run rm -f "$LAUNCHER" "$DESKTOP_FILE"
+    run rm -rf "$VENV"
+    remove_path_blocks
+    if [ "$PURGE" -eq 1 ]; then
+        run rm -rf "$CONFIG_HOME/fetchy" "$DATA_DIR" "$CACHE_HOME/fetchy"
+        log "Configuration, history, and cache removed."
+    else
+        run rmdir "$DATA_DIR" 2>/dev/null || true
+        log "History and configuration were kept."
+    fi
+    log "Downloaded media files were not touched."
+    log "Fetchy uninstalled."
+}
+
+show_status() {
+    data_paths
+    if [ -x "$VENV/bin/python" ]; then
+        _version=$("$VENV/bin/python" -c 'import fetchy; print(fetchy.installed_version())' 2>/dev/null || printf 'unknown')
+        log "Installed:     yes ($_version)"
+    else
+        log "Installed:     no"
+    fi
+    if [ -n "$FETCHY_EMBEDDED_VERSION" ]; then
+        log "Installer:     $FETCHY_VERSION (embedded Fetchy $FETCHY_EMBEDDED_VERSION)"
+    else
+        log "Installer:     $FETCHY_VERSION (source mode)"
+    fi
+    case ":$PATH:" in
+        *":$BIN_DIR:"*) log "PATH:          $BIN_DIR is available" ;;
+        *) log "PATH:          $BIN_DIR is not in the current PATH" ;;
+    esac
+    show_paths
+}
+
+hub() {
+    while :; do
+        printf '\nFetchy %s\n' "$FETCHY_VERSION"
+        printf '  1) Install\n'
+        printf '  2) Update\n'
+        printf '  3) Uninstall\n'
+        printf '  4) Status\n'
+        printf '  5) Exit\n'
+        printf '> '
+        _choice=""
+        IFS= read -r _choice || exit 0
+        case "$_choice" in
+            1) install_fetchy ;;
+            2) update_fetchy ;;
+            3) uninstall_fetchy ;;
+            4) show_status ;;
+            5|q|Q) exit 0 ;;
+            *) log "Unknown choice." ;;
+        esac
+        printf '\nPress Enter to continue...'
+        IFS= read -r _pause || exit 0
+    done
+}
+
+main() {
+    parse_args "$@"
+    case "$COMMAND" in
+        install) install_fetchy ;;
+        update) update_fetchy ;;
+        uninstall|remove) uninstall_fetchy ;;
+        status) show_status ;;
+        help) usage ;;
+        "")
+            if [ -t 0 ]; then
+                hub
+            else
+                usage
+                exit 2
+            fi
+            ;;
+        *)
+            usage >&2
+            exit 2
+            ;;
+    esac
+}
+
+trap cleanup 0 1 2 15
+main "$@"
+exit 0
