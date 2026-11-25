@@ -42,6 +42,7 @@ class FetchyApp(App[None]):
     TITLE = "Fetchy"
     SUB_TITLE = f"v{installed_version()}"
     CSS_PATH = "ui/styles/app.tcss"
+    ENABLE_COMMAND_PALETTE = False
     SCREENS: ClassVar[dict[str, Callable[[], Screen[Any]]]] = {
         "dashboard": DashboardScreen,
         "downloads": DownloadsScreen,
@@ -50,13 +51,14 @@ class FetchyApp(App[None]):
         "about": AboutScreen,
     }
     BINDINGS: ClassVar[list[BindingType]] = [
+        Binding("q", "quit", "Quit", priority=True),
         Binding("1", "switch_screen('dashboard')", "Dashboard"),
         Binding("2", "switch_screen('downloads')", "Downloads"),
         Binding("3", "switch_screen('history')", "History"),
         Binding("4", "switch_screen('settings')", "Settings"),
         Binding("5", "switch_screen('about')", "About"),
-        Binding("ctrl+q", "quit", "Quit", priority=True),
-        Binding("q", "quit", "Quit", show=False, priority=True),
+        Binding("ctrl+q", "quit", "Quit", show=False, priority=True),
+        Binding("ctrl+c", "quit", "Quit", show=False, priority=True),
     ]
 
     def __init__(self) -> None:

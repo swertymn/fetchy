@@ -47,8 +47,12 @@ Press `Ctrl+Q` to quit.
 | `1`–`5` | Open Dashboard, Downloads, History, Settings, or About |
 | `Tab` / `Shift+Tab` | Move focus between the navigation bar and content |
 | `←` / `→` | Move between sections when the navigation bar is focused |
-| `Ctrl+Q` | Quit |
-| `q` | Quit (when no text field is focused) |
+| `q` | Quit |
+| `Ctrl+Q` / `Ctrl+C` | Quit (fallbacks, may be captured by the terminal or IDE) |
+
+Some terminals and IDE terminals reserve `Ctrl` shortcuts such as `Ctrl+Q` or
+`Ctrl+P` for themselves. Fetchy therefore does not rely on them for its primary
+actions.
 
 The interface adapts to narrow terminals and shows a message when the terminal is
 smaller than 50 x 12.
