@@ -22,9 +22,9 @@ class DebugScreen(FetchyScreen):
 
     def compose_contents(self) -> ComposeResult:
         debug_log = self.fetchy_app.debug_log
-        yield Static("Debug", classes="screen-title")
+        yield Static(self.t("Debug"), classes="screen-title")
         yield Static(
-            f"Log file: {debug_log.path}",
+            self.t("Log file: {path}", path=debug_log.path),
             id="debug-path",
             classes="muted",
             markup=False,
@@ -65,7 +65,7 @@ class DebugScreen(FetchyScreen):
         entries = debug_log.entries()
         status = self.query_one("#debug-status", Static)
         if not entries:
-            status.update("No log entries yet.")
+            status.update(self.t("No log entries yet."))
             return
 
         first = entries[0]
@@ -103,4 +103,9 @@ class DebugScreen(FetchyScreen):
             rich_log.write(line)
             self._last_sequence = entry.sequence
 
-        status.update(f"Showing {len(entries)} recent entries (updates every second).")
+        status.update(
+            self.t(
+                "Showing {count} recent entries (updates every second).",
+                count=len(entries),
+            )
+        )

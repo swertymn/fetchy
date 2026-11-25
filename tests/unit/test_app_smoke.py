@@ -14,17 +14,19 @@ import pytest
 from textual.screen import Screen
 from textual.widgets import (
     Button,
-    Checkbox,
     Header,
     Input,
     RadioButton,
     RichLog,
+    Select,
     Static,
     Tab,
 )
 
 from fetchy import __version__
 from fetchy.app import FetchyApp
+from fetchy.config.defaults import default_settings
+from fetchy.config.manager import load_settings, save_settings
 from fetchy.core.downloader import DownloadResult, ProgressCallback
 from fetchy.domain.enums import (
     AudioFormat,
@@ -56,7 +58,9 @@ from fetchy.ui.screens import (
 )
 from fetchy.ui.screens.confirm import ConfirmScreen
 from fetchy.ui.widgets.empty_state import EmptyState
+from fetchy.ui.widgets.filename_builder import FilenameBuilder
 from fetchy.ui.widgets.navigation import Navigation
+from fetchy.ui.widgets.playlist_selection import PlaylistSelection
 
 FAKE_REPORT = DependencyReport(
     yt_dlp=DependencyStatus(
@@ -160,6 +164,8 @@ def isolated_environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Non
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    monkeypatch.setenv("LANG", "en_US.UTF-8")
+    monkeypatch.setenv("LC_ALL", "en_US.UTF-8")
 
     async def fake_detect(settings: AppSettings, *, timeout: float = 5.0) -> DependencyReport:
         return FAKE_REPORT
@@ -251,11 +257,11 @@ async def test_focused_active_tab_stays_readable() -> None:
         assert style.color != style.bgcolor
 
 
-async def test_placeholder_screens_show_empty_states() -> None:
+async def test_secondary_placeholder_screens_show_empty_states() -> None:
     app = FetchyApp()
 
     async with app.run_test() as pilot:
-        for key in ("2", "3", "4"):
+        for key in ("2", "3"):
             await pilot.press(key)
             await pilot.pause()
             assert app.screen.query_one(EmptyState)
@@ -513,17 +519,14 @@ async def test_playlist_summary_is_explicit(monkeypatch: pytest.MonkeyPatch) -> 
 
         assert isinstance(app.screen, DashboardScreen)
         assert app.screen.query_one("#summary-view").display
-        note = app.screen.query_one("#playlist-download-note", Static)
-        assert note.display
-        assert "Playlist detected" in str(note.render())
-        start = app.screen.query_one("#start-button", Button)
+        selection = app.screen.query_one(PlaylistSelection)
+        assert selection.display
+        start = app.screen.query_one("#start-playlist-button", Button)
         assert start.disabled
-        confirm = app.screen.query_one("#playlist-confirm", Checkbox)
-        assert confirm.display
-        assert not confirm.value
+        assert app.screen.query_one("#playlist-selected-count", Static)
 
 
-async def test_playlist_download_queues_every_entry_after_confirmation(
+async def test_playlist_download_queues_selected_entries(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     async def fake_inspection(
@@ -556,14 +559,12 @@ async def test_playlist_download_queues_every_entry_after_confirmation(
         await pilot.pause()
 
         app.screen.query_one("#destination-input", Input).value = str(tmp_path / "media")
-        start = app.screen.query_one("#start-button", Button)
-        assert start.disabled
-
-        confirm = app.screen.query_one("#playlist-confirm", Checkbox)
-        confirm.focus()
-        await pilot.press("space")
+        select_all = app.screen.query_one("#playlist-select-all", Button)
+        select_all.focus()
+        await pilot.press("enter")
         await pilot.pause()
-        assert app.screen.query_one("#start-button", Button).disabled is False
+        start = app.screen.query_one("#start-playlist-button", Button)
+        assert start.disabled is False
 
         start.focus()
         await pilot.press("enter")
@@ -581,12 +582,12 @@ async def test_playlist_download_queues_every_entry_after_confirmation(
         assert all(task.state is TaskState.COMPLETED for task in tasks)
 
 
-def test_playlist_download_requires_confirmation(tmp_path: Path) -> None:
+def test_playlist_download_requires_selected_entries(tmp_path: Path) -> None:
     app = FetchyApp()
     options = replace(FAKE_OPTIONS, destination=tmp_path / "media")
 
     with pytest.raises(DownloadError):
-        app.start_playlist_download(FAKE_PLAYLIST, options, confirmed=False)
+        app.start_playlist_download(FAKE_PLAYLIST, options, entries=())
 
 
 async def test_inspection_error_is_shown_inline(
@@ -1312,6 +1313,84 @@ async def test_all_primary_screens_open_at_minimum_size() -> None:
             await pilot.pause()
             assert app.is_running
             assert not app.screen.has_class("too-small")
+
+
+async def test_russian_interface_is_loaded_from_config(tmp_path: Path) -> None:
+    config = tmp_path / "config.toml"
+    save_settings(config, replace(default_settings(), interface_language="ru"))
+    app = FetchyApp(config_path=config)
+
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        navigation = app.screen.query_one(Navigation)
+        tab = navigation.query_one("#dashboard", Tab)
+        assert tab.label_text == "Панель"
+        title = app.screen.query_one(".screen-title", Static)
+        assert str(title.render()) == "Проверить ссылку YouTube"
+
+
+async def test_settings_screen_saves_values(tmp_path: Path) -> None:
+    app = FetchyApp()
+    media_dir = tmp_path / "media"
+    media_dir.mkdir()
+    cookies = tmp_path / "cookies.txt"
+    cookies.write_text("# Netscape HTTP Cookie File\n", encoding="utf-8")
+
+    async with app.run_test(size=(100, 50)) as pilot:
+        await pilot.press("4")
+        await pilot.pause()
+
+        app.screen.query_one("#settings-destination", Input).value = str(media_dir)
+        app.screen.query_one(FilenameBuilder).set_template("custom.%(ext)s")
+        app.screen.query_one("#max-downloads-select", Select).value = "4"
+        app.screen.query_one("#settings-quality", Select).value = "720p"
+        app.screen.query_one("#settings-container", Select).value = "mkv"
+        app.screen.query_one("#settings-audio", Select).value = "mp3"
+        app.screen.query_one("#existing-files-select", Select).value = "overwrite"
+        app.screen.query_one("#theme-select", Select).value = "nord"
+        app.screen.query_one("#language-select", Select).value = "en"
+        app.screen.query_one("#cookies-file", Input).value = str(cookies)
+
+        save = app.screen.query_one("#save-settings", Button)
+        save.focus()
+        await pilot.press("enter")
+        await pilot.pause()
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+
+        loaded = load_settings(app.config_path)
+        assert loaded.error is None
+        assert loaded.settings.download_directory == media_dir
+        assert loaded.settings.filename_template == "custom.%(ext)s"
+        assert loaded.settings.max_concurrent_downloads == 4
+        assert loaded.settings.video_quality == "720p"
+        assert loaded.settings.video_container == "mkv"
+        assert loaded.settings.audio_format == "mp3"
+        assert loaded.settings.existing_file_policy.value == "overwrite"
+        assert loaded.settings.theme == "nord"
+        assert loaded.settings.interface_language == "en"
+        assert loaded.settings.cookies_file == str(cookies)
+        assert app.settings == loaded.settings
+        assert app.theme == "nord"
+        assert app.task_manager.max_concurrent == 4
+
+
+async def test_settings_rejects_missing_cookies_file(tmp_path: Path) -> None:
+    app = FetchyApp()
+
+    async with app.run_test(size=(100, 50)) as pilot:
+        await pilot.press("4")
+        await pilot.pause()
+        app.screen.query_one("#cookies-file", Input).value = str(tmp_path / "missing-cookies.txt")
+
+        save = app.screen.query_one("#save-settings", Button)
+        save.focus()
+        await pilot.press("enter")
+        await pilot.pause()
+
+        status = app.screen.query_one("#settings-status", Static)
+        assert "cookies" in str(status.render()).lower()
+        assert not app.config_path.exists()
 
 
 def test_console_entry_point_is_registered() -> None:

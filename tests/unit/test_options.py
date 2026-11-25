@@ -7,7 +7,13 @@ from pathlib import Path
 import pytest
 
 from fetchy.core.options import build_download_options
-from fetchy.domain.enums import AudioFormat, MediaMode, VideoContainer, VideoQuality
+from fetchy.domain.enums import (
+    AudioFormat,
+    ExistingFilePolicy,
+    MediaMode,
+    VideoContainer,
+    VideoQuality,
+)
 from fetchy.domain.errors import DownloadError
 from fetchy.domain.models import DownloadOptions
 
@@ -81,6 +87,33 @@ def test_subtitle_language_spaces_are_removed() -> None:
     options = _build(download_subtitles=True, subtitle_languages="en, de, fr")
 
     assert options.subtitle_languages == "en,de,fr"
+
+
+def test_file_policy_and_cookies_are_validated(tmp_path: Path) -> None:
+    cookies = tmp_path / "cookies.txt"
+    cookies.write_text("# Netscape HTTP Cookie File\n", encoding="utf-8")
+
+    options = _build(
+        existing_file_policy="overwrite",
+        cookies_file=str(cookies),
+    )
+
+    assert options.existing_file_policy is ExistingFilePolicy.OVERWRITE
+    assert options.cookies_file == cookies
+    assert options.cookies_browser is None
+
+
+def test_missing_cookies_file_is_rejected(tmp_path: Path) -> None:
+    with pytest.raises(DownloadError):
+        _build(cookies_file=str(tmp_path / "missing.txt"))
+
+
+def test_cookie_file_and_browser_are_mutually_exclusive(tmp_path: Path) -> None:
+    cookies = tmp_path / "cookies.txt"
+    cookies.write_text("cookie", encoding="utf-8")
+
+    with pytest.raises(DownloadError):
+        _build(cookies_file=str(cookies), cookies_browser="firefox")
 
 
 @pytest.mark.parametrize(

@@ -2,10 +2,17 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 from fetchy.core.command_builder import build_download_command
-from fetchy.domain.enums import AudioFormat, MediaMode, VideoContainer, VideoQuality
+from fetchy.domain.enums import (
+    AudioFormat,
+    ExistingFilePolicy,
+    MediaMode,
+    VideoContainer,
+    VideoQuality,
+)
 from fetchy.domain.models import DownloadOptions
 
 
@@ -137,3 +144,55 @@ def test_subtitle_arguments() -> None:
 
     assert "--write-subs" in arguments
     assert arguments[arguments.index("--sub-langs") + 1] == "en,de"
+
+
+def test_overwrite_and_cookie_arguments(tmp_path: Path) -> None:
+    cookies = tmp_path / "cookies.txt"
+    cookies.write_text("cookie", encoding="utf-8")
+    options = replace(
+        _options(),
+        existing_file_policy=ExistingFilePolicy.OVERWRITE,
+        cookies_file=cookies,
+    )
+
+    arguments = build_download_command("yt-dlp", "https://www.youtube.com/watch?v=abc", options)
+
+    assert "--force-overwrites" in arguments
+    assert "--no-overwrites" not in arguments
+    assert "--cookies" in arguments
+    assert arguments[arguments.index("--cookies") + 1] == str(cookies)
+
+
+def test_browser_cookie_arguments() -> None:
+    options = replace(_options(), cookies_browser="firefox")
+
+    arguments = build_download_command("yt-dlp", "https://www.youtube.com/watch?v=abc", options)
+
+    assert "--cookies-from-browser" in arguments
+    assert arguments[arguments.index("--cookies-from-browser") + 1] == "firefox"
+    assert "--cookies" not in arguments
+
+
+def test_specific_video_format_arguments() -> None:
+    options = replace(_options(), format_id="137", format_has_audio=False)
+
+    arguments = build_download_command("yt-dlp", "https://www.youtube.com/watch?v=abc", options)
+
+    assert arguments[arguments.index("-f") + 1] == "137+ba/137"
+
+
+def test_audio_language_arguments() -> None:
+    options = replace(
+        _options(
+            mode=MediaMode.AUDIO,
+            audio_format=AudioFormat.BEST,
+            embed_metadata=False,
+            embed_thumbnail=False,
+        ),
+        audio_language="de",
+    )
+
+    arguments = build_download_command("yt-dlp", "https://www.youtube.com/watch?v=abc", options)
+
+    assert "-S" in arguments
+    assert arguments[arguments.index("-S") + 1] == "lang:de,abr"

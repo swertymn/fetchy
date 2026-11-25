@@ -20,7 +20,7 @@ from fetchy.core.process_runner import ProcessResult, run_process
 from fetchy.core.urls import validate_url
 from fetchy.domain.enums import ContentKind
 from fetchy.domain.errors import InspectionError
-from fetchy.domain.models import MediaInfo, PlaylistEntry, PlaylistInfo
+from fetchy.domain.models import MediaFormat, MediaInfo, PlaylistEntry, PlaylistInfo
 
 _ANSI_ESCAPE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
 _YTDLP_SUGGESTION = "Install yt-dlp or set tools.yt_dlp_path in config.toml."
@@ -159,6 +159,8 @@ def parse_media_info(payload: Mapping[str, Any], *, url: str) -> MediaInfo:
                         url=entry_url,
                         title=_text(item.get("title")),
                         id=_text(item.get("id")),
+                        duration_seconds=_duration(item.get("duration")),
+                        uploader=_text(item.get("uploader")) or _text(item.get("channel")),
                     )
                 )
         return MediaInfo(
@@ -185,6 +187,7 @@ def parse_media_info(payload: Mapping[str, Any], *, url: str) -> MediaInfo:
         duration_seconds=_duration(payload.get("duration")),
         upload_date=_upload_date(payload.get("upload_date")),
         thumbnail_url=thumbnail_url,
+        formats=_formats(payload.get("formats")),
     )
 
 
@@ -330,3 +333,32 @@ def _thumbnail_url(payload: Mapping[str, Any]) -> str | None:
             if url is not None:
                 return url
     return None
+
+
+def _formats(value: Any) -> tuple[MediaFormat, ...]:
+    if not isinstance(value, list):
+        return ()
+    formats: list[MediaFormat] = []
+    for item in value:
+        if not isinstance(item, dict):
+            continue
+        format_id = _text(item.get("format_id")) or _text(item.get("id"))
+        ext = _text(item.get("ext"))
+        if format_id is None or ext is None:
+            continue
+        formats.append(
+            MediaFormat(
+                id=format_id,
+                ext=ext,
+                height=_non_negative_int(item.get("height")),
+                width=_non_negative_int(item.get("width")),
+                fps=_duration(item.get("fps")),
+                vcodec=_text(item.get("vcodec")),
+                acodec=_text(item.get("acodec")),
+                filesize=_non_negative_int(item.get("filesize"))
+                or _non_negative_int(item.get("filesize_approx")),
+                format_note=_text(item.get("format_note")),
+                language=_text(item.get("language")),
+            )
+        )
+    return tuple(formats)

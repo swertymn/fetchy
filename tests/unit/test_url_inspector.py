@@ -151,6 +151,45 @@ async def test_missing_metadata_is_tolerated() -> None:
     assert media.upload_date is None
     assert media.thumbnail_url is None
     assert media.webpage_url is None
+    assert media.formats == ()
+
+
+async def test_formats_are_parsed() -> None:
+    payload = {
+        "_type": "video",
+        "formats": [
+            {
+                "format_id": "137",
+                "ext": "mp4",
+                "height": 1080,
+                "fps": 30,
+                "vcodec": "avc1.640028",
+                "acodec": "none",
+                "filesize": 50_000_000,
+            },
+            {
+                "format_id": "140",
+                "ext": "m4a",
+                "vcodec": "none",
+                "acodec": "mp4a.40.2",
+                "language": "en",
+            },
+            {"bad": "entry"},
+        ],
+    }
+
+    media = await inspect_url(URL, "yt-dlp", runner=_encoding_runner(payload))
+
+    assert len(media.formats) == 2
+    video_format = media.formats[0]
+    assert video_format.id == "137"
+    assert video_format.height == 1080
+    assert video_format.has_video
+    assert not video_format.has_audio
+    audio_format = media.formats[1]
+    assert audio_format.language == "en"
+    assert audio_format.has_audio
+    assert not audio_format.has_video
 
 
 def test_thumbnail_falls_back_to_the_largest_thumbnail() -> None:

@@ -7,6 +7,7 @@ from pathlib import Path
 
 from fetchy.domain.enums import (
     AudioFormat,
+    ExistingFilePolicy,
     MediaMode,
     VideoContainer,
     VideoQuality,
@@ -16,6 +17,9 @@ from fetchy.domain.models import DownloadOptions
 
 _SUBTITLE_LANGUAGES = re.compile(r"^[A-Za-z0-9_.*,-]+$")
 _UNSAFE_FILENAME_CHARACTERS = frozenset("/\\\0\r\n")
+_SUPPORTED_COOKIE_BROWSERS = frozenset(
+    {"chrome", "chromium", "firefox", "brave", "edge", "opera", "safari", "vivaldi"}
+)
 
 
 def validate_destination(raw: str) -> Path:
@@ -91,6 +95,12 @@ def build_download_options(
     embed_thumbnail: bool,
     download_subtitles: bool,
     subtitle_languages: str = "en",
+    existing_file_policy: str = ExistingFilePolicy.SKIP.value,
+    cookies_file: str = "",
+    cookies_browser: str = "",
+    format_id: str = "",
+    format_has_audio: bool = True,
+    audio_language: str = "",
 ) -> DownloadOptions:
     """Validate raw form values and construct typed download options."""
     try:
@@ -98,6 +108,7 @@ def build_download_options(
         quality = VideoQuality(video_quality)
         container = VideoContainer(video_container)
         audio = AudioFormat(audio_format)
+        file_policy = ExistingFilePolicy(existing_file_policy)
     except ValueError as exc:
         raise DownloadError(
             "The selected download option is not supported.",
@@ -106,6 +117,25 @@ def build_download_options(
         ) from exc
 
     languages = validate_subtitle_languages(subtitle_languages) if download_subtitles else "en"
+    cookies_path = _validated_cookies_file(cookies_file)
+    browser = cookies_browser.strip() or None
+    if browser is not None and browser not in _SUPPORTED_COOKIE_BROWSERS:
+        raise DownloadError(
+            "The selected browser for cookies is not supported.",
+            suggestion="Choose one of the supported browsers in Settings.",
+        )
+    if cookies_path is not None and browser is not None:
+        raise DownloadError(
+            "Choose either a cookies file or browser cookies, not both.",
+            suggestion="Disable one of the cookie sources in Settings.",
+        )
+    selected_format = format_id.strip() or None
+    if selected_format is not None and not re.fullmatch(r"[A-Za-z0-9._-]+", selected_format):
+        raise DownloadError("The selected format is not valid.")
+    language = audio_language.strip() or None
+    if language is not None and not re.fullmatch(r"[A-Za-z0-9-]+", language):
+        raise DownloadError("The selected audio language is not valid.")
+
     return DownloadOptions(
         mode=media_mode,
         destination=validate_destination(destination),
@@ -117,4 +147,40 @@ def build_download_options(
         embed_thumbnail=embed_thumbnail,
         download_subtitles=download_subtitles,
         subtitle_languages=languages,
+        existing_file_policy=file_policy,
+        cookies_file=cookies_path,
+        cookies_browser=browser,
+        format_id=selected_format,
+        format_has_audio=format_has_audio,
+        audio_language=language,
     )
+
+
+def _validated_cookies_file(raw: str) -> Path | None:
+    value = raw.strip()
+    if not value:
+        return None
+    if "\0" in value:
+        raise DownloadError(
+            "The cookies file path contains an invalid character.",
+            suggestion="Choose another cookies file in Settings.",
+        )
+    try:
+        path = Path(value).expanduser()
+    except (OSError, RuntimeError) as exc:
+        raise DownloadError(
+            "The cookies file path could not be expanded.",
+            suggestion="Choose another cookies file in Settings.",
+            detail=str(exc),
+        ) from exc
+    if not path.is_absolute():
+        raise DownloadError(
+            "The cookies file path must be absolute.",
+            suggestion="Choose the file in Settings or use a path starting with ~.",
+        )
+    if not path.is_file():
+        raise DownloadError(
+            "The cookies file does not exist.",
+            suggestion="Choose an existing cookies file in Settings.",
+        )
+    return path

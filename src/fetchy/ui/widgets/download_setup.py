@@ -17,7 +17,9 @@ from fetchy.domain.enums import (
     VideoQuality,
 )
 from fetchy.domain.errors import DownloadError
-from fetchy.domain.models import AppSettings, DownloadOptions, MediaInfo
+from fetchy.domain.models import AppSettings, DownloadOptions, MediaFormat, MediaInfo
+from fetchy.services.i18n import Translator
+from fetchy.ui.formatting import format_bytes
 
 _QUALITY_OPTIONS = [
     ("Best available", VideoQuality.BEST.value),
@@ -42,104 +44,118 @@ _AUDIO_OPTIONS = [
     ("WAV", AudioFormat.WAV.value),
 ]
 
+_PLAYLIST_UNAVAILABLE_TEXT = (
+    "Playlist entries could not be loaded. Inspect the playlist again or use a direct video link."
+)
+
 
 class DownloadSetup(Vertical):
     """Typed download choices with sensible defaults from settings."""
 
-    def __init__(self, settings: AppSettings) -> None:
+    def __init__(self, settings: AppSettings, translator: Translator) -> None:
         super().__init__(id="download-setup")
         self.settings = settings
-        self._playlist_mode = False
-        self._playlist_entries_available = False
+        self._translator = translator
+        self._format_map: dict[str, bool] = {}
 
     def compose(self) -> ComposeResult:
-        yield Static("Download", classes="section-title")
+        t = self._translator.t
+        quality_options = [(t(label), value) for label, value in _QUALITY_OPTIONS]
+        container_options = [(t(label), value) for label, value in _CONTAINER_OPTIONS]
+        audio_options = [(t(label), value) for label, value in _AUDIO_OPTIONS]
 
-        yield Static("Mode", classes="field-label")
+        yield Static(t("Download"), classes="section-title")
+
+        yield Static(t("Mode"), classes="field-label")
         yield RadioSet(
-            RadioButton("Video", value=True, id="mode-video"),
-            RadioButton("Audio", id="mode-audio"),
+            RadioButton(t("Video"), value=True, id="mode-video"),
+            RadioButton(t("Audio"), id="mode-audio"),
             id="mode-select",
         )
 
         with Vertical(id="video-options"):
-            yield Static("Quality", classes="field-label")
+            yield Static(t("Quality"), classes="field-label")
             yield Select(
-                _QUALITY_OPTIONS,
+                quality_options,
                 allow_blank=False,
                 value=self.settings.video_quality,
                 id="video-quality",
                 compact=True,
             )
-            yield Static("Container", classes="field-label")
+            yield Static(t("Container"), classes="field-label")
             yield Select(
-                _CONTAINER_OPTIONS,
+                container_options,
                 allow_blank=False,
                 value=self.settings.video_container,
                 id="video-container",
                 compact=True,
             )
+            yield Static(t("Specific format"), classes="field-label")
+            yield Select(
+                [(t("Use quality preset"), "")],
+                allow_blank=False,
+                value="",
+                id="specific-format",
+                compact=True,
+            )
 
         with Vertical(id="audio-options"):
-            yield Static("Audio format", classes="field-label")
+            yield Static(t("Audio format"), classes="field-label")
             yield Select(
-                _AUDIO_OPTIONS,
+                audio_options,
                 allow_blank=False,
                 value=self.settings.audio_format,
                 id="audio-format",
                 compact=True,
             )
+            yield Static(t("Audio language"), classes="field-label")
+            yield Select(
+                [(t("Automatic"), "")],
+                allow_blank=False,
+                value="",
+                id="audio-language",
+                compact=True,
+            )
 
-        yield Static("Save to", classes="field-label")
+        yield Static(t("Save to"), classes="field-label")
         yield Input(
             value=str(self.settings.download_directory),
             id="destination-input",
             compact=True,
         )
 
-        yield Static("Filename template", classes="field-label")
+        yield Static(t("Filename template"), classes="field-label")
         yield Input(
             value=self.settings.filename_template,
             id="filename-input",
             compact=True,
         )
 
-        yield Static("Extras", classes="field-label")
+        yield Static(t("Extras"), classes="field-label")
         yield Checkbox(
-            "Embed metadata",
+            t("Embed metadata"),
             value=self.settings.embed_metadata,
             id="embed-metadata",
         )
         yield Checkbox(
-            "Embed thumbnail",
+            t("Embed thumbnail"),
             value=self.settings.embed_thumbnail,
             id="embed-thumbnail",
         )
         yield Checkbox(
-            "Download subtitles",
+            t("Download subtitles"),
             value=self.settings.download_subtitles,
             id="subtitles",
         )
         yield Input(
             value="en",
-            placeholder="Subtitle languages, e.g. en,de",
+            placeholder=t("Subtitle languages, e.g. en,de"),
             id="subtitle-languages",
             compact=True,
         )
 
-        yield Checkbox(
-            "Download all items in this playlist",
-            id="playlist-confirm",
-        )
-        yield Static(
-            "",
-            id="playlist-download-note",
-            classes="playlist-note",
-            markup=False,
-        )
-
         with Horizontal(id="download-actions"):
-            yield Button("Start download", id="start-button", variant="primary")
+            yield Button(t("Start download"), id="start-button", variant="primary")
 
         yield Static(
             "",
@@ -150,62 +166,46 @@ class DownloadSetup(Vertical):
 
     def on_mount(self) -> None:
         self.query_one("#audio-options").display = False
-        self.query_one("#playlist-confirm", Checkbox).display = False
-        self.query_one("#playlist-download-note").display = False
+        self.query_one("#specific-format", Select).display = False
+        self.query_one("#audio-language", Select).display = False
         subtitles = self.query_one("#subtitles", Checkbox).value
         self.query_one("#subtitle-languages", Input).disabled = not subtitles
 
     def set_media(self, media: MediaInfo) -> None:
-        """Enable single-video options or require explicit playlist confirmation."""
+        """Populate format choices; playlists start from the selection widget."""
+        self._populate_formats(media)
         playlist = media.content_kind is ContentKind.PLAYLIST
-        self._playlist_mode = playlist
         start = self.query_one("#start-button", Button)
-        confirm = self.query_one("#playlist-confirm", Checkbox)
-        note = self.query_one("#playlist-download-note", Static)
+        self.query_one("#specific-format", Select).display = bool(self._format_map)
+        languages = {
+            format.language for format in media.formats if format.language and format.has_audio
+        }
+        language_select = self.query_one("#audio-language", Select)
+        language_select.set_options(
+            [(self._translator.t("Automatic"), "")]
+            + [(language, language) for language in sorted(languages)]
+        )
+        language_select.display = bool(languages)
 
         if not playlist:
-            self._playlist_entries_available = False
-            confirm.display = False
-            confirm.value = False
-            note.display = False
+            start.display = True
             start.disabled = False
-            start.label = "Start download"
+            start.label = self._translator.t("Start download")
             return
 
         entries = media.playlist.entries if media.playlist is not None else ()
-        count = len(entries)
-        if not count and media.playlist is not None:
-            count = media.playlist.entry_count or 0
-        self._playlist_entries_available = bool(entries)
-        confirm.value = False
-        confirm.display = True
-        confirm.disabled = not entries
-        confirm.label = (
-            f"Download all {count} items in this playlist"
-            if count
-            else "Download all items in this playlist"
-        )
-        note.display = True
-        start.label = "Start playlist download"
-        if entries:
-            note.update(
-                f"Playlist detected with {count} item(s). "
-                "Confirm above to queue every item as a separate download."
+        start.display = False
+        start.disabled = True
+        start.label = self._translator.t("Start playlist download")
+        if not entries and media.playlist is not None:
+            self.show_error(
+                DownloadError(
+                    self._translator.t(_PLAYLIST_UNAVAILABLE_TEXT),
+                    suggestion=self._translator.t(
+                        "Inspect the playlist again or use a direct video link."
+                    ),
+                )
             )
-            start.disabled = True
-        else:
-            note.update(
-                "Playlist entries could not be loaded. Inspect the playlist again "
-                "or use a direct video link."
-            )
-            start.disabled = True
-
-    def playlist_confirmed(self) -> bool:
-        if not self._playlist_mode:
-            return False
-        return (
-            self._playlist_entries_available and self.query_one("#playlist-confirm", Checkbox).value
-        )
 
     def on_radio_set_changed(self, event: RadioSet.Changed) -> None:
         if event.radio_set.id != "mode-select":
@@ -217,11 +217,6 @@ class DownloadSetup(Vertical):
     def on_checkbox_changed(self, event: Checkbox.Changed) -> None:
         if event.checkbox.id == "subtitles":
             self.query_one("#subtitle-languages", Input).disabled = not event.value
-            return
-        if event.checkbox.id == "playlist-confirm" and self._playlist_mode:
-            self.query_one("#start-button", Button).disabled = not (
-                self._playlist_entries_available and event.value
-            )
 
     def build_options(self) -> DownloadOptions:
         """Validate the form and return typed options."""
@@ -232,6 +227,10 @@ class DownloadSetup(Vertical):
         container = self._select_value("#video-container")
         audio_format = self._select_value("#audio-format")
         subtitles = self.query_one("#subtitles", Checkbox).value
+        specific_format = self.query_one("#specific-format", Select).value
+        format_id = specific_format if isinstance(specific_format, str) else ""
+        audio_language_value = self.query_one("#audio-language", Select).value
+        audio_language = audio_language_value if isinstance(audio_language_value, str) else ""
 
         return build_download_options(
             mode=mode.value,
@@ -244,6 +243,12 @@ class DownloadSetup(Vertical):
             embed_thumbnail=self.query_one("#embed-thumbnail", Checkbox).value,
             download_subtitles=subtitles,
             subtitle_languages=self.query_one("#subtitle-languages", Input).value,
+            existing_file_policy=self.settings.existing_file_policy.value,
+            cookies_file=self.settings.cookies_file or "",
+            cookies_browser=self.settings.cookies_browser or "",
+            format_id=format_id if mode is MediaMode.VIDEO else "",
+            format_has_audio=self._format_map.get(format_id, True),
+            audio_language=audio_language if mode is MediaMode.AUDIO else "",
         )
 
     def show_error(self, error: DownloadError) -> None:
@@ -268,3 +273,32 @@ class DownloadSetup(Vertical):
                 suggestion="Select a quality, container, and audio format.",
             )
         return value
+
+    def _populate_formats(self, media: MediaInfo) -> None:
+        t = self._translator.t
+        self._format_map = {}
+        options: list[tuple[str, str]] = [(t("Use quality preset"), "")]
+        for media_format in media.formats:
+            if not media_format.has_video:
+                continue
+            options.append((self._format_label(media_format), media_format.id))
+            self._format_map[media_format.id] = media_format.has_audio
+        select = self.query_one("#specific-format", Select)
+        select.set_options(options)
+        select.value = ""
+        select.display = len(options) > 1
+
+    def _format_label(self, media_format: MediaFormat) -> str:
+        parts: list[str] = []
+        if media_format.height:
+            parts.append(f"{media_format.height}p")
+        else:
+            parts.append(media_format.format_note or media_format.ext)
+        parts.append(media_format.ext)
+        if media_format.vcodec and media_format.vcodec != "none":
+            parts.append(media_format.vcodec.split(".")[0])
+        if media_format.fps:
+            parts.append(f"{media_format.fps:g}fps")
+        if media_format.filesize:
+            parts.append(f"~{format_bytes(media_format.filesize)}")
+        return " · ".join(parts)

@@ -9,6 +9,7 @@ from pathlib import Path
 from fetchy.domain.enums import (
     AudioFormat,
     ContentKind,
+    ExistingFilePolicy,
     MediaMode,
     TaskState,
     VideoContainer,
@@ -30,6 +31,12 @@ class DownloadOptions:
     embed_thumbnail: bool
     download_subtitles: bool
     subtitle_languages: str = "en"
+    existing_file_policy: ExistingFilePolicy = ExistingFilePolicy.SKIP
+    cookies_file: Path | None = None
+    cookies_browser: str | None = None
+    format_id: str | None = None
+    format_has_audio: bool = True
+    audio_language: str | None = None
 
     @property
     def requires_ffmpeg(self) -> bool:
@@ -79,6 +86,9 @@ class DownloadTask:
     output_path: Path | None = None
     error_summary: str | None = None
     error_suggestion: str | None = None
+    error_detail: str | None = None
+    duration_seconds: float | None = None
+    uploader: str | None = None
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     started_at: datetime | None = None
     finished_at: datetime | None = None
@@ -91,6 +101,8 @@ class PlaylistEntry:
     url: str
     title: str | None = None
     id: str | None = None
+    duration_seconds: float | None = None
+    uploader: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,6 +113,30 @@ class PlaylistInfo:
     title: str | None = None
     entry_count: int | None = None
     entries: tuple[PlaylistEntry, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class MediaFormat:
+    """One downloadable format reported by yt-dlp."""
+
+    id: str
+    ext: str
+    height: int | None = None
+    width: int | None = None
+    fps: float | None = None
+    vcodec: str | None = None
+    acodec: str | None = None
+    filesize: int | None = None
+    format_note: str | None = None
+    language: str | None = None
+
+    @property
+    def has_video(self) -> bool:
+        return self.vcodec not in (None, "none")
+
+    @property
+    def has_audio(self) -> bool:
+        return self.acodec not in (None, "none")
 
 
 @dataclass(frozen=True, slots=True)
@@ -116,6 +152,7 @@ class MediaInfo:
     upload_date: date | None = None
     thumbnail_url: str | None = None
     playlist: PlaylistInfo | None = None
+    formats: tuple[MediaFormat, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -133,6 +170,11 @@ class AppSettings:
     download_subtitles: bool
     yt_dlp_path: str | None = None
     ffmpeg_path: str | None = None
+    interface_language: str = "auto"
+    theme: str = "fetchy"
+    existing_file_policy: ExistingFilePolicy = ExistingFilePolicy.SKIP
+    cookies_file: str | None = None
+    cookies_browser: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

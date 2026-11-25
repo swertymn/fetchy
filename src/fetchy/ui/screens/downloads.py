@@ -12,12 +12,13 @@ from textual.binding import Binding, BindingType
 from textual.containers import Horizontal, Vertical
 from textual.widgets import Button, DataTable, Static
 
-from fetchy.domain.enums import TaskState
+from fetchy.domain.enums import MediaMode, TaskState
 from fetchy.domain.errors import DownloadError
 from fetchy.domain.models import DownloadTask
 from fetchy.ui.formatting import (
     format_bytes,
     format_download_state,
+    format_duration,
     format_eta,
     format_speed,
 )
@@ -29,6 +30,14 @@ _BAR_WIDTH = 30
 _ACTIVE_STATES = {TaskState.QUEUED, TaskState.DOWNLOADING}
 _RETRYABLE_STATES = {TaskState.FAILED, TaskState.CANCELLED}
 _REMOVABLE_STATES = {TaskState.COMPLETED, TaskState.FAILED, TaskState.CANCELLED}
+_CANCEL_ALL_MESSAGE = (
+    "This stops {count} active or queued download(s). Partial files, if any, are kept."
+)
+_ACTIVE_NOTE = (
+    "Quitting Fetchy cancels active and queued downloads. Deleting a task removes "
+    "it from this list and history; files are kept."
+)
+_IDLE_NOTE = "Deleting a task removes it from this list and history; files are kept."
 
 
 class DownloadsScreen(FetchyScreen):
@@ -48,28 +57,30 @@ class DownloadsScreen(FetchyScreen):
         self._known_task_ids: set[str] = set()
 
     def compose_contents(self) -> ComposeResult:
-        yield Static("Downloads", classes="screen-title")
+        t = self.t
+        yield Static(t("Downloads"), classes="screen-title")
         yield EmptyState(
-            "No downloads yet",
-            "Downloads you start will appear here with progress, speed, and status.",
-            "Nothing is downloading right now.",
+            t("No downloads yet"),
+            t("Downloads you start will appear here with progress, speed, and status."),
+            t("Nothing is downloading right now."),
             id="tasks-empty",
         )
         with Vertical(id="task-view"):
             yield DataTable(id="task-table", cursor_type="row")
             yield Static("", id="task-title", classes="media-title", markup=False)
             yield Static("", id="task-meta", classes="muted", markup=False)
+            yield Static("", id="task-facts", classes="muted", markup=False)
             yield Static("", id="task-bar", markup=False)
             yield Static("", id="task-stats", classes="muted", markup=False)
             yield Static("", id="task-result", classes="muted", markup=False)
             yield Static("", id="task-error", classes="warning", markup=False)
             with Horizontal(id="task-actions"):
-                yield Button("Cancel", id="cancel-button")
-                yield Button("Retry", id="retry-button")
-                yield Button("Delete", id="delete-button")
+                yield Button(t("Cancel"), id="cancel-button")
+                yield Button(t("Retry"), id="retry-button")
+                yield Button(t("Delete"), id="delete-button")
             with Horizontal(id="task-bulk-actions"):
                 yield Button(
-                    "Cancel all downloads",
+                    t("Cancel all downloads"),
                     id="cancel-all-button",
                     variant="warning",
                 )
@@ -81,10 +92,10 @@ class DownloadsScreen(FetchyScreen):
 
     def on_mount(self) -> None:
         table = self.query_one("#task-table", DataTable)
-        table.add_column("Title", key="title")
-        table.add_column("State", key="state")
-        table.add_column("Progress", key="progress")
-        table.add_column("Speed", key="speed")
+        table.add_column(self.t("Title"), key="title")
+        table.add_column(self.t("State"), key="state")
+        table.add_column(self.t("Progress"), key="progress")
+        table.add_column(self.t("Speed"), key="speed")
         self.watch(
             self.fetchy_app,
             "tasks_snapshot",
@@ -176,10 +187,10 @@ class DownloadsScreen(FetchyScreen):
             return
         self.app.push_screen(
             ConfirmScreen(
-                "Cancel all downloads?",
-                f"This stops {len(active)} active or queued download(s). "
-                "Partial files, if any, are kept.",
-                confirm_label="Cancel all",
+                self.t("Cancel all downloads?"),
+                self.t(_CANCEL_ALL_MESSAGE, count=len(active)),
+                confirm_label=self.t("Cancel all"),
+                translator=self.fetchy_app.translator,
             ),
             self._on_cancel_all_confirmed,
         )
@@ -231,7 +242,7 @@ class DownloadsScreen(FetchyScreen):
             if task.id not in self._known_task_ids:
                 table.add_row(
                     self._task_title(task),
-                    format_download_state(task.state),
+                    self.t(format_download_state(task.state)),
                     self._task_progress(task),
                     self._task_speed(task),
                     key=task.id,
@@ -239,7 +250,7 @@ class DownloadsScreen(FetchyScreen):
                 self._known_task_ids.add(task.id)
             else:
                 table.update_cell(task.id, "title", self._task_title(task))
-                table.update_cell(task.id, "state", format_download_state(task.state))
+                table.update_cell(task.id, "state", self.t(format_download_state(task.state)))
                 table.update_cell(task.id, "progress", self._task_progress(task))
                 table.update_cell(task.id, "speed", self._task_speed(task))
 
@@ -249,12 +260,9 @@ class DownloadsScreen(FetchyScreen):
             table.move_cursor(row=0)
         note = self.query_one("#task-note", Static)
         if any(task.state in _ACTIVE_STATES for task in tasks):
-            note.update(
-                "Quitting Fetchy cancels active and queued downloads. "
-                "Deleting a task removes it from this list and history; files are kept."
-            )
+            note.update(self.t(_ACTIVE_NOTE))
         else:
-            note.update("Deleting a task removes it from this list and history; files are kept.")
+            note.update(self.t(_IDLE_NOTE))
         note.display = True
         self._render_selected_task()
 
@@ -265,22 +273,59 @@ class DownloadsScreen(FetchyScreen):
         self.query_one("#task-title", Static).update(task.title or task.url)
 
         meta = Text()
-        meta.append(task.mode.value.capitalize(), style="dim")
+        meta.append(self.t(task.mode.value.capitalize()), style="dim")
         meta.append("  |  ", style="dim")
         meta.append(
-            format_download_state(task.state),
+            self.t(format_download_state(task.state)),
             style=self._state_style(task.state),
         )
         self.query_one("#task-meta", Static).update(meta)
+
+        facts: list[str] = []
+        if task.mode is MediaMode.VIDEO:
+            facts.append(
+                self.t(
+                    "Quality: {quality} / {container}",
+                    quality=task.options.video_quality.value,
+                    container=task.options.video_container.value,
+                )
+            )
+        else:
+            facts.append(self.t("Audio: {format}", format=task.options.audio_format.value))
+        if task.duration_seconds is not None:
+            facts.append(
+                self.t(
+                    "Duration: {duration}",
+                    duration=self._format_duration(task.duration_seconds),
+                )
+            )
+        if task.uploader:
+            facts.append(task.uploader)
+        if task.progress is not None and task.progress.total_bytes is not None:
+            facts.append(
+                self.t(
+                    "Size: {size}",
+                    size=format_bytes(task.progress.total_bytes),
+                )
+            )
+        if task.output_path is not None:
+            facts.append(task.output_path.suffix.lstrip("."))
+        facts_widget = self.query_one("#task-facts", Static)
+        facts_widget.update("  |  ".join(facts))
+        facts_widget.display = bool(facts)
 
         progress = task.progress
         percent = progress.percent if progress is not None else None
         if percent is not None:
             filled = round(percent / 100 * _BAR_WIDTH)
-            suffix = " (estimated)" if progress is not None and progress.total_is_estimate else ""
+            suffix = (
+                self.t(" (estimated)")
+                if progress is not None and progress.total_is_estimate
+                else ""
+            )
             bar = f"[{'#' * filled}{'-' * (_BAR_WIDTH - filled)}] {percent:5.1f}%{suffix}"
         elif task.state is TaskState.DOWNLOADING:
-            bar = "Waiting for progress..."
+            bar = self.t("Waiting for progress...")
         else:
             bar = ""
         bar_widget = self.query_one("#task-bar", Static)
@@ -290,29 +335,39 @@ class DownloadsScreen(FetchyScreen):
         stats: list[str] = []
         if progress is not None:
             if progress.downloaded_bytes is not None:
-                downloaded = f"Downloaded {format_bytes(progress.downloaded_bytes)}"
+                downloaded = self.t(
+                    "Downloaded {size}", size=format_bytes(progress.downloaded_bytes)
+                )
                 if progress.total_bytes is not None:
                     total_label = "~" if progress.total_is_estimate else ""
-                    downloaded += f" of {total_label}{format_bytes(progress.total_bytes)}"
+                    downloaded += " " + self.t(
+                        "of {size}",
+                        size=f"{total_label}{format_bytes(progress.total_bytes)}",
+                    )
                 stats.append(downloaded)
             if progress.speed_bytes_per_second is not None:
-                stats.append(f"Speed {format_speed(progress.speed_bytes_per_second)}")
+                stats.append(
+                    self.t(
+                        "Speed {speed}",
+                        speed=format_speed(progress.speed_bytes_per_second),
+                    )
+                )
             if progress.eta_seconds is not None:
-                stats.append(f"ETA {format_eta(progress.eta_seconds)}")
+                stats.append(self.t("ETA {eta}", eta=format_eta(progress.eta_seconds)))
         stats_widget = self.query_one("#task-stats", Static)
         stats_widget.update("  |  ".join(stats))
         stats_widget.display = bool(stats)
 
         if task.state is TaskState.COMPLETED:
             result = (
-                f"Saved to: {task.output_path}"
+                self.t("Saved to: {path}", path=task.output_path)
                 if task.output_path is not None
-                else "The output path could not be determined."
+                else self.t("The output path could not be determined.")
             )
         elif task.state is TaskState.QUEUED:
-            result = "Waiting for a free download slot."
+            result = self.t("Waiting for a free download slot.")
         elif task.state is TaskState.CANCELLED:
-            result = "Cancelled."
+            result = self.t("Cancelled.")
         else:
             result = ""
         result_widget = self.query_one("#task-result", Static)
@@ -321,6 +376,8 @@ class DownloadsScreen(FetchyScreen):
 
         if task.state is TaskState.FAILED:
             error = task.error_summary or "The download failed."
+            if task.error_detail:
+                error += f"\n({task.error_detail[:240]})"
             if task.error_suggestion:
                 error += f"\n{task.error_suggestion}"
         else:
@@ -365,3 +422,6 @@ class DownloadsScreen(FetchyScreen):
         if task.progress is None or task.progress.speed_bytes_per_second is None:
             return ""
         return format_speed(task.progress.speed_bytes_per_second)
+
+    def _format_duration(self, seconds: float) -> str:
+        return format_duration(seconds)

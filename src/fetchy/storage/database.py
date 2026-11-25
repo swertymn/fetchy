@@ -9,7 +9,7 @@ from pathlib import Path
 
 from fetchy.domain.errors import StorageError
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS download_history (
@@ -22,6 +22,9 @@ CREATE TABLE IF NOT EXISTS download_history (
     output_path TEXT,
     error_summary TEXT,
     error_suggestion TEXT,
+    error_detail TEXT,
+    duration_seconds REAL,
+    uploader TEXT,
     downloaded_bytes INTEGER,
     total_bytes INTEGER,
     total_is_estimate INTEGER NOT NULL DEFAULT 0,
@@ -73,5 +76,11 @@ class Database:
             )
         if version == 0:
             connection.executescript(_SCHEMA)
+            connection.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+            connection.commit()
+        elif version < SCHEMA_VERSION:
+            connection.execute("ALTER TABLE download_history ADD COLUMN error_detail TEXT")
+            connection.execute("ALTER TABLE download_history ADD COLUMN duration_seconds REAL")
+            connection.execute("ALTER TABLE download_history ADD COLUMN uploader TEXT")
             connection.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
             connection.commit()

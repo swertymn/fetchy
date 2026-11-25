@@ -10,6 +10,7 @@ from typing import Any
 
 from fetchy.domain.enums import (
     AudioFormat,
+    ExistingFilePolicy,
     MediaMode,
     TaskState,
     VideoContainer,
@@ -23,7 +24,8 @@ from fetchy.domain.models import (
 )
 from fetchy.storage.database import Database
 
-_OPTIONS_VERSION = 1
+_OPTIONS_VERSION = 3
+_SUPPORTED_OPTIONS_VERSIONS = {1, 2, 3}
 _TERMINAL_STATES = {
     TaskState.COMPLETED,
     TaskState.FAILED,
@@ -51,6 +53,9 @@ class HistoryRepository:
             "output_path": str(task.output_path) if task.output_path else None,
             "error_summary": task.error_summary,
             "error_suggestion": task.error_suggestion,
+            "error_detail": task.error_detail,
+            "duration_seconds": task.duration_seconds,
+            "uploader": task.uploader,
             "downloaded_bytes": progress.downloaded_bytes if progress else None,
             "total_bytes": progress.total_bytes if progress else None,
             "total_is_estimate": (1 if progress is not None and progress.total_is_estimate else 0),
@@ -65,12 +70,15 @@ class HistoryRepository:
                 """
                 INSERT INTO download_history (
                     id, url, title, media_mode, options_json, state, output_path,
-                    error_summary, error_suggestion, downloaded_bytes, total_bytes,
+                    error_summary, error_suggestion, error_detail,
+                    duration_seconds, uploader,
+                    downloaded_bytes, total_bytes,
                     total_is_estimate, speed_bps, eta_seconds,
                     created_at, started_at, finished_at
                 ) VALUES (
                     :id, :url, :title, :media_mode, :options_json, :state,
-                    :output_path, :error_summary, :error_suggestion,
+                    :output_path, :error_summary, :error_suggestion, :error_detail,
+                    :duration_seconds, :uploader,
                     :downloaded_bytes, :total_bytes, :total_is_estimate,
                     :speed_bps, :eta_seconds, :created_at, :started_at, :finished_at
                 )
@@ -83,6 +91,9 @@ class HistoryRepository:
                     output_path = excluded.output_path,
                     error_summary = excluded.error_summary,
                     error_suggestion = excluded.error_suggestion,
+                    error_detail = excluded.error_detail,
+                    duration_seconds = excluded.duration_seconds,
+                    uploader = excluded.uploader,
                     downloaded_bytes = excluded.downloaded_bytes,
                     total_bytes = excluded.total_bytes,
                     total_is_estimate = excluded.total_is_estimate,
@@ -137,6 +148,12 @@ def _encode_options(options: DownloadOptions) -> str:
         "embed_thumbnail": options.embed_thumbnail,
         "download_subtitles": options.download_subtitles,
         "subtitle_languages": options.subtitle_languages,
+        "existing_file_policy": options.existing_file_policy.value,
+        "cookies_file": str(options.cookies_file) if options.cookies_file else "",
+        "cookies_browser": options.cookies_browser or "",
+        "format_id": options.format_id or "",
+        "format_has_audio": options.format_has_audio,
+        "audio_language": options.audio_language or "",
     }
     return json.dumps(payload, ensure_ascii=False)
 
@@ -146,9 +163,10 @@ def _decode_options(raw: str) -> DownloadOptions | None:
         payload = json.loads(raw)
     except json.JSONDecodeError:
         return None
-    if not isinstance(payload, dict) or payload.get("version") != _OPTIONS_VERSION:
+    if not isinstance(payload, dict) or payload.get("version") not in _SUPPORTED_OPTIONS_VERSIONS:
         return None
     try:
+        cookies_file = str(payload.get("cookies_file") or "")
         return DownloadOptions(
             mode=MediaMode(payload["mode"]),
             destination=Path(payload["destination"]),
@@ -160,6 +178,14 @@ def _decode_options(raw: str) -> DownloadOptions | None:
             embed_thumbnail=bool(payload["embed_thumbnail"]),
             download_subtitles=bool(payload["download_subtitles"]),
             subtitle_languages=str(payload["subtitle_languages"]),
+            existing_file_policy=ExistingFilePolicy(
+                payload.get("existing_file_policy", ExistingFilePolicy.SKIP.value)
+            ),
+            cookies_file=Path(cookies_file) if cookies_file else None,
+            cookies_browser=str(payload.get("cookies_browser") or "") or None,
+            format_id=str(payload.get("format_id") or "") or None,
+            format_has_audio=bool(payload.get("format_has_audio", True)),
+            audio_language=str(payload.get("audio_language") or "") or None,
         )
     except (KeyError, TypeError, ValueError):
         return None
@@ -207,6 +233,9 @@ def _row_to_task(row: sqlite3.Row) -> DownloadTask | None:
         output_path=output_path,
         error_summary=row["error_summary"],
         error_suggestion=row["error_suggestion"],
+        error_detail=row["error_detail"],
+        duration_seconds=row["duration_seconds"],
+        uploader=row["uploader"],
         created_at=created_at,
         started_at=_parse_datetime(row["started_at"]),
         finished_at=_parse_datetime(row["finished_at"]),

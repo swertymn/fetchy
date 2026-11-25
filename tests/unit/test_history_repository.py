@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
@@ -77,6 +78,77 @@ def test_schema_is_created_with_current_version(tmp_path: Path) -> None:
 
     assert version == SCHEMA_VERSION
     assert table is not None
+
+
+def test_version_one_database_is_migrated(tmp_path: Path) -> None:
+    path = tmp_path / "history.sqlite3"
+    connection = sqlite3.connect(path)
+    connection.executescript(
+        """
+        CREATE TABLE download_history (
+            id TEXT PRIMARY KEY,
+            url TEXT NOT NULL,
+            title TEXT,
+            media_mode TEXT NOT NULL,
+            options_json TEXT NOT NULL,
+            state TEXT NOT NULL,
+            output_path TEXT,
+            error_summary TEXT,
+            error_suggestion TEXT,
+            downloaded_bytes INTEGER,
+            total_bytes INTEGER,
+            total_is_estimate INTEGER NOT NULL DEFAULT 0,
+            speed_bps REAL,
+            eta_seconds INTEGER,
+            created_at TEXT NOT NULL,
+            started_at TEXT,
+            finished_at TEXT
+        );
+        PRAGMA user_version = 1;
+        """
+    )
+    options = {
+        "version": 1,
+        "mode": "video",
+        "destination": "/tmp",
+        "filename_template": "%(title)s.%(ext)s",
+        "video_quality": "best",
+        "video_container": "mp4",
+        "audio_format": "best",
+        "embed_metadata": True,
+        "embed_thumbnail": True,
+        "download_subtitles": False,
+        "subtitle_languages": "en",
+    }
+    connection.execute(
+        """
+        INSERT INTO download_history (
+            id, url, title, media_mode, options_json, state,
+            created_at, finished_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            "old",
+            "https://www.youtube.com/watch?v=old",
+            "Old task",
+            "video",
+            json.dumps(options),
+            "completed",
+            datetime(2026, 1, 1, tzinfo=UTC).isoformat(),
+            datetime(2026, 1, 1, tzinfo=UTC).isoformat(),
+        ),
+    )
+    connection.commit()
+    connection.close()
+
+    repository = HistoryRepository(Database(path))
+    records = repository.list_tasks()
+
+    assert [record.id for record in records] == ["old"]
+    assert records[0].error_detail is None
+    assert records[0].duration_seconds is None
+    with repository.database.connection() as migrated:
+        assert migrated.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
 
 
 def test_newer_schema_is_rejected(tmp_path: Path) -> None:

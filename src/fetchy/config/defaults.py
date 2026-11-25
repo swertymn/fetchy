@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from fetchy.domain.enums import ExistingFilePolicy
 from fetchy.domain.models import AppSettings
 
 CONFIG_VERSION = 1
@@ -16,6 +17,20 @@ MIN_CONCURRENT_DOWNLOADS = 1
 VIDEO_QUALITIES = ("best", "2160p", "1440p", "1080p", "720p", "480p", "worst")
 VIDEO_CONTAINERS = ("mp4", "mkv", "auto")
 AUDIO_FORMATS = ("best", "mp3", "m4a", "opus", "flac", "wav")
+INTERFACE_LANGUAGES = ("auto", "en", "ru")
+THEMES = ("fetchy", "fetchy-light", "nord")
+COOKIE_BROWSERS = (
+    "",
+    "chrome",
+    "chromium",
+    "firefox",
+    "brave",
+    "edge",
+    "opera",
+    "safari",
+    "vivaldi",
+)
+EXISTING_FILE_POLICIES = tuple(policy.value for policy in ExistingFilePolicy)
 
 
 def default_download_directory() -> Path:
@@ -35,4 +50,7 @@ def default_settings() -> AppSettings:
         embed_metadata=True,
         embed_thumbnail=True,
         download_subtitles=False,
+        interface_language="auto",
+        theme="fetchy",
+        existing_file_policy=ExistingFilePolicy.SKIP,
     )

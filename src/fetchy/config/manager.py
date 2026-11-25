@@ -15,13 +15,18 @@ from typing import Any
 from fetchy.config.defaults import (
     AUDIO_FORMATS,
     CONFIG_VERSION,
+    COOKIE_BROWSERS,
     DEFAULT_FILENAME_TEMPLATE,
+    EXISTING_FILE_POLICIES,
+    INTERFACE_LANGUAGES,
     MAX_CONCURRENT_DOWNLOADS,
     MIN_CONCURRENT_DOWNLOADS,
+    THEMES,
     VIDEO_CONTAINERS,
     VIDEO_QUALITIES,
     default_settings,
 )
+from fetchy.domain.enums import ExistingFilePolicy
 from fetchy.domain.errors import ConfigError
 from fetchy.domain.models import AppSettings, SettingsLoadResult
 
@@ -88,6 +93,8 @@ def _settings_from_data(
     audio = _section(data, "audio", warnings)
     metadata = _section(data, "metadata", warnings)
     tools = _section(data, "tools", warnings)
+    interface = _section(data, "interface", warnings)
+    cookies = _section(data, "cookies", warnings)
 
     download_directory = defaults.download_directory
     raw_directory = general.get("download_directory")
@@ -150,6 +157,60 @@ def _settings_from_data(
     yt_dlp_path = _optional_string(tools, "yt_dlp_path", warnings)
     ffmpeg_path = _optional_string(tools, "ffmpeg_path", warnings)
 
+    interface_language = _choice_setting(
+        interface,
+        "language",
+        defaults.interface_language,
+        INTERFACE_LANGUAGES,
+        warnings,
+    )
+    theme = _choice_setting(interface, "theme", defaults.theme, THEMES, warnings)
+
+    policy_value = _choice_setting(
+        general,
+        "existing_file_policy",
+        defaults.existing_file_policy.value,
+        EXISTING_FILE_POLICIES,
+        warnings,
+    )
+    existing_file_policy = ExistingFilePolicy(policy_value)
+
+    cookies_file: str | None = None
+    raw_cookies_file = cookies.get("file")
+    if raw_cookies_file is not None:
+        if not isinstance(raw_cookies_file, str):
+            warnings.append("cookies.file must be a path string; ignoring it.")
+        elif raw_cookies_file.strip():
+            if "\0" in raw_cookies_file:
+                warnings.append("cookies.file contains an invalid character; ignoring it.")
+            else:
+                try:
+                    candidate = Path(raw_cookies_file).expanduser()
+                except (RuntimeError, OSError):
+                    warnings.append("cookies.file could not be expanded; ignoring it.")
+                else:
+                    if not candidate.is_absolute():
+                        warnings.append(
+                            "cookies.file must be absolute or start with ~; ignoring it."
+                        )
+                    else:
+                        cookies_file = str(candidate)
+                        if not candidate.is_file():
+                            warnings.append(f"cookies.file does not exist: {candidate}")
+
+    cookies_browser: str | None = _choice_setting(
+        cookies,
+        "browser",
+        "",
+        COOKIE_BROWSERS,
+        warnings,
+    )
+    if not cookies_browser:
+        cookies_browser = None
+    if cookies_file is not None and cookies_browser is not None:
+        warnings.append("cookies.file and cookies.browser cannot both be set; using the file.")
+        cookies_browser = None
+
     settings = AppSettings(
         download_directory=download_directory,
         max_concurrent_downloads=max_downloads,
@@ -162,6 +223,11 @@ def _settings_from_data(
         download_subtitles=download_subtitles,
         yt_dlp_path=yt_dlp_path,
         ffmpeg_path=ffmpeg_path,
+        interface_language=interface_language,
+        theme=theme,
+        existing_file_policy=existing_file_policy,
+        cookies_file=cookies_file,
+        cookies_browser=cookies_browser,
     )
     return SettingsLoadResult(path=path, settings=settings, warnings=tuple(warnings))
 
@@ -297,6 +363,11 @@ def _serialize(settings: AppSettings) -> str:
         f"download_directory = {_toml_string(str(settings.download_directory))}",
         f"max_concurrent_downloads = {settings.max_concurrent_downloads}",
         f"filename_template = {_toml_string(settings.filename_template)}",
+        f"existing_file_policy = {_toml_string(settings.existing_file_policy.value)}",
+        "",
+        "[interface]",
+        f"language = {_toml_string(settings.interface_language)}",
+        f"theme = {_toml_string(settings.theme)}",
         "",
         "[video]",
         f"quality = {_toml_string(settings.video_quality)}",
@@ -313,6 +384,10 @@ def _serialize(settings: AppSettings) -> str:
         "[tools]",
         f"yt_dlp_path = {_toml_string(settings.yt_dlp_path or '')}",
         f"ffmpeg_path = {_toml_string(settings.ffmpeg_path or '')}",
+        "",
+        "[cookies]",
+        f"file = {_toml_string(settings.cookies_file or '')}",
+        f"browser = {_toml_string(settings.cookies_browser or '')}",
         "",
     ]
     return "\n".join(lines)

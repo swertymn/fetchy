@@ -13,7 +13,6 @@ from textual.containers import Horizontal, Vertical
 from textual.widgets import Button, ContentSwitcher, Input, Static
 
 from fetchy.core.urls import validate_url
-from fetchy.domain.enums import ContentKind
 from fetchy.domain.errors import ClipboardError, DownloadError, InspectionError, InvalidUrlError
 from fetchy.domain.models import MediaInfo
 from fetchy.services.clipboard import read_clipboard_text
@@ -21,6 +20,7 @@ from fetchy.ui.screens.base import FetchyScreen
 from fetchy.ui.widgets.dependency_summary import DependencySummary
 from fetchy.ui.widgets.download_setup import DownloadSetup
 from fetchy.ui.widgets.media_summary import MediaSummaryView
+from fetchy.ui.widgets.playlist_selection import PlaylistSelection
 
 IDLE_HINT = "Tab to the URL field, paste a link, then press Enter."
 
@@ -41,23 +41,26 @@ class DashboardScreen(FetchyScreen):
     def compose_contents(self) -> ComposeResult:
         with ContentSwitcher(initial="inspect-view", id="dashboard-views"):
             with Vertical(id="inspect-view"):
-                yield Static("Inspect a YouTube link", classes="screen-title")
+                yield Static(self.t("Inspect a YouTube link"), classes="screen-title")
                 with Vertical(id="url-form"):
                     yield Input(
                         placeholder="https://www.youtube.com/watch?v=...",
                         id="url-input",
                     )
                 with Horizontal(id="inspect-actions"):
-                    yield Button("Paste", id="paste-button")
-                    yield Button("Inspect", id="inspect-button", variant="primary")
+                    yield Button(self.t("Paste"), id="paste-button")
+                    yield Button(self.t("Inspect"), id="inspect-button", variant="primary")
                 yield Static(
-                    IDLE_HINT,
+                    self.t(IDLE_HINT),
                     id="inspect-status",
                     classes="muted",
                     markup=False,
                 )
                 yield DependencySummary()
-            yield MediaSummaryView(self.fetchy_app.settings)
+            yield MediaSummaryView(
+                self.fetchy_app.settings,
+                self.fetchy_app.translator,
+            )
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
         if action == "show_inspector":
@@ -92,6 +95,8 @@ class DashboardScreen(FetchyScreen):
             self.action_show_inspector()
         elif event.button.id == "start-button":
             self._start_download()
+        elif event.button.id == "start-playlist-button":
+            self._start_playlist_download()
 
     def _begin_inspection(self) -> None:
         raw_url = self.query_one("#url-input", Input).value
@@ -123,7 +128,7 @@ class DashboardScreen(FetchyScreen):
                 )
             )
         else:
-            self._set_status(Text(IDLE_HINT, style="dim"), error=False)
+            self._set_status(Text(self.t(IDLE_HINT), style="dim"), error=False)
             self._show_summary(media)
         finally:
             self._set_busy(False)
@@ -144,14 +149,33 @@ class DashboardScreen(FetchyScreen):
         setup.clear_error()
         try:
             options = setup.build_options()
-            if self._media.content_kind is ContentKind.PLAYLIST:
-                self.fetchy_app.start_playlist_download(
-                    self._media,
-                    options,
-                    confirmed=setup.playlist_confirmed(),
+            self.fetchy_app.start_download(self._media, options)
+        except DownloadError as exc:
+            setup.show_error(exc)
+            return
+        self.app.switch_screen("downloads")
+
+    def _start_playlist_download(self) -> None:
+        if self._media is None:
+            return
+        setup = self.query_one(DownloadSetup)
+        setup.clear_error()
+        entries = self.query_one(PlaylistSelection).selected_entries()
+        if not entries:
+            setup.show_error(
+                DownloadError(
+                    self.t("Select at least one playlist item."),
+                    suggestion=self.t("Use the playlist list above to choose videos."),
                 )
-            else:
-                self.fetchy_app.start_download(self._media, options)
+            )
+            return
+        try:
+            options = setup.build_options()
+            self.fetchy_app.start_playlist_download(
+                self._media,
+                options,
+                entries=entries,
+            )
         except DownloadError as exc:
             setup.show_error(exc)
             return
@@ -159,7 +183,7 @@ class DashboardScreen(FetchyScreen):
 
     def _paste_from_clipboard(self) -> None:
         self.query_one("#paste-button", Button).disabled = True
-        self._set_status(Text("Reading clipboard...", style="dim"), error=False)
+        self._set_status(Text(self.t("Reading clipboard..."), style="dim"), error=False)
         self.run_worker(
             self._read_clipboard(),
             group="clipboard",
@@ -200,7 +224,7 @@ class DashboardScreen(FetchyScreen):
         self.query_one("#inspect-button", Button).disabled = busy
         self.query_one("#paste-button", Button).disabled = busy
         if busy:
-            self._set_status(Text("Inspecting URL...", style="dim"), error=False)
+            self._set_status(Text(self.t("Inspecting URL..."), style="dim"), error=False)
         elif self.app.screen is self:
             self.query_one("#url-input", Input).focus()
 

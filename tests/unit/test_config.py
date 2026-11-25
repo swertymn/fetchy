@@ -7,6 +7,7 @@ from pathlib import Path
 
 from fetchy.config.defaults import CONFIG_VERSION, default_settings
 from fetchy.config.manager import load_settings, save_settings
+from fetchy.domain.enums import ExistingFilePolicy
 
 
 def test_missing_file_uses_defaults(tmp_path: Path) -> None:
@@ -31,7 +32,13 @@ def test_settings_round_trip(tmp_path: Path) -> None:
         download_subtitles=True,
         yt_dlp_path="/opt/yt-dlp",
         ffmpeg_path="~/bin/ffmpeg",
+        interface_language="ru",
+        theme="nord",
+        existing_file_policy=ExistingFilePolicy.OVERWRITE,
+        cookies_file=str(tmp_path / "cookies.txt"),
+        cookies_browser=None,
     )
+    (tmp_path / "cookies.txt").write_text("# Netscape HTTP Cookie File\n", encoding="utf-8")
     path = tmp_path / "nested" / "config.toml"
 
     save_settings(path, settings)
@@ -168,3 +175,32 @@ def test_unexpandable_download_directory_falls_back(tmp_path: Path) -> None:
 
     assert result.settings.download_directory == default_settings().download_directory
     assert any("could not be expanded" in warning for warning in result.warnings)
+
+
+def test_interface_and_cookie_settings_are_validated(tmp_path: Path) -> None:
+    path = tmp_path / "config.toml"
+    path.write_text(
+        """
+[interface]
+language = "de"
+theme = "unknown"
+
+[general]
+existing_file_policy = "destroy"
+
+[cookies]
+file = "/missing/cookies.txt"
+browser = "firefox"
+""",
+        encoding="utf-8",
+    )
+
+    result = load_settings(path)
+    defaults = default_settings()
+
+    assert result.settings.interface_language == defaults.interface_language
+    assert result.settings.theme == defaults.theme
+    assert result.settings.existing_file_policy is defaults.existing_file_policy
+    assert result.settings.cookies_browser is None
+    assert any("does not exist" in warning for warning in result.warnings)
+    assert len(result.warnings) >= 5

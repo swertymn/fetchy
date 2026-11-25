@@ -50,11 +50,21 @@ class TaskManager:
     def tasks(self) -> tuple[DownloadTask, ...]:
         return tuple(self._tasks.values())
 
+    def set_max_concurrent(self, value: int) -> None:
+        self.max_concurrent = max(1, value)
+        self._schedule()
+
     def get(self, task_id: str) -> DownloadTask | None:
         return self._tasks.get(task_id)
 
     def add_task(self, media: MediaInfo, options: DownloadOptions) -> DownloadTask:
-        return self._enqueue(media.url, media.title, options)
+        return self._enqueue(
+            media.url,
+            media.title,
+            options,
+            duration_seconds=media.duration_seconds,
+            uploader=media.uploader,
+        )
 
     def retry(self, task_id: str) -> DownloadTask:
         previous = self._tasks.get(task_id)
@@ -65,9 +75,23 @@ class TaskManager:
                 "Only failed or cancelled tasks can be retried.",
                 suggestion="Wait for active tasks to finish.",
             )
-        return self._enqueue(previous.url, previous.title, previous.options)
+        return self._enqueue(
+            previous.url,
+            previous.title,
+            previous.options,
+            duration_seconds=previous.duration_seconds,
+            uploader=previous.uploader,
+        )
 
-    def _enqueue(self, url: str, title: str | None, options: DownloadOptions) -> DownloadTask:
+    def _enqueue(
+        self,
+        url: str,
+        title: str | None,
+        options: DownloadOptions,
+        *,
+        duration_seconds: float | None = None,
+        uploader: str | None = None,
+    ) -> DownloadTask:
         if self._shutting_down:
             raise DownloadError(
                 "Fetchy is shutting down.",
@@ -80,6 +104,8 @@ class TaskManager:
             mode=options.mode,
             options=options,
             state=TaskState.QUEUED,
+            duration_seconds=duration_seconds,
+            uploader=uploader,
         )
         self._tasks[task.id] = task
         self._queue.append(task.id)
@@ -195,6 +221,7 @@ class TaskManager:
                 TaskState.FAILED,
                 error_summary=exc.summary,
                 error_suggestion=exc.suggestion,
+                error_detail=exc.detail or None,
                 notify=False,
             )
             await self._persist_terminal(task_id)
@@ -205,6 +232,7 @@ class TaskManager:
                 TaskState.FAILED,
                 error_summary=f"The download failed ({type(exc).__name__}).",
                 error_suggestion="Check the destination folder and try again.",
+                error_detail=str(exc)[:500] or None,
                 notify=False,
             )
             await self._persist_terminal(task_id)
@@ -237,6 +265,7 @@ class TaskManager:
         output_path: Path | None = None,
         error_summary: str | None = None,
         error_suggestion: str | None = None,
+        error_detail: str | None = None,
         notify: bool = True,
     ) -> None:
         task = self._tasks.get(task_id)
@@ -248,6 +277,7 @@ class TaskManager:
             output_path=task.output_path if output_path is None else output_path,
             error_summary=error_summary,
             error_suggestion=error_suggestion,
+            error_detail=error_detail,
             finished_at=datetime.now(UTC),
         )
         if notify:

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from textual.widgets import Tab, Tabs
 
+from fetchy.services.i18n import Translator
+
 NAV_ITEMS: tuple[tuple[str, str], ...] = (
     ("dashboard", "Dashboard"),
     ("downloads", "Downloads"),
@@ -17,9 +19,9 @@ NAV_ITEMS: tuple[tuple[str, str], ...] = (
 class Navigation(Tabs):
     """A row of tabs that switches between primary screens."""
 
-    def __init__(self, active: str) -> None:
+    def __init__(self, active: str, translator: Translator) -> None:
         super().__init__(
-            *(Tab(label, id=screen_id) for screen_id, label in NAV_ITEMS),
+            *(Tab(translator.t(label), id=screen_id) for screen_id, label in NAV_ITEMS),
             active=active,
             id="navigation",
         )

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any, ClassVar
 
@@ -11,7 +11,6 @@ from textual.app import App
 from textual.binding import Binding, BindingType
 from textual.reactive import reactive
 from textual.screen import Screen
-from textual.theme import Theme
 
 from fetchy import installed_version
 from fetchy.config.manager import load_settings
@@ -25,14 +24,18 @@ from fetchy.domain.errors import (
     StorageError,
 )
 from fetchy.domain.models import (
+    AppSettings,
     DependencyReport,
     DependencyStatus,
     DownloadOptions,
     DownloadTask,
     MediaInfo,
+    PlaylistEntry,
+    SettingsLoadResult,
 )
 from fetchy.services.debug_log import DebugLog
 from fetchy.services.dependencies import detect_dependencies
+from fetchy.services.i18n import Translator
 from fetchy.services.platform import AppPaths
 from fetchy.storage.database import Database
 from fetchy.storage.history_repository import HistoryRepository
@@ -44,22 +47,7 @@ from fetchy.ui.screens import (
     HistoryScreen,
     SettingsScreen,
 )
-
-FETCHY_THEME = Theme(
-    name="fetchy",
-    primary="#7aa2f7",
-    secondary="#5b6b8c",
-    accent="#73daca",
-    warning="#e0af68",
-    error="#f7768e",
-    success="#9ece6a",
-    foreground="#c8d0e0",
-    background="#0f1117",
-    surface="#151923",
-    panel="#1c2230",
-    boost="#2a3245",
-    dark=True,
-)
+from fetchy.ui.themes import FETCHY_DARK, THEMES
 
 
 class FetchyApp(App[None]):
@@ -98,6 +86,7 @@ class FetchyApp(App[None]):
         self.config_path = config_path or self.paths.config_file
         self.settings_result = load_settings(self.config_path)
         self.settings = self.settings_result.settings
+        self.translator = Translator(self.settings.interface_language)
         self.debug_log = DebugLog(self.paths.log_file)
         self.debug_log.fetchy.info("configuration: %s", self.config_path)
         if self.settings_result.error:
@@ -113,8 +102,9 @@ class FetchyApp(App[None]):
             on_change=self._refresh_tasks,
             on_terminal=self._persist_task,
         )
-        self.register_theme(FETCHY_THEME)
-        self.theme = FETCHY_THEME.name
+        for theme in THEMES.values():
+            self.register_theme(theme)
+        self.theme = self.settings.theme if self.settings.theme in THEMES else FETCHY_DARK.name
 
     def on_mount(self) -> None:
         self.push_screen("dashboard")
@@ -143,6 +133,14 @@ class FetchyApp(App[None]):
                     )
                 self._log_dependency_report(report)
                 self.dependency_report = report
+            return report
+
+    async def refresh_dependency_report(self) -> DependencyReport:
+        """Re-run dependency detection after an external tool update."""
+        async with self._dependency_lock:
+            report = await detect_dependencies(self.settings)
+            self._log_dependency_report(report)
+            self.dependency_report = report
             return report
 
     def _log_dependency_report(self, report: DependencyReport) -> None:
@@ -198,36 +196,41 @@ class FetchyApp(App[None]):
         return self.task_manager.add_task(media, options)
 
     def start_playlist_download(
-        self, media: MediaInfo, options: DownloadOptions, *, confirmed: bool
+        self,
+        media: MediaInfo,
+        options: DownloadOptions,
+        *,
+        entries: Sequence[PlaylistEntry],
     ) -> list[DownloadTask]:
-        """Queue every playlist entry only after an explicit confirmation."""
+        """Queue the explicitly selected playlist entries."""
         if media.content_kind is not ContentKind.PLAYLIST:
             raise DownloadError("This is not a playlist URL.")
-        if not confirmed:
-            raise DownloadError(
-                "Confirm that you want to download every playlist item first.",
-                suggestion="Tick the playlist confirmation box.",
-            )
-        entries = media.playlist.entries if media.playlist is not None else ()
         if not entries:
             raise DownloadError(
-                "Playlist entries are not available.",
-                suggestion="Inspect the playlist again or use a direct video link.",
+                "Select at least one playlist item.",
+                suggestion="Choose videos in the playlist list and try again.",
             )
+        allowed_urls = {entry.url for entry in (media.playlist.entries if media.playlist else ())}
+        selected = [entry for entry in entries if entry.url in allowed_urls]
+        if len(selected) != len(entries):
+            raise DownloadError("The playlist selection is no longer valid.")
 
         self.debug_log.fetchy.info(
-            "playlist download requested: %s (%s items)",
+            "playlist download requested: %s (%s selected of %s)",
             media.title or media.url,
-            len(entries),
+            len(selected),
+            len(allowed_urls),
         )
         tasks: list[DownloadTask] = []
-        for entry in entries:
+        for entry in selected:
             tasks.append(
                 self.task_manager.add_task(
                     MediaInfo(
                         url=entry.url,
                         content_kind=ContentKind.VIDEO,
                         title=entry.title,
+                        duration_seconds=entry.duration_seconds,
+                        uploader=entry.uploader,
                     ),
                     options,
                 )
@@ -236,6 +239,16 @@ class FetchyApp(App[None]):
 
     def _refresh_tasks(self) -> None:
         self.tasks_snapshot = self.task_manager.tasks()
+
+    def apply_settings(self, settings: AppSettings) -> None:
+        """Apply saved settings immediately where possible."""
+        self.settings = settings
+        self.settings_result = SettingsLoadResult(path=self.config_path, settings=settings)
+        self.translator = Translator(settings.interface_language)
+        if settings.theme in THEMES:
+            self.theme = settings.theme
+        self.task_manager.set_max_concurrent(settings.max_concurrent_downloads)
+        self.debug_log.fetchy.info("settings applied")
 
     async def _persist_task(self, task: DownloadTask) -> None:
         try:

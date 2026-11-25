@@ -58,3 +58,10 @@ class TaskState(StrEnum):
     COMPLETED = "completed"
     FAILED = "failed"
     CANCELLED = "cancelled"
+
+
+class ExistingFilePolicy(StrEnum):
+    """What yt-dlp should do when an output file already exists."""
+
+    SKIP = "skip"
+    OVERWRITE = "overwrite"

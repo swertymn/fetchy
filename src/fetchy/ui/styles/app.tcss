@@ -191,6 +191,39 @@ EmptyState {
     margin-top: 2;
 }
 
+#settings-actions {
+    height: auto;
+    margin-top: 2;
+}
+
+#update-actions {
+    height: auto;
+    margin-top: 1;
+}
+
+#update-actions Button {
+    margin-right: 1;
+}
+
+#filename-tokens {
+    height: 6;
+    margin-top: 1;
+}
+
+#filename-add-row,
+#filename-order-actions {
+    height: auto;
+}
+
+#filename-add-row Select {
+    width: 1fr;
+}
+
+#filename-add-row Button,
+#filename-order-actions Button {
+    margin-left: 1;
+}
+
 #download-details {
     height: auto;
 }
@@ -212,6 +245,14 @@ EmptyState {
     min-height: 8;
     padding: 0 1;
     border: solid $panel;
+}
+
+#active-download {
+    width: 100%;
+    height: 1;
+    padding: 0 1;
+    background: $surface;
+    color: $primary;
 }
 
 #task-view {

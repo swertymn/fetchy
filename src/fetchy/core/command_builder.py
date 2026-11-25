@@ -5,6 +5,7 @@ from __future__ import annotations
 from fetchy.core.progress_parser import PATH_TEMPLATE, PROGRESS_TEMPLATE
 from fetchy.domain.enums import (
     AudioFormat,
+    ExistingFilePolicy,
     MediaMode,
     VideoContainer,
     VideoQuality,
@@ -45,7 +46,6 @@ def build_download_command(executable: str, url: str, options: DownloadOptions) 
         executable,
         "--ignore-config",
         "--no-playlist",
-        "--no-overwrites",
         "--newline",
         "--progress",
         "--progress-delta",
@@ -60,6 +60,16 @@ def build_download_command(executable: str, url: str, options: DownloadOptions) 
         "-o",
         str(output_template),
     ]
+
+    if options.existing_file_policy is ExistingFilePolicy.OVERWRITE:
+        arguments.append("--force-overwrites")
+    else:
+        arguments.append("--no-overwrites")
+
+    if options.cookies_file is not None:
+        arguments.extend(["--cookies", str(options.cookies_file)])
+    elif options.cookies_browser is not None:
+        arguments.extend(["--cookies-from-browser", options.cookies_browser])
 
     if options.mode is MediaMode.VIDEO:
         arguments.extend(_video_arguments(options))
@@ -79,7 +89,13 @@ def build_download_command(executable: str, url: str, options: DownloadOptions) 
 
 def _video_arguments(options: DownloadOptions) -> list[str]:
     quality = options.video_quality
-    if quality is VideoQuality.BEST:
+    if options.format_id is not None:
+        selector = (
+            options.format_id
+            if options.format_has_audio
+            else f"{options.format_id}+ba/{options.format_id}"
+        )
+    elif quality is VideoQuality.BEST:
         selector = "bv*+ba/b"
     elif quality is VideoQuality.LOWEST:
         selector = "w"
@@ -99,6 +115,8 @@ def _video_arguments(options: DownloadOptions) -> list[str]:
 
 def _audio_arguments(options: DownloadOptions) -> list[str]:
     arguments = ["-f", "ba/b"]
+    if options.audio_language is not None:
+        arguments.extend(["-S", f"lang:{options.audio_language},abr"])
     if options.audio_format is not AudioFormat.BEST:
         arguments.extend(
             [
