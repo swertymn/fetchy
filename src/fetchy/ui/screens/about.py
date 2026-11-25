@@ -9,11 +9,19 @@ from rich.text import Text
 from textual import events
 from textual.app import ComposeResult
 from textual.containers import Horizontal
-from textual.widgets import Static
+from textual.widgets import Button, Static
 
 from fetchy import installed_version
 from fetchy.domain.models import DependencyReport
+from fetchy.services.updater import (
+    fetch_latest_version,
+    is_newer_version,
+    update_ytdlp,
+)
 from fetchy.ui.screens.base import FetchyScreen
+from fetchy.ui.screens.confirm import ConfirmScreen
+
+_UPDATE_MESSAGE = "Fetchy will run the yt-dlp update command. This modifies the external tool."
 
 
 class AboutScreen(FetchyScreen):
@@ -22,47 +30,59 @@ class AboutScreen(FetchyScreen):
     NAV_ID = "about"
 
     def compose_contents(self) -> ComposeResult:
+        t = self.t
         app = self.fetchy_app
         result = app.settings_result
 
-        yield Static("About Fetchy", classes="screen-title")
+        yield Static(t("About Fetchy"), classes="screen-title")
 
         with Horizontal(classes="info-row"):
-            yield Static("Version", classes="info-label")
+            yield Static(t("Version"), classes="info-label")
             yield Static(installed_version(), classes="info-value", id="about-version")
 
         with Horizontal(classes="info-row"):
-            yield Static("Python", classes="info-label")
+            yield Static(t("Python"), classes="info-label")
             yield Static(platform.python_version(), classes="info-value")
 
         with Horizontal(classes="info-row"):
-            yield Static("Created by", classes="info-label")
+            yield Static(t("Created by"), classes="info-label")
             yield Static("swertykk", classes="info-value", id="about-author")
 
-        yield Static("Diagnostics", classes="section-title")
+        yield Static(t("Diagnostics"), classes="section-title")
         yield Static(
-            "Checking yt-dlp and ffmpeg...",
+            t("Checking yt-dlp and ffmpeg..."),
             classes="muted",
             id="about-dependencies",
         )
 
-        yield Static("Locations", classes="section-title")
+        yield Static(t("yt-dlp maintenance"), classes="section-title")
+        yield Static("", id="update-status", classes="muted", markup=False)
+        with Horizontal(id="update-actions"):
+            yield Button(t("Check for updates"), id="check-update-button")
+            yield Button(
+                t("Update yt-dlp"),
+                id="update-ytdlp-button",
+                variant="warning",
+                disabled=True,
+            )
+
+        yield Static(t("Locations"), classes="section-title")
         with Horizontal(classes="info-row"):
-            yield Static("Config", classes="info-label")
+            yield Static(t("Config"), classes="info-label")
             yield Static(
                 str(result.path), classes="info-value", id="about-config-path", markup=False
             )
         with Horizontal(classes="info-row"):
-            yield Static("Data", classes="info-label")
+            yield Static(t("Data"), classes="info-label")
             yield Static(str(app.paths.data_dir), classes="info-value", markup=False)
         with Horizontal(classes="info-row"):
-            yield Static("History DB", classes="info-label")
+            yield Static(t("History DB"), classes="info-label")
             yield Static(str(app.paths.history_db), classes="info-value", markup=False)
         with Horizontal(classes="info-row"):
-            yield Static("Cache", classes="info-label")
+            yield Static(t("Cache"), classes="info-label")
             yield Static(str(app.paths.cache_dir), classes="info-value", markup=False)
         with Horizontal(classes="info-row"):
-            yield Static("Log file", classes="info-label")
+            yield Static(t("Log file"), classes="info-label")
             yield Static(str(app.paths.log_file), classes="info-value", markup=False)
 
         problem = result.error
@@ -70,7 +90,7 @@ class AboutScreen(FetchyScreen):
             problem = "\n".join(result.warnings)
         if problem:
             yield Static(
-                f"Configuration warning: {problem}",
+                t("Configuration warning: {problem}", problem=problem),
                 classes="warning",
                 id="about-config-warning",
                 markup=False,
@@ -93,6 +113,99 @@ class AboutScreen(FetchyScreen):
     async def _load_dependencies(self) -> None:
         report = await self.fetchy_app.ensure_dependency_report()
         self.query_one("#about-dependencies", Static).update(self._format_dependencies(report))
+        self._update_version_status(report)
+
+    def _update_version_status(self, report: DependencyReport, latest: str | None = None) -> None:
+        status = self.query_one("#update-status", Static)
+        update_button = self.query_one("#update-ytdlp-button", Button)
+        yt_dlp = report.yt_dlp
+        if not yt_dlp.available:
+            status.update(self.t("yt-dlp is not available; updates cannot be checked."))
+            update_button.disabled = True
+            return
+        current = yt_dlp.version or self.t("Unknown")
+        if latest is None:
+            status.update(self.t("Current version: {version}", version=current))
+            update_button.disabled = True
+            return
+        if is_newer_version(latest, current):
+            status.update(
+                self.t(
+                    "Update available: {current} → {latest}",
+                    current=current,
+                    latest=latest,
+                )
+            )
+            update_button.disabled = False
+        else:
+            status.update(self.t("yt-dlp is up to date ({version}).", version=current))
+            update_button.disabled = True
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        if event.button.id == "check-update-button":
+            self.run_worker(
+                self._check_updates(),
+                group="ytdlp-update-check",
+                exclusive=True,
+                exit_on_error=False,
+            )
+        elif event.button.id == "update-ytdlp-button":
+            self.app.push_screen(
+                ConfirmScreen(
+                    self.t("Update yt-dlp?"),
+                    self.t(_UPDATE_MESSAGE),
+                    confirm_label=self.t("Update yt-dlp"),
+                    translator=self.fetchy_app.translator,
+                ),
+                self._on_update_confirmed,
+            )
+
+    async def _check_updates(self) -> None:
+        report = await self.fetchy_app.ensure_dependency_report()
+        self.query_one("#update-status", Static).update(self.t("Checking for yt-dlp updates..."))
+        try:
+            latest = await fetch_latest_version()
+        except Exception as exc:
+            self.query_one("#update-status", Static).update(
+                self.t("Could not check for updates: {error}", error=exc)
+            )
+            self.fetchy_app.debug_log.fetchy.warning("yt-dlp update check failed: %s", exc)
+            return
+        self._update_version_status(report, latest)
+
+    def _on_update_confirmed(self, confirmed: bool | None) -> None:
+        if confirmed:
+            self.run_worker(
+                self._apply_update(),
+                group="ytdlp-update",
+                exclusive=True,
+                exit_on_error=False,
+            )
+
+    async def _apply_update(self) -> None:
+        report = await self.fetchy_app.ensure_dependency_report()
+        executable = report.yt_dlp.path
+        if executable is None:
+            self.query_one("#update-status", Static).update(
+                self.t("yt-dlp is not available; updates cannot be checked.")
+            )
+            return
+        status = self.query_one("#update-status", Static)
+        status.update(self.t("Updating yt-dlp..."))
+        result = await update_ytdlp(str(executable))
+        self.fetchy_app.debug_log.yt_dlp.info(
+            "yt-dlp update result: %s | %s", result.summary, result.detail[-1000:]
+        )
+        refreshed = await self.fetchy_app.refresh_dependency_report()
+        self.query_one("#about-dependencies", Static).update(self._format_dependencies(refreshed))
+        status.update(
+            self.t(
+                "{summary} Current version: {version}",
+                summary=result.summary,
+                version=refreshed.yt_dlp.version or self.t("Unknown"),
+            )
+        )
+        self.query_one("#update-ytdlp-button", Button).disabled = True
 
     def _format_dependencies(self, report: DependencyReport) -> Text:
         theme = self.app.current_theme
@@ -106,13 +219,13 @@ class AboutScreen(FetchyScreen):
             text.append(status.name, style="bold")
             text.append("  ")
             if status.available:
-                text.append("available", style=available)
+                text.append(self.t("available"), style=available)
                 if status.version:
                     text.append(f" ({status.version})", style="dim")
                 if status.path:
                     text.append(f"\n  {status.path}", style="dim")
             else:
-                text.append("not found", style=missing)
+                text.append(self.t("not found"), style=missing)
                 if status.detail:
                     text.append(f"\n  {status.detail}", style="dim")
         return text
