@@ -225,8 +225,8 @@ def download_failure(stderr: str, returncode: int) -> DownloadError:
         return DownloadError(
             "YouTube rejected the download request.",
             suggestion=(
-                "Update yt-dlp and check that its JavaScript runtime support works; "
-                "Fetchy cannot bypass YouTube checks."
+                "Update yt-dlp and install Deno >=2.3; Fetchy enables EJS downloads "
+                "automatically when supported. Fetchy cannot bypass YouTube checks."
             ),
             detail=detail,
         )

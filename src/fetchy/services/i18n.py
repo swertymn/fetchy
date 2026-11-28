@@ -188,7 +188,9 @@ _RU: dict[str, str] = {
     "Cache": "Кэш",
     "available": "доступно",
     "not found": "не найдено",
-    "Checking yt-dlp and ffmpeg...": "Проверяем yt-dlp и ffmpeg...",
+    "Checking yt-dlp, ffmpeg, and JavaScript runtime...": (
+        "Проверяем yt-dlp, ffmpeg и JavaScript-рантайм..."
+    ),
     "Configuration warning: {problem}": "Предупреждение конфигурации: {problem}",
     "yt-dlp maintenance": "Обслуживание yt-dlp",
     "Check for updates": "Проверить обновления",

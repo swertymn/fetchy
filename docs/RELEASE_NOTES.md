@@ -1,8 +1,8 @@
-# Fetchy 1.0.0 — Release Notes
+# Fetchy 1.0.1 — Release Notes
 
 Fetchy is a keyboard-first terminal UI for YouTube downloads through the installed
-`yt-dlp` and `ffmpeg` executables. Version 1.0.0 completes the post-MVP milestones
-M9–M15 and provides a single-file installer with the application embedded.
+`yt-dlp` and `ffmpeg` executables. Version 1.0.1 adds automatic EJS/JavaScript-runtime
+support and completes the distribution work from 1.0.0.
 
 ## Highlights
 
@@ -23,7 +23,7 @@ M9–M15 and provides a single-file installer with the application embedded.
   the original error line and full detail in logs.
 - **yt-dlp maintenance:** installed version, update check, and explicit manual update
   from About.
-- **Installation:** one self-contained `fetchy-1.0.0.sh` file with an interactive
+- **Installation:** one self-contained `fetchy-1.0.1.sh` file with an interactive
   install/update/uninstall/status hub. It supports Arch, Debian/Ubuntu/Mint, Fedora,
   openSUSE, and Alpine, checks dependencies, creates an isolated virtual environment,
   installs a launcher, adds `~/.local/bin` to bash/zsh/fish/POSIX shell paths, and
@@ -36,19 +36,23 @@ redaction, clipboard paste, and XDG configuration.
 ## Requirements
 
 - Python 3.12+
-- `yt-dlp` on `PATH` (or configured in `config.toml`)
+- `yt-dlp` **2025.11.12+** for YouTube (or configured in `config.toml`)
 - `ffmpeg` for merging, conversion, and metadata/thumbnail embedding
+- **Deno 2.3+** (recommended), Node 22+, QuickJS, or Bun for YouTube JS challenges
 - A terminal of at least 50 x 12 for the normal layout
 
-Dependencies are not bundled. The installer can install them with consent; Fetchy
-itself never installs or updates tools silently.
+Dependencies are not bundled. The installer can install system packages with consent
+and prints Deno guidance when no JavaScript runtime is found; Fetchy itself never
+installs or updates tools silently. Fetchy enables yt-dlp remote EJS components when
+the installed yt-dlp supports them.
 
 ## Known limitations
 
 - Playlist range selection is not implemented; individual entries can be selected.
 - There is no pause/resume.
 - YouTube may require an updated yt-dlp and working JavaScript runtime support. Fetchy
-  does not bypass YouTube checks.
+  enables remote EJS scripts automatically when supported but does not bypass YouTube
+  checks.
 - The installer's clean-system behavior has dry-run coverage in the test suite, but
   should still be verified manually on real distribution hosts.
 - The application is focused on YouTube. Other yt-dlp sources are not officially

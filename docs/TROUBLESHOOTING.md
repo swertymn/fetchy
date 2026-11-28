@@ -7,8 +7,9 @@ can run yt-dlp's own update command after confirmation. Other fixes involving `y
 
 ## Where to look first
 
-- **About** shows the detected `yt-dlp`/`ffmpeg` paths and versions, configuration
-  path, data/cache directories, log location, and yt-dlp update check.
+- **About** shows the detected `yt-dlp`/`ffmpeg`/JavaScript runtime paths and
+  versions, configuration path, data/cache directories, log location, and yt-dlp
+  update check.
 - **Debug** (`6`) shows recent process logs tagged `yt-dlp`, `ffmpeg`, or `fetchy`.
 - Full log: `$XDG_CACHE_HOME/fetchy/fetchy.log`, usually
   `~/.cache/fetchy/fetchy.log`. It is rotated automatically and credentials are
@@ -24,10 +25,34 @@ n challenge solving failed
 Requested format is not available
 ```
 
-YouTube's JavaScript challenge could not be solved by yt-dlp. Use **Check for updates**
-and **Update yt-dlp** on the About screen, or update yt-dlp with your package manager,
-and make sure its supported JavaScript runtime is installed and working. Fetchy
-intentionally does not bypass these checks and never updates yt-dlp automatically.
+YouTube's JavaScript challenge could not be solved by yt-dlp. For YouTube you need:
+
+- `yt-dlp` **2025.11.12 or newer**;
+- **Deno 2.3+** (recommended), Node 22+, QuickJS, or Bun;
+- network access to GitHub if yt-dlp has no bundled EJS scripts.
+
+Fetchy automatically passes `--remote-components ejs:github` when the detected yt-dlp
+supports it, so the matching EJS challenge scripts are fetched into yt-dlp's cache.
+If GitHub is unavailable, install the matching `yt-dlp-ejs` package into the same
+environment as yt-dlp instead. Use **Check for updates** and **Update yt-dlp** on the
+About screen if the version is too old. Fetchy intentionally does not bypass these
+checks and never updates yt-dlp automatically.
+
+Install Deno:
+
+```bash
+# Arch
+sudo pacman -S deno
+
+# Fedora
+sudo dnf install deno
+
+# Alpine
+sudo apk add deno
+```
+
+On Debian/Ubuntu install Deno from <https://deno.com/>; the apt package is usually
+too old. Node must be version 22 or newer.
 
 ## ffmpeg is required
 

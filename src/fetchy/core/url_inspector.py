@@ -45,6 +45,8 @@ async def inspect_url(
     runner: ProcessRunner | None = None,
     timeout: float = INSPECT_TIMEOUT_SECONDS,
     logger: logging.Logger | None = None,
+    js_runtime: str | None = None,
+    remote_components: bool = False,
 ) -> MediaInfo:
     """Fetch metadata for a URL without downloading media."""
     log = logger or logging.getLogger("fetchy.yt_dlp")
@@ -52,7 +54,12 @@ async def inspect_url(
     if not executable.strip():
         raise InspectionError("yt-dlp is not available.", suggestion=_YTDLP_SUGGESTION)
 
-    arguments = build_inspect_command(executable, validated_url)
+    arguments = build_inspect_command(
+        executable,
+        validated_url,
+        js_runtime=js_runtime,
+        remote_components=remote_components,
+    )
     log.info("metadata command: %s", shlex.join(arguments))
     actual_runner = run_process if runner is None else runner
     try:

@@ -8,8 +8,10 @@ import pytest
 
 from fetchy.services.dependencies import (
     parse_ffmpeg_version,
+    parse_js_runtime_version,
     parse_ytdlp_version,
     resolve_executable,
+    ytdlp_supports_ejs,
 )
 
 
@@ -25,6 +27,20 @@ def test_parse_ffmpeg_version() -> None:
     assert parse_ffmpeg_version(output) == "7.1.1"
     assert parse_ffmpeg_version("ffmpeg version n7.0.2-static") == "n7.0.2-static"
     assert parse_ffmpeg_version("not ffmpeg output") is None
+
+
+def test_parse_js_runtime_version() -> None:
+    assert parse_js_runtime_version("deno 2.5.5 (stable, release)") == "2.5.5"
+    assert parse_js_runtime_version("v22.17.0") == "22.17.0"
+    assert parse_js_runtime_version("QuickJS-ng version 0.10.1") == "0.10.1"
+    assert parse_js_runtime_version("unexpected") is None
+
+
+def test_ytdlp_ejs_support_is_version_gated() -> None:
+    assert ytdlp_supports_ejs("2026.11.23")
+    assert ytdlp_supports_ejs("2025.11.12")
+    assert not ytdlp_supports_ejs("2025.10.22")
+    assert not ytdlp_supports_ejs(None)
 
 
 def test_configured_absolute_path_is_used(tmp_path: Path) -> None:

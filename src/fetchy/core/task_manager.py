@@ -66,7 +66,7 @@ class TaskManager:
             uploader=media.uploader,
         )
 
-    def retry(self, task_id: str) -> DownloadTask:
+    def retry(self, task_id: str, *, options: DownloadOptions | None = None) -> DownloadTask:
         previous = self._tasks.get(task_id)
         if previous is None:
             raise DownloadError("This task no longer exists.")
@@ -78,7 +78,7 @@ class TaskManager:
         return self._enqueue(
             previous.url,
             previous.title,
-            previous.options,
+            previous.options if options is None else options,
             duration_seconds=previous.duration_seconds,
             uploader=previous.uploader,
         )

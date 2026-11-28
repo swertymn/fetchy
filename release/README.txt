@@ -1,14 +1,15 @@
-Fetchy 1.0.0 — установка на Linux
+Fetchy 1.0.1 — установка на Linux
 =================================
 
 В архиве:
-  fetchy-1.0.0.sh  — единый установщик со встроенной программой Fetchy
+  fetchy-1.0.1.sh  — единый установщик со встроенной программой Fetchy
   README.txt       — эта инструкция
 
 Поддерживаются Arch Linux, Debian/Ubuntu/Linux Mint, Fedora, openSUSE и Alpine.
-Требуется Python 3.12+. Для загрузок нужны yt-dlp и ffmpeg; установщик проверит их
-и предложит установить отсутствующие пакеты. Python-зависимости Fetchy скачиваются
-при установке, поэтому нужен интернет.
+Требуется Python 3.12+. Для загрузок нужны yt-dlp, ffmpeg и, для YouTube,
+JavaScript-рантайм (рекомендуется Deno 2.3+). Установщик проверяет зависимости и
+предлагает установить недостающие системные пакеты. Python-зависимости Fetchy
+скачиваются при установке, поэтому нужен интернет.
 
 
 Быстрая установка
@@ -16,12 +17,12 @@ Fetchy 1.0.0 — установка на Linux
 
 1. Распакуйте архив:
 
-       unzip fetchy-1.0.0-linux.zip
+       unzip fetchy-1.0.1-linux.zip
 
 2. Сделайте установщик исполняемым и запустите меню:
 
-       chmod +x fetchy-1.0.0.sh
-       ./fetchy-1.0.0.sh
+       chmod +x fetchy-1.0.1.sh
+       ./fetchy-1.0.1.sh
 
 3. Выберите «Install». После завершения откройте новый терминал и запустите:
 
@@ -31,7 +32,7 @@ Fetchy 1.0.0 — установка на Linux
 Установка одной командой
 ------------------------
 
-       ./fetchy-1.0.0.sh install --yes
+       ./fetchy-1.0.1.sh install --yes
 
 Флаг --yes разрешает установку недостающих системных пакетов без вопроса.
 
@@ -39,15 +40,33 @@ Fetchy 1.0.0 — установка на Linux
 Другие команды
 --------------
 
-       ./fetchy-1.0.0.sh update
-       ./fetchy-1.0.0.sh status
-       ./fetchy-1.0.0.sh uninstall
-       ./fetchy-1.0.0.sh uninstall --purge
-       ./fetchy-1.0.0.sh --dry-run install --yes
+       ./fetchy-1.0.1.sh update
+       ./fetchy-1.0.1.sh status
+       ./fetchy-1.0.1.sh uninstall
+       ./fetchy-1.0.1.sh uninstall --purge
+       ./fetchy-1.0.1.sh --dry-run install --yes
 
 --dry-run показывает действия без изменений в системе.
 --purge при удалении также очищает настройки, историю и кэш.
 Скачанные медиафайлы удалитель никогда не трогает.
+
+
+YouTube и JavaScript
+--------------------
+
+Для YouTube нужен yt-dlp 2025.11.12+ и один из рантаймов:
+
+  - Deno 2.3+ (рекомендуется)
+  - Node 22+
+  - QuickJS
+  - Bun
+
+Fetchy сам добавляет yt-dlp флаг --remote-components ejs:github, чтобы подтянуть
+EJS-скрипты для решения JS-задач YouTube. Для этого нужен доступ к GitHub.
+Если Deno не установлен, установщик выведет подходящую команду для вашего
+дистрибутива. На Arch Linux:
+
+       sudo pacman -S deno
 
 
 Что и куда устанавливается
@@ -77,4 +96,4 @@ Fetchy 1.0.0 — установка на Linux
 SHA-256 установщика
 -------------------
 
-c9d80c2df24ae703162dcbc88ebb3493d587a9bbd14e727ad4eab94ccaccbf34
+8df544af4830d874f2a87d16946664e248cc7ab534ab3cb72111b2a34e0fc91a

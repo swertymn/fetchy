@@ -212,3 +212,12 @@ def test_specific_audio_format_arguments() -> None:
     arguments = build_download_command("yt-dlp", "https://www.youtube.com/watch?v=abc", options)
 
     assert arguments[arguments.index("-f") + 1] == "140"
+
+
+def test_js_runtime_and_remote_ejs_arguments() -> None:
+    options = replace(_options(), js_runtime="node", remote_components=True)
+
+    arguments = build_download_command("yt-dlp", "https://www.youtube.com/watch?v=abc", options)
+
+    assert arguments[arguments.index("--js-runtimes") + 1] == "node"
+    assert arguments[arguments.index("--remote-components") + 1] == "ejs:github"

@@ -45,7 +45,8 @@ Elements:
 - Inspect action.
 - Recent tasks.
 - Quick access to video/audio workflows.
-- Dependency warning if yt-dlp is unavailable; ffmpeg warning when relevant.
+- Dependency warning if yt-dlp is unavailable; ffmpeg warning when relevant;
+  JavaScript-runtime warning for YouTube challenges.
 
 Behavior:
 - Empty URL cannot be inspected.
@@ -176,6 +177,7 @@ Display:
 - Python version.
 - yt-dlp version/path.
 - ffmpeg version/path.
+- JavaScript runtime name/version/path when available.
 - Config, data, cache, and log locations.
 - Action to re-check dependencies.
 - Latest yt-dlp release check and explicit manual update.

@@ -22,13 +22,30 @@ _VIDEO_HEIGHTS = {
     VideoQuality.HD_720: 720,
     VideoQuality.SD_480: 480,
 }
+_SUPPORTED_JS_RUNTIMES = frozenset({"deno", "node", "quickjs", "bun"})
 
 
-def build_inspect_command(executable: str, url: str) -> list[str]:
+def _js_arguments(js_runtime: str | None, remote_components: bool) -> list[str]:
+    arguments: list[str] = []
+    if js_runtime in _SUPPORTED_JS_RUNTIMES and js_runtime != "deno":
+        arguments.extend(["--js-runtimes", js_runtime])
+    if remote_components:
+        arguments.extend(["--remote-components", "ejs:github"])
+    return arguments
+
+
+def build_inspect_command(
+    executable: str,
+    url: str,
+    *,
+    js_runtime: str | None = None,
+    remote_components: bool = False,
+) -> list[str]:
     """Build a metadata-only yt-dlp invocation as an argument list."""
-    return [
+    arguments = [
         executable,
         "--ignore-config",
+        *_js_arguments(js_runtime, remote_components),
         "--dump-single-json",
         "--flat-playlist",
         "--skip-download",
@@ -37,6 +54,7 @@ def build_inspect_command(executable: str, url: str) -> list[str]:
         "15",
         url,
     ]
+    return arguments
 
 
 def build_download_command(executable: str, url: str, options: DownloadOptions) -> list[str]:
@@ -45,6 +63,7 @@ def build_download_command(executable: str, url: str, options: DownloadOptions) 
     arguments = [
         executable,
         "--ignore-config",
+        *_js_arguments(options.js_runtime, options.remote_components),
         "--no-playlist",
         "--newline",
         "--progress",

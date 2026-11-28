@@ -8,7 +8,7 @@ Fetchy is an interface and task manager around yt-dlp; it does not download medi
 
 ## Status
 
-Fetchy is at **1.0.0**. It includes the complete MVP plus the post-MVP milestones
+Fetchy is at **1.0.1**. It includes the complete MVP plus the post-MVP milestones
 **M9–M15**: interface language and themes, filename builder, real format selection,
 playlist item selection, richer download/history cards, an active-download bar,
 yt-dlp update checking, and a self-contained Linux installer.
@@ -23,24 +23,31 @@ and [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md) for release notes.
 - Python 3.12 or newer
 - [uv](https://docs.astral.sh/uv/) for development
 - `yt-dlp` and `ffmpeg` on `PATH` (or configured in `config.toml`) for downloads.
-  Fetchy detects them and reports missing tools; it does not bundle them.
+- For YouTube, `yt-dlp` **2025.11.12 or newer** and a JavaScript runtime:
+  **Deno 2.3+** (recommended), Node 22+, QuickJS, or Bun. Fetchy detects the runtime
+  and enables yt-dlp's remote EJS challenge scripts when that yt-dlp version supports
+  them.
+
+Fetchy detects missing tools and reports them; it does not bundle `yt-dlp`, `ffmpeg`,
+or the JavaScript runtime.
 
 ## Installation
 
 The release installer is a single shell script with Fetchy embedded inside it. It
 supports Arch Linux, Debian/Ubuntu/Linux Mint, Fedora, openSUSE, and Alpine Linux. It
-detects the distribution and package manager, checks Python 3.12+, `yt-dlp`, and
-`ffmpeg`, asks before installing missing system packages, creates an isolated virtual
-environment under `$XDG_DATA_HOME/fetchy/venv`, installs Fetchy, and adds a launcher
-and desktop entry.
+detects the distribution and package manager, checks Python 3.12+, `yt-dlp`,
+`ffmpeg`, and a JavaScript runtime, asks before installing missing system packages,
+creates an isolated virtual environment under `$XDG_DATA_HOME/fetchy/venv`, installs
+Fetchy, and adds a launcher and desktop entry. If no JS runtime is found, it prints the
+correct Deno install command for your distribution.
 
 ```bash
-./release/fetchy-1.0.0.sh                 # interactive menu
-./release/fetchy-1.0.0.sh install --yes   # install dependencies without prompting
-./release/fetchy-1.0.0.sh update          # update Fetchy to this embedded version
-./release/fetchy-1.0.0.sh status          # show installed version and paths
-./release/fetchy-1.0.0.sh uninstall       # remove the app, launcher, and desktop entry
-./release/fetchy-1.0.0.sh uninstall --purge  # also remove settings, history, cache
+./release/fetchy-1.0.1.sh                 # interactive menu
+./release/fetchy-1.0.1.sh install --yes   # install dependencies without prompting
+./release/fetchy-1.0.1.sh update          # update Fetchy to this embedded version
+./release/fetchy-1.0.1.sh status          # show installed version and paths
+./release/fetchy-1.0.1.sh uninstall       # remove the app, launcher, and desktop entry
+./release/fetchy-1.0.1.sh uninstall --purge  # also remove settings, history, cache
 ```
 
 The launcher is written to `~/.local/bin/fetchy`. The installer adds that directory to
@@ -266,9 +273,11 @@ Fetchy does not collect telemetry.
 ## Troubleshooting
 
 - **`YouTube rejected the download request` / `n challenge solving failed`**:
-  yt-dlp could not pass YouTube's JavaScript challenge. Update yt-dlp from the About
-  screen (or your package manager) and make sure its supported JavaScript runtime is
-  working. Fetchy does not bypass these checks and never updates tools automatically.
+  yt-dlp could not pass YouTube's JavaScript challenge. Update yt-dlp to
+  **2025.11.12+**, install **Deno 2.3+** (recommended), and check the JavaScript
+  runtime line on the About screen. For supported yt-dlp versions Fetchy passes
+  `--remote-components ejs:github`, so the matching EJS scripts are downloaded into
+  yt-dlp's own cache. Fetchy does not bypass these checks.
 - **`Thumbnail embedding is not supported for this output format`**: disable
   **Embed thumbnail** or choose MP3/M4A/FLAC for audio or MP4/MKV for video.
 - **`Metadata embedding requires the mutagen module`**: install `mutagen` for the

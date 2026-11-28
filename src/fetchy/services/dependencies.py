@@ -13,6 +13,8 @@ from fetchy.domain.models import AppSettings, DependencyReport, DependencyStatus
 
 PROBE_TIMEOUT_SECONDS = 5.0
 _FFMPEG_VERSION = re.compile(r"ffmpeg version\s+(\S+)")
+_JS_VERSION = re.compile(r"(\d+\.\d+(?:\.\d+)*)")
+_YTDLP_EJS_MIN_VERSION = (2025, 11, 12)
 
 VersionParser = Callable[[str], str | None]
 
@@ -20,13 +22,26 @@ _GUIDANCE = {
     "yt-dlp": "Install yt-dlp or set tools.yt_dlp_path in config.toml.",
     "ffmpeg": "Install ffmpeg or set tools.ffmpeg_path in config.toml.",
 }
+_JS_GUIDANCE = (
+    "Install Deno >=2.3 for YouTube support (recommended), or Node >=22, QuickJS, or Bun."
+)
+_JS_RUNTIMES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
+    ("deno", "deno", ("--version",)),
+    ("node", "node", ("--version",)),
+    ("quickjs", "qjs", ("--version",)),
+    ("bun", "bun", ("--version",)),
+)
+_JS_MINIMUM_VERSIONS = {
+    "deno": (2, 3),
+    "node": (22, 0),
+}
 
 
 async def detect_dependencies(
     settings: AppSettings, *, timeout: float = PROBE_TIMEOUT_SECONDS
 ) -> DependencyReport:
-    """Probe both tools concurrently. Missing or broken tools are reported, not raised."""
-    yt_dlp, ffmpeg = await asyncio.gather(
+    """Probe external tools concurrently. Missing or broken tools are reported, not raised."""
+    yt_dlp, ffmpeg, js_runtime = await asyncio.gather(
         _probe(
             "yt-dlp",
             settings.yt_dlp_path,
@@ -41,8 +56,37 @@ async def detect_dependencies(
             parse_ffmpeg_version,
             timeout,
         ),
+        _detect_js_runtime(timeout),
     )
-    return DependencyReport(yt_dlp=yt_dlp, ffmpeg=ffmpeg)
+    return DependencyReport(yt_dlp=yt_dlp, ffmpeg=ffmpeg, js_runtime=js_runtime)
+
+
+async def _detect_js_runtime(timeout: float) -> DependencyStatus:
+    failures: list[str] = []
+    for runtime, executable_name, arguments in _JS_RUNTIMES:
+        found = shutil.which(executable_name)
+        if found is None:
+            continue
+        status = await _probe_path(
+            runtime,
+            Path(found),
+            arguments,
+            parse_js_runtime_version,
+            timeout,
+            _JS_GUIDANCE,
+        )
+        if status.available and _js_version_supported(runtime, status.version):
+            return status
+        if status.available:
+            failures.append(
+                f"{runtime} {status.version} is too old; minimum is {_format_minimum(runtime)}"
+            )
+        else:
+            failures.append(f"{runtime}: {status.detail}")
+    detail = _JS_GUIDANCE
+    if failures:
+        detail = f"{_JS_GUIDANCE} {'; '.join(failures)}"
+    return DependencyStatus(name="JavaScript runtime", available=False, detail=detail)
 
 
 def resolve_executable(configured: str | None, name: str) -> tuple[Path | None, str]:
@@ -94,7 +138,24 @@ async def _probe(
     executable, error = resolve_executable(configured_path, name)
     if executable is None:
         return DependencyStatus(name=name, available=False, detail=error)
+    return await _probe_path(
+        name,
+        executable,
+        arguments,
+        parse_version,
+        timeout,
+        _GUIDANCE[name],
+    )
 
+
+async def _probe_path(
+    name: str,
+    executable: Path,
+    arguments: tuple[str, ...],
+    parse_version: VersionParser,
+    timeout: float,
+    guidance: str,
+) -> DependencyStatus:
     try:
         process = await asyncio.create_subprocess_exec(
             str(executable),
@@ -108,7 +169,7 @@ async def _probe(
             name=name,
             available=False,
             path=executable,
-            detail=f"Could not start {name}: {detail}. {_GUIDANCE[name]}",
+            detail=f"Could not start {name}: {detail}. {guidance}",
         )
 
     try:
@@ -169,6 +230,38 @@ def parse_ffmpeg_version(output: str) -> str | None:
     if match is None:
         return None
     return match.group(1)
+
+
+def parse_js_runtime_version(output: str) -> str | None:
+    """Extract a version from Deno, Node, QuickJS, or Bun output."""
+    match = _JS_VERSION.search(output)
+    if match is None:
+        return None
+    return match.group(1)
+
+
+def ytdlp_supports_ejs(version: str | None) -> bool:
+    """Whether yt-dlp supports external JS runtimes and remote EJS components."""
+    if not version:
+        return False
+    match = re.match(r"(\d{4})\.(\d{1,2})\.(\d{1,2})", version)
+    if match is None:
+        return False
+    return tuple(int(part) for part in match.groups()) >= _YTDLP_EJS_MIN_VERSION
+
+
+def _js_version_supported(runtime: str, version: str | None) -> bool:
+    minimum = _JS_MINIMUM_VERSIONS.get(runtime)
+    if minimum is None:
+        return True
+    if version is None:
+        return False
+    parts = tuple(int(part) for part in re.findall(r"\d+", version))
+    return parts[: len(minimum)] >= minimum
+
+
+def _format_minimum(runtime: str) -> str:
+    return ".".join(str(part) for part in _JS_MINIMUM_VERSIONS[runtime])
 
 
 def _first_line(output: bytes) -> str:

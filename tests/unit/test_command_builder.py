@@ -24,3 +24,26 @@ def test_url_is_kept_as_one_argument() -> None:
 
     assert arguments[-1] == url
     assert arguments.count(url) == 1
+
+
+def test_inspect_command_uses_js_runtime_and_remote_ejs() -> None:
+    arguments = build_inspect_command(
+        "yt-dlp",
+        "https://www.youtube.com/watch?v=abc123",
+        js_runtime="node",
+        remote_components=True,
+    )
+
+    assert arguments[arguments.index("--js-runtimes") + 1] == "node"
+    assert arguments[arguments.index("--remote-components") + 1] == "ejs:github"
+
+
+def test_deno_is_the_default_js_runtime() -> None:
+    arguments = build_inspect_command(
+        "yt-dlp",
+        "https://www.youtube.com/watch?v=abc123",
+        js_runtime="deno",
+    )
+
+    assert "--js-runtimes" not in arguments
+    assert "--remote-components" not in arguments

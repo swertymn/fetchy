@@ -6,6 +6,8 @@ import sys
 from dataclasses import replace
 from pathlib import Path
 
+import pytest
+
 from fetchy.config.defaults import default_settings
 from fetchy.services.dependencies import detect_dependencies
 
@@ -52,6 +54,43 @@ async def test_probes_versions_from_executables(tmp_path: Path) -> None:
     assert report.ffmpeg.available
     assert report.ffmpeg.version == "7.1.1"
     assert report.all_available
+
+
+async def test_probes_javascript_runtime(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    tool = _write_executable(tmp_path / "fake-tool", GOOD_TOOL)
+    deno = _write_executable(
+        tmp_path / "deno",
+        """
+import sys
+print("deno 2.5.5 (stable, release)")
+""",
+    )
+    monkeypatch.setenv("PATH", str(tmp_path))
+    settings = replace(default_settings(), yt_dlp_path=str(tool), ffmpeg_path=str(tool))
+
+    report = await detect_dependencies(settings, timeout=5.0)
+
+    assert report.js_runtime is not None
+    assert report.js_runtime.available
+    assert report.js_runtime.name == "deno"
+    assert report.js_runtime.version == "2.5.5"
+    assert report.js_runtime.path == deno
+
+
+async def test_missing_javascript_runtime_is_reported(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tool = _write_executable(tmp_path / "fake-tool", GOOD_TOOL)
+    empty_bin = tmp_path / "empty-bin"
+    empty_bin.mkdir()
+    monkeypatch.setenv("PATH", str(empty_bin))
+    settings = replace(default_settings(), yt_dlp_path=str(tool), ffmpeg_path=str(tool))
+
+    report = await detect_dependencies(settings, timeout=5.0)
+
+    assert report.js_runtime is not None
+    assert not report.js_runtime.available
+    assert "Deno" in report.js_runtime.detail
 
 
 async def test_missing_executables_are_reported(tmp_path: Path) -> None:

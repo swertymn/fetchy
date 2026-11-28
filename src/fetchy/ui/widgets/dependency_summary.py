@@ -14,7 +14,7 @@ class DependencySummary(Static):
 
     def __init__(self) -> None:
         super().__init__(
-            Text("Checking yt-dlp and ffmpeg...", style="dim"),
+            Text("Checking yt-dlp, ffmpeg, and JavaScript runtime...", style="dim"),
             id="dependency-summary",
             classes="dependency-summary",
         )
@@ -25,7 +25,7 @@ class DependencySummary(Static):
         missing = Style(color=theme.error or "red", bold=True)
 
         text = Text()
-        for index, status in enumerate((report.yt_dlp, report.ffmpeg)):
+        for index, status in enumerate(report.statuses):
             if index:
                 text.append("    ", style="dim")
             text.append(f"{status.name} ", style="dim")
@@ -34,6 +34,8 @@ class DependencySummary(Static):
             else:
                 text.append("not found", style=missing)
 
-        if not report.all_available:
+        if not report.all_available or (
+            report.js_runtime is not None and not report.js_runtime.available
+        ):
             text.append("    See About for setup.", style="dim")
         self.update(text)

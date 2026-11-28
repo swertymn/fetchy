@@ -37,6 +37,8 @@ class DownloadOptions:
     format_id: str | None = None
     format_has_audio: bool = True
     audio_language: str | None = None
+    js_runtime: str | None = None
+    remote_components: bool = False
 
     @property
     def requires_ffmpeg(self) -> bool:
@@ -204,7 +206,14 @@ class DependencyReport:
 
     yt_dlp: DependencyStatus
     ffmpeg: DependencyStatus
+    js_runtime: DependencyStatus | None = None
 
     @property
     def all_available(self) -> bool:
         return self.yt_dlp.available and self.ffmpeg.available
+
+    @property
+    def statuses(self) -> tuple[DependencyStatus, ...]:
+        if self.js_runtime is None:
+            return (self.yt_dlp, self.ffmpeg)
+        return (self.yt_dlp, self.ffmpeg, self.js_runtime)

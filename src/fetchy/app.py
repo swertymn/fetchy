@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, ClassVar
 
@@ -34,7 +35,7 @@ from fetchy.domain.models import (
     SettingsLoadResult,
 )
 from fetchy.services.debug_log import DebugLog
-from fetchy.services.dependencies import detect_dependencies
+from fetchy.services.dependencies import detect_dependencies, ytdlp_supports_ejs
 from fetchy.services.i18n import Translator
 from fetchy.services.platform import AppPaths
 from fetchy.storage.database import Database
@@ -146,10 +147,10 @@ class FetchyApp(App[None]):
             return report
 
     def _log_dependency_report(self, report: DependencyReport) -> None:
-        for status, logger in (
-            (report.yt_dlp, self.debug_log.yt_dlp),
-            (report.ffmpeg, self.debug_log.ffmpeg),
-        ):
+        statuses = [(report.yt_dlp, self.debug_log.yt_dlp), (report.ffmpeg, self.debug_log.ffmpeg)]
+        if report.js_runtime is not None:
+            statuses.append((report.js_runtime, self.debug_log.fetchy))
+        for status, logger in statuses:
             if status.available:
                 logger.info(
                     "%s %s at %s",
@@ -159,6 +160,29 @@ class FetchyApp(App[None]):
                 )
             else:
                 logger.warning("%s unavailable: %s", status.name, status.detail)
+
+    def _js_command_options(self) -> tuple[str | None, bool]:
+        """Return the detected JS runtime and whether remote EJS components may be used."""
+        report = self.dependency_report
+        if report is None or report.js_runtime is None or not report.js_runtime.available:
+            return None, False
+        if not ytdlp_supports_ejs(report.yt_dlp.version):
+            return None, False
+        runtime = report.js_runtime.name
+        if runtime not in {"deno", "node", "quickjs", "bun"}:
+            return None, False
+        return runtime, True
+
+    def prepare_download_options(self, options: DownloadOptions) -> DownloadOptions:
+        """Attach current JS runtime/EJS choices to a task's option snapshot."""
+        runtime, remote_components = self._js_command_options()
+        if options.js_runtime == runtime and options.remote_components == remote_components:
+            return options
+        return replace(
+            options,
+            js_runtime=runtime,
+            remote_components=remote_components,
+        )
 
     def on_unmount(self) -> None:
         self.debug_log.close()
@@ -173,10 +197,13 @@ class FetchyApp(App[None]):
                 suggestion=yt_dlp.detail
                 or "Install yt-dlp or set tools.yt_dlp_path in config.toml.",
             )
+        runtime, remote_components = self._js_command_options()
         return await inspect_url(
             url,
             str(yt_dlp.path),
             logger=self.debug_log.yt_dlp,
+            js_runtime=runtime,
+            remote_components=remote_components,
         )
 
     def start_download(self, media: MediaInfo, options: DownloadOptions) -> DownloadTask:
@@ -186,6 +213,7 @@ class FetchyApp(App[None]):
                 "This is a playlist URL.",
                 suggestion="Use the explicit playlist download action instead.",
             )
+        options = self.prepare_download_options(options)
         self.debug_log.fetchy.info("download requested: %s", media.title or media.url)
         self.debug_log.yt_dlp.info(
             "mode=%s quality=%s container=%s audio=%s destination=%s",
@@ -217,6 +245,7 @@ class FetchyApp(App[None]):
         if len(selected) != len(entries):
             raise DownloadError("The playlist selection is no longer valid.")
 
+        options = self.prepare_download_options(options)
         self.debug_log.fetchy.info(
             "playlist download requested: %s (%s selected of %s)",
             media.title or media.url,

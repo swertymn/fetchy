@@ -50,7 +50,7 @@ class AboutScreen(FetchyScreen):
 
         yield Static(t("Diagnostics"), classes="section-title")
         yield Static(
-            t("Checking yt-dlp and ffmpeg..."),
+            t("Checking yt-dlp, ffmpeg, and JavaScript runtime..."),
             classes="muted",
             id="about-dependencies",
         )
@@ -213,7 +213,7 @@ class AboutScreen(FetchyScreen):
         missing = Style(color=theme.error or "red", bold=True)
 
         text = Text()
-        for index, status in enumerate((report.yt_dlp, report.ffmpeg)):
+        for index, status in enumerate(report.statuses):
             if index:
                 text.append("\n")
             text.append(status.name, style="bold")

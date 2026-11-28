@@ -130,7 +130,7 @@ class HistoryScreen(FetchyScreen):
                     duration_seconds=record.duration_seconds,
                     uploader=record.uploader,
                 ),
-                record.options,
+                self.fetchy_app.prepare_download_options(record.options),
             )
         except DownloadError as exc:
             self.notify(exc.summary, severity="warning")

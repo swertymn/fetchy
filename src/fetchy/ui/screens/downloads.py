@@ -152,7 +152,10 @@ class DownloadsScreen(FetchyScreen):
         if task is None or task.state not in _RETRYABLE_STATES:
             return
         try:
-            retried = self.fetchy_app.task_manager.retry(task.id)
+            retried = self.fetchy_app.task_manager.retry(
+                task.id,
+                options=self.fetchy_app.prepare_download_options(task.options),
+            )
         except DownloadError as exc:
             self.notify(exc.summary, severity="warning")
             return

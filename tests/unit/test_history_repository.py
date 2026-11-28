@@ -34,6 +34,8 @@ def _options(destination: Path) -> DownloadOptions:
         embed_thumbnail=False,
         download_subtitles=True,
         subtitle_languages="en,de",
+        js_runtime="node",
+        remote_components=True,
     )
 
 

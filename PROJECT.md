@@ -168,6 +168,7 @@ restart; theme changes apply immediately.
 - Python version.
 - yt-dlp version.
 - ffmpeg version and availability.
+- JavaScript runtime (Deno/Node/QuickJS/Bun) and version when available.
 - Dependency troubleshooting guidance.
 - yt-dlp update check and manual update.
 
@@ -200,10 +201,12 @@ Using the executable keeps Fetchy's download engine isolated, makes it easier to
 ### Dependency behavior
 
 - Detect yt-dlp and ffmpeg at startup and in diagnostics.
+- Detect Deno, Node, QuickJS, or Bun for YouTube JavaScript challenge solving.
 - Explain missing dependencies and provide installation guidance.
 - Do not silently install, update, or replace system tools.
 - The guided installer may install missing system packages only after explicit consent.
 - yt-dlp updates run only when the user requests one from About and confirms.
+- Pass `--remote-components ejs:github` only when the detected yt-dlp supports it.
 - Allow custom executable paths.
 - Report detected versions.
 

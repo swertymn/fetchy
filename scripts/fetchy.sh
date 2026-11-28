@@ -2,7 +2,7 @@
 # Fetchy installer and maintenance hub.
 set -eu
 
-FETCHY_VERSION="1.0.0"
+FETCHY_VERSION="1.0.1"
 FETCHY_EMBEDDED_VERSION=""
 FETCHY_PAYLOAD_SHA256=""
 PAYLOAD_MARKER="__FETCHY_PAYLOAD_BELOW__"
@@ -139,6 +139,28 @@ detect_family() {
 python_ok() {
     command -v python3 >/dev/null 2>&1 &&
         python3 -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 12) else 1)' >/dev/null 2>&1
+}
+
+js_runtime_ok() {
+    command -v deno >/dev/null 2>&1 ||
+        command -v node >/dev/null 2>&1 ||
+        command -v qjs >/dev/null 2>&1 ||
+        command -v quickjs >/dev/null 2>&1 ||
+        command -v bun >/dev/null 2>&1
+}
+
+warn_js_runtime() {
+    if js_runtime_ok; then
+        return 0
+    fi
+    log "JavaScript runtime not found. YouTube downloads may fail without it."
+    case "$FAMILY" in
+        arch) log "Install Deno with: sudo pacman -S deno" ;;
+        fedora) log "Install Deno with: sudo dnf install deno" ;;
+        opensuse) log "Install Deno from the openSUSE JavaScript repository." ;;
+        alpine) log "Install Deno with: sudo apk add deno" ;;
+        debian) log "Install Deno >=2.3 from https://deno.com/ for YouTube support." ;;
+    esac
 }
 
 missing_dependencies() {
@@ -369,6 +391,7 @@ show_paths() {
 install_fetchy() {
     detect_family
     install_dependencies
+    warn_js_runtime
     if [ "$DRY_RUN" -eq 0 ] && ! python_ok; then
         die "Python 3.12 or newer is required"
     fi
@@ -404,6 +427,7 @@ update_fetchy() {
     fi
     detect_family
     install_dependencies
+    warn_js_runtime
     if [ "$DRY_RUN" -eq 0 ]; then
         TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/fetchy-update.XXXXXX")
     fi
@@ -452,6 +476,11 @@ show_status() {
         log "Installer:     $FETCHY_VERSION (embedded Fetchy $FETCHY_EMBEDDED_VERSION)"
     else
         log "Installer:     $FETCHY_VERSION (source mode)"
+    fi
+    if js_runtime_ok; then
+        log "JavaScript:    available"
+    else
+        log "JavaScript:    no runtime found (YouTube downloads may fail)"
     fi
     case ":$PATH:" in
         *":$BIN_DIR:"*) log "PATH:          $BIN_DIR is available" ;;
