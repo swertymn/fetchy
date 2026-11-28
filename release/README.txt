@@ -1,8 +1,8 @@
-Fetchy 1.0.1 — установка на Linux
+Fetchy 1.0.2 — установка на Linux
 =================================
 
 В архиве:
-  fetchy-1.0.1.sh  — единый установщик со встроенной программой Fetchy
+  fetchy-1.0.2.sh  — единый установщик со встроенной программой Fetchy
   README.txt       — эта инструкция
 
 Поддерживаются Arch Linux, Debian/Ubuntu/Linux Mint, Fedora, openSUSE и Alpine.
@@ -17,12 +17,12 @@ JavaScript-рантайм (рекомендуется Deno 2.3+). Установ
 
 1. Распакуйте архив:
 
-       unzip fetchy-1.0.1-linux.zip
+       unzip fetchy-1.0.2-linux.zip
 
 2. Сделайте установщик исполняемым и запустите меню:
 
-       chmod +x fetchy-1.0.1.sh
-       ./fetchy-1.0.1.sh
+       chmod +x fetchy-1.0.2.sh
+       ./fetchy-1.0.2.sh
 
 3. Выберите «Install». После завершения откройте новый терминал и запустите:
 
@@ -32,7 +32,7 @@ JavaScript-рантайм (рекомендуется Deno 2.3+). Установ
 Установка одной командой
 ------------------------
 
-       ./fetchy-1.0.1.sh install --yes
+       ./fetchy-1.0.2.sh install --yes
 
 Флаг --yes разрешает установку недостающих системных пакетов без вопроса.
 
@@ -40,11 +40,11 @@ JavaScript-рантайм (рекомендуется Deno 2.3+). Установ
 Другие команды
 --------------
 
-       ./fetchy-1.0.1.sh update
-       ./fetchy-1.0.1.sh status
-       ./fetchy-1.0.1.sh uninstall
-       ./fetchy-1.0.1.sh uninstall --purge
-       ./fetchy-1.0.1.sh --dry-run install --yes
+       ./fetchy-1.0.2.sh update
+       ./fetchy-1.0.2.sh status
+       ./fetchy-1.0.2.sh uninstall
+       ./fetchy-1.0.2.sh uninstall --purge
+       ./fetchy-1.0.2.sh --dry-run install --yes
 
 --dry-run показывает действия без изменений в системе.
 --purge при удалении также очищает настройки, историю и кэш.
@@ -96,4 +96,4 @@ EJS-скрипты для решения JS-задач YouTube. Для этог�
 SHA-256 установщика
 -------------------
 
-8df544af4830d874f2a87d16946664e248cc7ab534ab3cb72111b2a34e0fc91a
+63719ae70881193fc7a709f21429a4715ac42534a33f2c6557c798efe16ebc75

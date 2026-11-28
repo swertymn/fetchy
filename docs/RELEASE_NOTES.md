@@ -1,8 +1,8 @@
-# Fetchy 1.0.1 — Release Notes
+# Fetchy 1.0.2 — Release Notes
 
 Fetchy is a keyboard-first terminal UI for YouTube downloads through the installed
-`yt-dlp` and `ffmpeg` executables. Version 1.0.1 adds automatic EJS/JavaScript-runtime
-support and completes the distribution work from 1.0.0.
+`yt-dlp` and `ffmpeg` executables. Version 1.0.2 fixes Russian translations in the
+playlist selector and includes the automatic EJS/JavaScript-runtime support from 1.0.1.
 
 ## Highlights
 
@@ -23,7 +23,7 @@ support and completes the distribution work from 1.0.0.
   the original error line and full detail in logs.
 - **yt-dlp maintenance:** installed version, update check, and explicit manual update
   from About.
-- **Installation:** one self-contained `fetchy-1.0.1.sh` file with an interactive
+- **Installation:** one self-contained `fetchy-1.0.2.sh` file with an interactive
   install/update/uninstall/status hub. It supports Arch, Debian/Ubuntu/Mint, Fedora,
   openSUSE, and Alpine, checks dependencies, creates an isolated virtual environment,
   installs a launcher, adds `~/.local/bin` to bash/zsh/fish/POSIX shell paths, and

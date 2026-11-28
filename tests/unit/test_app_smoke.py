@@ -1523,6 +1523,39 @@ async def test_russian_interface_is_loaded_from_config(tmp_path: Path) -> None:
         assert "Назад" in {binding.description for _, binding in app.screen._bindings}
 
 
+async def test_playlist_controls_use_russian_translation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def fake_inspection(
+        url: str, executable: str, *, logger: logging.Logger | None = None, **_: object
+    ) -> MediaInfo:
+        return FAKE_PLAYLIST
+
+    config = tmp_path / "config.toml"
+    save_settings(config, replace(default_settings(), interface_language="ru"))
+    monkeypatch.setattr("fetchy.app.inspect_url", fake_inspection)
+    app = FetchyApp(config_path=config)
+
+    async with app.run_test(size=(100, 50)) as pilot:
+        input_widget = app.screen.query_one("#url-input", Input)
+        input_widget.value = FAKE_PLAYLIST.url
+        input_widget.focus()
+        await pilot.press("enter")
+        await pilot.pause()
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+
+        assert app.screen.query_one("#playlist-search", Input).placeholder == ("Поиск по плейлисту")
+        assert str(app.screen.query_one("#playlist-select-all", Button).label) == ("Выбрать все")
+        assert str(app.screen.query_one("#playlist-clear", Button).label) == ("Сбросить выбор")
+        assert str(app.screen.query_one("#start-playlist-button", Button).label) == (
+            "Скачать выбранные"
+        )
+        assert "Выбрано 0 из 2" in str(
+            app.screen.query_one("#playlist-selected-count", Static).render()
+        )
+
+
 async def test_settings_screen_saves_values(tmp_path: Path) -> None:
     app = FetchyApp()
     media_dir = tmp_path / "media"

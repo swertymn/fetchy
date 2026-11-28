@@ -8,7 +8,7 @@ Fetchy is an interface and task manager around yt-dlp; it does not download medi
 
 ## Status
 
-Fetchy is at **1.0.1**. It includes the complete MVP plus the post-MVP milestones
+Fetchy is at **1.0.2**. It includes the complete MVP plus the post-MVP milestones
 **M9–M15**: interface language and themes, filename builder, real format selection,
 playlist item selection, richer download/history cards, an active-download bar,
 yt-dlp update checking, and a self-contained Linux installer.
@@ -42,12 +42,12 @@ Fetchy, and adds a launcher and desktop entry. If no JS runtime is found, it pri
 correct Deno install command for your distribution.
 
 ```bash
-./release/fetchy-1.0.1.sh                 # interactive menu
-./release/fetchy-1.0.1.sh install --yes   # install dependencies without prompting
-./release/fetchy-1.0.1.sh update          # update Fetchy to this embedded version
-./release/fetchy-1.0.1.sh status          # show installed version and paths
-./release/fetchy-1.0.1.sh uninstall       # remove the app, launcher, and desktop entry
-./release/fetchy-1.0.1.sh uninstall --purge  # also remove settings, history, cache
+./release/fetchy-1.0.2.sh                 # interactive menu
+./release/fetchy-1.0.2.sh install --yes   # install dependencies without prompting
+./release/fetchy-1.0.2.sh update          # update Fetchy to this embedded version
+./release/fetchy-1.0.2.sh status          # show installed version and paths
+./release/fetchy-1.0.2.sh uninstall       # remove the app, launcher, and desktop entry
+./release/fetchy-1.0.2.sh uninstall --purge  # also remove settings, history, cache
 ```
 
 The launcher is written to `~/.local/bin/fetchy`. The installer adds that directory to

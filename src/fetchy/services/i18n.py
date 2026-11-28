@@ -94,6 +94,13 @@ _RU: dict[str, str] = {
     "Unknown": "Неизвестно",
     "Untitled": "Без названия",
     "Playlist": "Плейлист",
+    "Search playlist": "Поиск по плейлисту",
+    "Select all": "Выбрать все",
+    "Clear selection": "Сбросить выбор",
+    "Download selected": "Скачать выбранные",
+    "Selected {count} of {total} items.": "Выбрано {count} из {total}.",
+    "Select at least one playlist item.": "Выберите хотя бы один элемент плейлиста.",
+    "Use the playlist list above to choose videos.": ("Отметьте видео в списке плейлиста выше."),
     "No downloads yet": "Загрузок пока нет",
     "Nothing is downloading right now.": "Сейчас ничего не загружается.",
     "Downloads you start will appear here with progress, speed, and status.": (

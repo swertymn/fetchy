@@ -26,3 +26,15 @@ def test_formatted_translation() -> None:
     translator = Translator("ru")
 
     assert translator.t("{count} saved records.", count=3) == "Сохранённых записей: 3."
+
+
+def test_playlist_controls_are_translated() -> None:
+    translator = Translator("ru")
+
+    assert translator.t("Search playlist") == "Поиск по плейлисту"
+    assert translator.t("Select all") == "Выбрать все"
+    assert translator.t("Clear selection") == "Сбросить выбор"
+    assert translator.t("Download selected") == "Скачать выбранные"
+    assert translator.t("Selected {count} of {total} items.", count=2, total=5) == (
+        "Выбрано 2 из 5."
+    )
