@@ -117,6 +117,33 @@ created by a newer Fetchy version is rejected rather than modified.
 - Below 50 x 12 Fetchy shows a “Terminal too small” message. Narrow layouts use
   scrolling and compact tables.
 
+## Installer reports `No module named pip`
+
+The Python interpreter is missing virtual-environment support, so the Fetchy
+environment was created without `pip`. On Debian, Ubuntu, and Linux Mint install the
+matching package and run the installer again:
+
+```bash
+sudo apt update
+sudo apt install python3-venv python3-pip
+python3 --version
+```
+
+The installer now detects this case and installs the versioned package
+(`python3.12-venv`, `python3.13-venv`, and so on) automatically. It also repairs an
+existing environment that has no `pip` by recreating it.
+
+If you prefer to repair manually:
+
+```bash
+rm -rf ~/.local/share/fetchy/venv
+./fetchy-1.0.3.sh install
+```
+
+Fetchy requires Python **3.12 or newer**. Linux Mint 21 ships Python 3.10 and is not
+supported; use Linux Mint 22 or install Python 3.12 and make it available as
+`python3`. Check with `python3 --version`.
+
 ## Configuration problems
 
 Invalid values fall back to defaults and are reported on About. See

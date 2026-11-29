@@ -114,6 +114,7 @@ def test_installer_dry_run_uses_distro_package_manager(
     assert result.returncode == 0, output
     assert expected in output
     assert "[dry-run]" in output
+    assert "create or repair the Python virtual environment" in output
     assert "fetchy.desktop" in output
 
 
@@ -158,6 +159,33 @@ def test_installer_rejects_unsupported_distro(tmp_path: Path) -> None:
 
     assert result.returncode != 0
     assert "Unsupported distribution" in (result.stdout + result.stderr)
+
+
+def test_installer_installs_venv_support_when_pip_cannot_be_bootstrapped(
+    tmp_path: Path,
+) -> None:
+    env = _environment(tmp_path)
+    python = Path(env["PATH"]) / "python3"
+    python.write_text(
+        '#!/bin/sh\ncase "$*" in\n    *ensurepip*) exit 1 ;;\n    *) exit 0 ;;\nesac\n',
+        encoding="utf-8",
+    )
+
+    result = _run(
+        env,
+        "install",
+        "--dry-run",
+        "--yes",
+        "--source",
+        str(ROOT),
+        "--os-release",
+        str(_os_release(tmp_path, "linuxmint", "ubuntu debian")),
+    )
+
+    output = result.stdout + result.stderr
+    assert result.returncode == 0, output
+    assert "python3-venv" in output
+    assert "apt-get install -y python3-venv" in output
 
 
 def test_installer_adds_path_entries_for_available_shells(tmp_path: Path) -> None:

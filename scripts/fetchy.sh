@@ -2,7 +2,7 @@
 # Fetchy installer and maintenance hub.
 set -eu
 
-FETCHY_VERSION="1.0.2"
+FETCHY_VERSION="1.0.3"
 FETCHY_EMBEDDED_VERSION=""
 FETCHY_PAYLOAD_SHA256=""
 PAYLOAD_MARKER="__FETCHY_PAYLOAD_BELOW__"
@@ -141,6 +141,10 @@ python_ok() {
         python3 -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 12) else 1)' >/dev/null 2>&1
 }
 
+venv_support_ok() {
+    python_ok && python3 -c 'import ensurepip' >/dev/null 2>&1
+}
+
 js_runtime_ok() {
     command -v deno >/dev/null 2>&1 ||
         command -v node >/dev/null 2>&1 ||
@@ -166,6 +170,7 @@ warn_js_runtime() {
 missing_dependencies() {
     _missing=""
     python_ok || _missing="$_missing python>=3.12"
+    venv_support_ok || _missing="$_missing python3-venv"
     command -v yt-dlp >/dev/null 2>&1 || _missing="$_missing yt-dlp"
     command -v ffmpeg >/dev/null 2>&1 || _missing="$_missing ffmpeg"
     printf '%s' "$_missing"
@@ -177,8 +182,19 @@ install_system_packages() {
             run_sudo pacman -S --needed --noconfirm python yt-dlp ffmpeg
             ;;
         debian)
+            _pyvenv="python3-venv"
+            if python_ok; then
+                _pyver=$(python3 -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")' 2>/dev/null || true)
+                if [ -n "$_pyver" ]; then
+                    _pyvenv="python${_pyver}-venv"
+                fi
+            fi
             run_sudo apt-get update
-            run_sudo apt-get install -y python3 python3-venv python3-pip yt-dlp ffmpeg
+            if ! run_sudo apt-get install -y "$_pyvenv"; then
+                log "Package $_pyvenv is unavailable; trying python3-venv instead."
+                run_sudo apt-get install -y python3-venv
+            fi
+            run_sudo apt-get install -y python3 python3-pip yt-dlp ffmpeg
             ;;
         fedora)
             run_sudo dnf install -y python3 python3-pip yt-dlp ffmpeg
@@ -283,6 +299,33 @@ install_package() {
         else
             run "$VENV/bin/python" -m pip install --force-reinstall "$_source"
         fi
+    fi
+}
+
+venv_has_pip() {
+    [ -x "$VENV/bin/python" ] && "$VENV/bin/python" -m pip --version >/dev/null 2>&1
+}
+
+prepare_venv() {
+    if [ "$DRY_RUN" -eq 1 ]; then
+        log "[dry-run] create or repair the Python virtual environment at $VENV"
+        return 0
+    fi
+    if ! venv_has_pip; then
+        if [ -d "$VENV" ]; then
+            log "Repairing the Fetchy Python environment (pip is missing)..."
+            run rm -rf "$VENV"
+        fi
+        if ! run python3 -m venv "$VENV"; then
+            die "could not create a Python virtual environment. Install python3-venv (or versioned python3.12-venv/python3.13-venv) and run the installer again."
+        fi
+    fi
+    if ! venv_has_pip; then
+        log "pip is still missing; trying Python's bundled pip bootstrapper..."
+        "$VENV/bin/python" -m ensurepip --upgrade >/dev/null 2>&1 || true
+    fi
+    if ! venv_has_pip; then
+        die "pip is unavailable in the Fetchy environment. Install python3-venv for your Python version, remove $VENV, and run the installer again."
     fi
 }
 
@@ -393,7 +436,7 @@ install_fetchy() {
     install_dependencies
     warn_js_runtime
     if [ "$DRY_RUN" -eq 0 ] && ! python_ok; then
-        die "Python 3.12 or newer is required"
+        die "Python 3.12 or newer is required (check with: python3 --version)"
     fi
     data_paths
     if [ "$DRY_RUN" -eq 0 ]; then
@@ -401,9 +444,7 @@ install_fetchy() {
     fi
 
     run mkdir -p "$DATA_DIR" "$BIN_DIR" "$APPS_DIR"
-    if [ ! -x "$VENV/bin/python" ]; then
-        run python3 -m venv "$VENV"
-    fi
+    prepare_venv
     run "$VENV/bin/python" -m pip install --upgrade pip
     install_package
     run ln -sfn "$VENV/bin/fetchy" "$LAUNCHER"
@@ -431,6 +472,7 @@ update_fetchy() {
     if [ "$DRY_RUN" -eq 0 ]; then
         TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/fetchy-update.XXXXXX")
     fi
+    prepare_venv
     run "$VENV/bin/python" -m pip install --upgrade pip
     install_package
     run ln -sfn "$VENV/bin/fetchy" "$LAUNCHER"
