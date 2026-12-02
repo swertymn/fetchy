@@ -81,6 +81,14 @@ Filesystem permissions are inherited from the user's umask and existing director
 Fetchy does not attempt to sandbox paths, prevent symlink races, or protect against a
 malicious filesystem owner.
 
+Clipboard writes happen only on an explicit action (`y`/`u` or a button) and use
+`wl-copy`, `xclip`, or `xsel` with an argument list. Fetchy does not log the copied
+text; the desktop clipboard manager may retain it independently.
+
+History CSV exports contain titles, URLs, output paths, states, and error summaries.
+They are written under `$XDG_DATA_HOME/fetchy/` with the user's normal umask. Treat
+exported files as sensitive local data.
+
 ## 5. Cookies and authentication
 
 Fetchy supports passing cookies to yt-dlp in two mutually exclusive ways:
@@ -91,8 +99,7 @@ Fetchy supports passing cookies to yt-dlp in two mutually exclusive ways:
 Guarantees:
 
 - Fetchy never parses, imports, or stores cookie contents.
-- Cookie contents are not written to configuration, history, or logs by Fetchy.
-- The cookies file path or browser name may appear in configuration, the options
+- Cookie contents are not written to configuration, history, or logs by Fetchy.- The cookies file path or browser name may appear in configuration, the options
   snapshot, history, and logged command lines.
 - The cookies file is validated for existence and absolute path before use.
 - Browser cookies are read only when the user selects a browser; Fetchy does not import

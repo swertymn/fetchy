@@ -12,9 +12,9 @@ The application does not download media itself and does not bundle external tool
 - **TUI:** Textual 8.2–<9
 - **Storage:** TOML configuration and SQLite history
 - **Platform priority:** Linux; XDG paths are used by default
-- **Tests:** 327 collected tests in the working tree (239 at v1.0.3), offline by default
-- **Unreleased:** FFmpeg tab for local conversion/compression/audio extraction and
-  download-time trimming
+- **Tests:** 344 collected tests in the working tree (239 at v1.0.3), offline by default
+- **Unreleased:** FFmpeg tools (conversion, compression, audio conversion, trimming),
+  file picker and batches, plus workflow/history/settings polish
 - **Release artifacts:** `release/fetchy-1.0.3.sh` and
   `release/fetchy-1.0.3-linux.zip`
 
@@ -84,10 +84,10 @@ These are intentional limits of 1.0.3, not accidental omissions:
 - There is no pause/resume. Cancel and retry are the supported lifecycle actions.
 - Authentication is not implemented inside Fetchy. Optional cookies can be handed to
   `yt-dlp`, but Fetchy never manages accounts.
-- Subtitle languages are entered per download and default to `en`; there is no
-  subtitle-language setting in Settings.
-- Embed-metadata and embed-thumbnail defaults live in `[metadata]` in TOML and are
-  prefilled in the download form. They are not edited on the Settings screen.
+- Subtitle languages are prefilled from the Settings default and can be changed per
+  download; automatic subtitles are still deferred.
+- Metadata, thumbnail, subtitle, and subtitle-language defaults are edited on the
+  Settings screen and stored in `[metadata]` TOML.
 - Video/audio codec selection is not exposed. Fetchy chooses sensible streams and
   shows resolutions, FPS, container, and audio language.
 - The FFmpeg tab supports container remuxing and re-encoding

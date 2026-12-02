@@ -301,3 +301,50 @@ async def test_retry_rejects_active_task() -> None:
         manager.retry(task.id)
 
     await manager.cancel(task.id)
+
+
+async def test_queued_tasks_can_be_reordered() -> None:
+    started: list[str] = []
+    release = asyncio.Event()
+
+    async def runner(task: DownloadTask, progress: TaskProgressCallback) -> Path:
+        started.append(task.id)
+        await release.wait()
+        return Path("/tmp") / f"{task.id}.mp4"
+
+    manager = TaskManager(
+        max_concurrent=1,
+        runner=runner,
+        task_id_factory=_ids("a", "b", "c"),
+    )
+    first = manager.add_task(MEDIA, _options())
+    second = manager.add_task(MEDIA, _options())
+    third = manager.add_task(MEDIA, _options())
+    await asyncio.sleep(0)
+
+    assert manager.queued_position(second.id) == 0
+    assert manager.queued_position(third.id) == 1
+    manager.move_up(third.id)
+    assert manager.queued_position(third.id) == 0
+    manager.move_down(third.id)
+    assert manager.queued_position(third.id) == 1
+
+    release.set()
+    await manager.wait_for_idle()
+
+    assert started == [first.id, second.id, third.id]
+
+
+async def test_active_task_cannot_be_reordered() -> None:
+    async def runner(task: DownloadTask, progress: TaskProgressCallback) -> Path:
+        await asyncio.Event().wait()
+        raise AssertionError("unreachable")
+
+    manager = TaskManager(max_concurrent=1, runner=runner, task_id_factory=_ids("a"))
+    task = manager.add_task(MEDIA, _options())
+    await asyncio.sleep(0)
+
+    with pytest.raises(DownloadError):
+        manager.move_up(task.id)
+
+    await manager.cancel(task.id)

@@ -444,6 +444,34 @@ EmptyState {
     max-height: 8;
 }
 
+#history-controls {
+    height: auto;
+    margin-top: 1;
+}
+
+#history-search {
+    width: 1fr;
+}
+
+#history-filter {
+    width: 24;
+    margin-left: 1;
+}
+
+#history-stats {
+    height: auto;
+    padding-top: 1;
+}
+
+#history-actions {
+    height: auto;
+    margin-top: 1;
+}
+
+#history-actions Button {
+    margin-right: 1;
+}
+
 #task-title {
     padding-top: 1;
 }
@@ -466,8 +494,14 @@ EmptyState {
 }
 
 #task-actions Button,
+#task-queue-actions Button,
 #task-bulk-actions Button {
     margin-right: 1;
+}
+
+#task-queue-actions {
+    height: auto;
+    margin-top: 1;
 }
 
 #task-bulk-actions {
@@ -483,6 +517,31 @@ ConfirmScreen {
 FilePickerScreen {
     align: center middle;
     background: $background 60%;
+}
+
+HelpScreen {
+    align: center middle;
+    background: $background 60%;
+}
+
+#help-dialog {
+    width: 90%;
+    max-width: 80;
+    height: 90%;
+    max-height: 40;
+    padding: 1 2;
+    border: thick $border;
+    background: $surface;
+}
+
+#help-title {
+    padding-bottom: 1;
+    text-style: bold;
+}
+
+#help-body {
+    height: 1fr;
+    overflow-y: auto;
 }
 
 #file-picker-dialog {
@@ -623,6 +682,11 @@ Screen.narrow #ffmpeg-video-row {
 }
 
 Screen.narrow #file-picker-dialog {
+    width: 100%;
+    height: 100%;
+}
+
+Screen.narrow #help-dialog {
     width: 100%;
     height: 100%;
 }

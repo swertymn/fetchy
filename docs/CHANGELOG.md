@@ -15,6 +15,13 @@ release tags. Detailed upgrade notes are in [`RELEASE_NOTES.md`](RELEASE_NOTES.m
   - convert audio to MP3, M4A, AAC, OGG, Opus, FLAC, or WAV.
 - Multi-file batches through a file picker with extension filters, multi-selection,
   recursive folder scanning, and “Add all matching”.
+- Download workflow: open completed output, copy path or source URL, and reorder queued
+  downloads.
+- History workflow: search, state filter, summary statistics, CSV export, and clipboard
+  actions.
+- Settings: metadata/thumbnail/subtitle defaults, default subtitle languages, and a
+  confirmed reset to built-in defaults.
+- Keyboard shortcut reference on `?`.
 - Local trim start/end for every operation; copy mode cuts near keyframes, re-encoding
   is more precise.
 - Resolution scaling for re-encoded video and audio quality presets for the converter.
@@ -48,7 +55,7 @@ release tags. Detailed upgrade notes are in [`RELEASE_NOTES.md`](RELEASE_NOTES.m
 
 ### Verification
 
-- 327 tests passing in the working tree.
+- 344 tests passing in the working tree.
 - `ruff format --check`, `ruff check`, and strict `mypy` pass.
 
 ## 1.0.3 — 2026-11-29

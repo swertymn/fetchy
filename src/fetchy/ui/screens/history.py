@@ -13,11 +13,13 @@ from textual import events
 from textual.app import ComposeResult
 from textual.binding import Binding, BindingType
 from textual.containers import Horizontal, Vertical
-from textual.widgets import Button, DataTable, Static
+from textual.widgets import Button, DataTable, Input, Select, Static
 
 from fetchy.domain.enums import ContentKind, TaskState
-from fetchy.domain.errors import DownloadError, StorageError
+from fetchy.domain.errors import ClipboardError, DownloadError, StorageError
 from fetchy.domain.models import DownloadTask, MediaInfo
+from fetchy.services.clipboard import write_clipboard_text
+from fetchy.services.history_export import export_history_csv
 from fetchy.services.platform import open_path
 from fetchy.ui.formatting import format_bytes, format_download_state, format_duration
 from fetchy.ui.screens.base import FetchyScreen
@@ -25,6 +27,12 @@ from fetchy.ui.screens.confirm import ConfirmScreen
 from fetchy.ui.widgets.empty_state import EmptyState
 
 _RETRYABLE = {TaskState.FAILED, TaskState.CANCELLED}
+_STATE_FILTERS = (
+    ("All records", "all"),
+    ("Completed", TaskState.COMPLETED.value),
+    ("Failed", TaskState.FAILED.value),
+    ("Cancelled", TaskState.CANCELLED.value),
+)
 _CLEAR_MESSAGE = (
     "This removes saved history records only. Downloaded and partial media files are never deleted."
 )
@@ -37,6 +45,9 @@ class HistoryScreen(FetchyScreen):
     BINDINGS: ClassVar[list[BindingType]] = [
         Binding("o", "open_selected", "Open"),
         Binding("r", "retry_selected", "Retry"),
+        Binding("y", "copy_path", "Copy path"),
+        Binding("u", "copy_url", "Copy URL"),
+        Binding("e", "export_history", "Export CSV"),
         Binding("x", "clear_history", "Clear history"),
     ]
 
@@ -48,6 +59,20 @@ class HistoryScreen(FetchyScreen):
     def compose_contents(self) -> ComposeResult:
         t = self.t
         yield Static(t("History"), classes="screen-title")
+        yield Static("", id="history-stats", classes="muted", markup=False)
+        with Horizontal(id="history-controls"):
+            yield Input(
+                placeholder=t("Search history"),
+                id="history-search",
+                compact=True,
+            )
+            yield Select(
+                [(t(label), value) for label, value in _STATE_FILTERS],
+                allow_blank=False,
+                value="all",
+                id="history-filter",
+                compact=True,
+            )
         yield Static("", id="history-status", classes="muted", markup=False)
         yield EmptyState(
             t("No history yet"),
@@ -65,6 +90,9 @@ class HistoryScreen(FetchyScreen):
             with Horizontal(id="history-actions"):
                 yield Button(t("Open"), id="open-button")
                 yield Button(t("Retry"), id="retry-button")
+                yield Button(t("Copy path"), id="history-copy-path-button")
+                yield Button(t("Copy URL"), id="history-copy-url-button")
+                yield Button(t("Export CSV"), id="export-button")
                 yield Button(t("Clear history"), id="clear-button", variant="error")
             yield Static(
                 t("Clearing history removes records only. Media files are never deleted."),
@@ -90,12 +118,26 @@ class HistoryScreen(FetchyScreen):
             self._selected_id = value
             self._render_selected()
 
+    def on_input_changed(self, event: Input.Changed) -> None:
+        if event.input.id == "history-search":
+            self._render_records()
+
+    def on_select_changed(self, event: Select.Changed) -> None:
+        if event.select.id == "history-filter":
+            self._render_records()
+
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
         record = self._selected_record()
         if action == "open_selected":
             return self._open_target(record) is not None
         if action == "retry_selected":
             return record is not None and record.state in _RETRYABLE
+        if action == "copy_path":
+            return record is not None and record.output_path is not None
+        if action == "copy_url":
+            return record is not None
+        if action == "export_history":
+            return bool(self._records)
         if action == "clear_history":
             return bool(self._records)
         return True
@@ -105,6 +147,12 @@ class HistoryScreen(FetchyScreen):
             await self.action_open_selected()
         elif event.button.id == "retry-button":
             self.action_retry_selected()
+        elif event.button.id == "history-copy-path-button":
+            self.action_copy_path()
+        elif event.button.id == "history-copy-url-button":
+            self.action_copy_url()
+        elif event.button.id == "export-button":
+            self.action_export_history()
         elif event.button.id == "clear-button":
             self.action_clear_history()
 
@@ -116,6 +164,58 @@ class HistoryScreen(FetchyScreen):
             return
         if not await open_path(target):
             self.notify(self.t("Could not open the path with the system file manager."))
+
+    def action_copy_path(self) -> None:
+        record = self._selected_record()
+        if record is None or record.output_path is None:
+            return
+        self._copy_text(str(record.output_path), self.t("Path copied to the clipboard."))
+
+    def action_copy_url(self) -> None:
+        record = self._selected_record()
+        if record is None:
+            return
+        self._copy_text(record.url, self.t("URL copied to the clipboard."))
+
+    def _copy_text(self, text: str, message: str) -> None:
+        self.run_worker(
+            self._copy_text_worker(text, message),
+            group="copy-clipboard",
+            exclusive=True,
+            exit_on_error=False,
+        )
+
+    async def _copy_text_worker(self, text: str, message: str) -> None:
+        try:
+            await write_clipboard_text(text)
+        except ClipboardError as exc:
+            self.notify(exc.summary, severity="warning")
+            return
+        self.notify(message)
+
+    def action_export_history(self) -> None:
+        if not self._records:
+            return
+        timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+        path = self.fetchy_app.paths.data_dir / f"history-export-{timestamp}.csv"
+        self.run_worker(
+            self._export_history(path),
+            group="history-export",
+            exclusive=True,
+            exit_on_error=False,
+        )
+
+    async def _export_history(self, path: Path) -> None:
+        try:
+            count = await asyncio.to_thread(export_history_csv, list(self._records), path)
+        except OSError as exc:
+            self._set_status(
+                self.t("Could not export history: {error}", error=str(exc)),
+                error=True,
+            )
+            return
+        self.fetchy_app.debug_log.fetchy.info("history exported: %s", path)
+        self._set_status(self.t("Exported {count} records to {path}.", count=count, path=path))
 
     def action_retry_selected(self) -> None:
         record = self._selected_record()
@@ -205,26 +305,25 @@ class HistoryScreen(FetchyScreen):
             return
         self._records = tuple(records)
         self._render_records()
-        if len(records) == 1:
-            self._set_status(self.t("1 saved record."))
-        else:
-            self._set_status(self.t("{count} saved records.", count=len(records)))
 
     def _render_records(self) -> None:
         empty = self.query_one("#history-empty", EmptyState)
         view = self.query_one("#history-view", Vertical)
         table = self.query_one("#history-table", DataTable)
         table.clear(columns=False)
+        self._update_stats()
 
         if not self._records:
             empty.display = True
             view.display = False
             self._selected_id = None
+            self._set_status(self.t("No history yet."))
             return
 
         empty.display = False
         view.display = True
-        for record in self._records:
+        visible = self._visible_records()
+        for record in visible:
             table.add_row(
                 self._record_title(record),
                 self.t(record.mode.value.capitalize()),
@@ -233,17 +332,97 @@ class HistoryScreen(FetchyScreen):
                 key=record.id,
             )
 
-        record_ids = {record.id for record in self._records}
+        record_ids = {record.id for record in visible}
         if self._selected_id not in record_ids:
-            self._selected_id = self._records[0].id
-            table.move_cursor(row=0)
-        self._render_selected()
-        if self.app.screen is self:
-            table.focus()
+            self._selected_id = visible[0].id if visible else None
+            if visible:
+                table.move_cursor(row=0)
+        if visible:
+            self._render_selected()
+            if self.app.screen is self:
+                table.focus()
+        else:
+            self._render_selected()
+        if len(visible) == len(self._records):
+            if len(self._records) == 1:
+                self._set_status(self.t("1 saved record."))
+            else:
+                self._set_status(self.t("{count} saved records.", count=len(self._records)))
+        else:
+            self._set_status(
+                self.t(
+                    "Showing {visible} of {total} records.",
+                    visible=len(visible),
+                    total=len(self._records),
+                )
+            )
+
+    def _visible_records(self) -> tuple[DownloadTask, ...]:
+        query = self.query_one("#history-search", Input).value.strip().lower()
+        filter_value = self.query_one("#history-filter", Select).value
+        state = filter_value if isinstance(filter_value, str) else "all"
+        visible: list[DownloadTask] = []
+        for record in self._records:
+            if state != "all" and record.state.value != state:
+                continue
+            haystack = " ".join(
+                part.lower()
+                for part in (
+                    record.title or "",
+                    record.url,
+                    record.uploader or "",
+                    str(record.output_path) if record.output_path is not None else "",
+                )
+                if part
+            )
+            if query and query not in haystack:
+                continue
+            visible.append(record)
+        return tuple(visible)
+
+    def _update_stats(self) -> None:
+        total = len(self._records)
+        completed = sum(1 for record in self._records if record.state is TaskState.COMPLETED)
+        failed = sum(1 for record in self._records if record.state is TaskState.FAILED)
+        cancelled = sum(1 for record in self._records if record.state is TaskState.CANCELLED)
+        size = 0
+        for record in self._records:
+            if record.progress is None:
+                continue
+            size += record.progress.total_bytes or record.progress.downloaded_bytes or 0
+        self.query_one("#history-stats", Static).update(
+            self.t(
+                "{total} records · {completed} completed · {failed} failed · "
+                "{cancelled} cancelled · {size} total",
+                total=total,
+                completed=completed,
+                failed=failed,
+                cancelled=cancelled,
+                size=format_bytes(size),
+            )
+        )
 
     def _render_selected(self) -> None:
         record = self._selected_record()
         if record is None:
+            for widget_id in (
+                "#history-title",
+                "#history-meta",
+                "#history-facts",
+                "#history-path",
+                "#history-error",
+            ):
+                self.query_one(widget_id, Static).update("")
+            for button_id in (
+                "#open-button",
+                "#retry-button",
+                "#history-copy-path-button",
+                "#history-copy-url-button",
+            ):
+                self.query_one(button_id, Button).disabled = True
+            self.query_one("#export-button", Button).disabled = not self._records
+            self.query_one("#clear-button", Button).disabled = not self._records
+            self.refresh_bindings()
             return
         theme = self.app.current_theme
         self.query_one("#history-title", Static).update(record.title or record.url)
@@ -314,13 +493,16 @@ class HistoryScreen(FetchyScreen):
 
         self.query_one("#open-button", Button).disabled = self._open_target(record) is None
         self.query_one("#retry-button", Button).disabled = record.state not in _RETRYABLE
+        self.query_one("#history-copy-path-button", Button).disabled = record.output_path is None
+        self.query_one("#history-copy-url-button", Button).disabled = False
+        self.query_one("#export-button", Button).disabled = not self._records
         self.query_one("#clear-button", Button).disabled = not self._records
         self.refresh_bindings()
 
     def _selected_record(self) -> DownloadTask | None:
         if self._selected_id is None:
             return None
-        for record in self._records:
+        for record in self._visible_records():
             if record.id == self._selected_id:
                 return record
         return None

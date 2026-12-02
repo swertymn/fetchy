@@ -253,3 +253,24 @@ local files.
 - Container conversion can fail on codecs the target container cannot hold; the error
   suggests compression or MKV instead of silently re-encoding.
 - Trimming uses yt-dlp's section handling and is not frame-accurate.
+
+## ADR-015 — Clipboard writes and history export stay explicit
+
+**Context:** Users need quick follow-up actions (open, copy path/URL, export history)
+without turning Fetchy into a file manager or cloud service.
+
+**Decision:**
+
+- Write to the clipboard only on an explicit action, using `wl-copy`, `xclip`, or `xsel`
+  through an argument list. Never read or log clipboard contents for writes.
+- Open completed outputs with the platform handler; no built-in file manager.
+- Export History to a timestamped CSV under `$XDG_DATA_HOME/fetchy/`. The export is a
+  point-in-time copy and never deletes or modifies media or database records.
+- Keep a `?` modal with the shortcut reference instead of a new primary tab.
+
+**Consequences:**
+
+- Clipboard tools remain optional; failures show actionable messages.
+- CSV files may contain paths and URLs and inherit filesystem permissions.
+- The help modal does not change navigation state.
+- No history schema change is required for export or clipboard actions.

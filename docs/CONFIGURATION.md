@@ -17,14 +17,13 @@ On Linux, Fetchy follows the XDG Base Directory specification:
 | Cache and logs | `$XDG_CACHE_HOME/fetchy/` (default `~/.cache/fetchy/`) |
 
 Custom executable paths and all user preferences come from the same configuration file.
-The Settings screen edits interface, download, filename, cookie, and tool settings and
-saves them atomically; the file can also be edited by hand. Metadata defaults
-(`[metadata]`) are currently TOML-only and prefill the download form. Theme changes
+The Settings screen edits interface, download, metadata, filename, cookie, and tool
+settings and saves them atomically; the file can also be edited by hand. Theme changes
 apply immediately, while language changes apply after restart.
 
-`metadata.download_subtitles` controls the download-form default. Subtitle language
-codes are entered per download and start at `en`; there is no subtitle-language key in
-the configuration schema.
+`metadata.download_subtitles` controls the download-form default.
+`metadata.subtitle_language` seeds the per-download language field and can be edited
+there without changing the saved default.
 
 ## Example
 
@@ -52,6 +51,7 @@ format = "best"
 embed_metadata = true
 embed_thumbnail = true
 download_subtitles = false
+subtitle_language = "en"
 
 [tools]
 yt_dlp_path = ""
@@ -78,6 +78,7 @@ browser = ""
 | `metadata.embed_metadata` | `true` | Boolean |
 | `metadata.embed_thumbnail` | `true` | Boolean |
 | `metadata.download_subtitles` | `false` | Boolean |
+| `metadata.subtitle_language` | `en` | Comma-separated language codes; letters, digits, `_ . * , -` |
 | `tools.yt_dlp_path` | empty (use `PATH`) | Absolute path, `~` path, or command name |
 | `tools.ffmpeg_path` | empty (use `PATH`) | Absolute path, `~` path, or command name |
 | `cookies.file` | empty | Absolute path or a path starting with `~`; the file is reported when missing |
@@ -98,13 +99,15 @@ The current Settings screen edits:
 
 - `[interface]` language and theme;
 - destination, concurrency, quality, container, audio format, and existing-file policy;
+- `[metadata]` embed-metadata, embed-thumbnail, download-subtitles, and
+  subtitle-language defaults;
 - filename template;
 - cookies file/browser;
 - yt-dlp and ffmpeg paths.
 
-It does **not** edit the `[metadata]` booleans. Those can be changed in `config.toml` and
-are used as download-form defaults. Subtitle languages and the per-task audio language
-are chosen in the download form.
+Subtitle languages are prefilled in the download form from
+`metadata.subtitle_language` and can still be changed per download. Per-task audio
+language is chosen in the download form.
 
 The FFmpeg tab has no persistent settings of its own. Its output folder starts from
 `general.download_directory` and the output name, format, compression level, and

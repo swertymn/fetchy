@@ -53,6 +53,7 @@ from fetchy.ui.screens import (
     DebugScreen,
     DownloadsScreen,
     FFmpegScreen,
+    HelpScreen,
     HistoryScreen,
     SettingsScreen,
 )
@@ -86,6 +87,7 @@ class FetchyApp(App[None]):
         Binding("5", "switch_screen('about')", "About"),
         Binding("6", "switch_screen('debug')", "Debug"),
         Binding("7", "switch_screen('ffmpeg')", "FFmpeg"),
+        Binding("question_mark", "show_help", "Help"),
         Binding("0", "quit", "Quit", show=False, priority=True),
         Binding("q", "quit", "Quit", show=False, priority=True),
         Binding("ctrl+q", "quit", "Quit", show=False, priority=True),
@@ -461,6 +463,10 @@ class FetchyApp(App[None]):
             "task %s completed: %s", task.id, result.output_path or "(path unknown)"
         )
         return result.output_path
+
+    def action_show_help(self) -> None:
+        """Open the keyboard shortcut reference."""
+        self.push_screen(HelpScreen(self.translator))
 
     async def action_quit(self) -> None:
         """Cancel queued/active downloads and ffmpeg jobs before leaving the app."""

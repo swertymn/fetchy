@@ -145,7 +145,7 @@ class DownloadSetup(Vertical):
                 id="subtitles",
             )
         yield Input(
-            value="en",
+            value=self.settings.subtitle_language,
             placeholder=t("Subtitle languages, e.g. en,de"),
             id="subtitle-languages",
             compact=True,
@@ -194,6 +194,7 @@ class DownloadSetup(Vertical):
         self.query_one("#embed-metadata", Checkbox).value = settings.embed_metadata
         self.query_one("#embed-thumbnail", Checkbox).value = settings.embed_thumbnail
         self.query_one("#subtitles", Checkbox).value = settings.download_subtitles
+        self.query_one("#subtitle-languages", Input).value = settings.subtitle_language
 
     def set_media(self, media: MediaInfo) -> None:
         """Populate quality choices from the source and prepare the form."""

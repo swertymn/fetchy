@@ -40,6 +40,7 @@ def test_settings_round_trip(tmp_path: Path) -> None:
         embed_metadata=False,
         embed_thumbnail=False,
         download_subtitles=True,
+        subtitle_language="ru,en",
         yt_dlp_path="/opt/yt-dlp",
         ffmpeg_path="~/bin/ffmpeg",
         interface_language="ru",
@@ -95,6 +96,7 @@ container = "mkv"
 
 [metadata]
 embed_metadata = "yes"
+subtitle_language = "en;rm"
 
 [tools]
 yt_dlp_path = 42
@@ -112,6 +114,7 @@ yt_dlp_path = 42
     assert result.settings.video_quality == defaults.video_quality
     assert result.settings.video_container == "mkv"
     assert result.settings.embed_metadata is defaults.embed_metadata
+    assert result.settings.subtitle_language == defaults.subtitle_language
     assert result.settings.yt_dlp_path is None
     assert len(result.warnings) >= 5
 

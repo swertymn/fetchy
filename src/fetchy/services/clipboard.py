@@ -1,7 +1,8 @@
-"""Read the system clipboard through common Linux clipboard tools."""
+"""Read and write the system clipboard through common Linux tools."""
 
 from __future__ import annotations
 
+import asyncio
 import os
 import shutil
 from collections.abc import Mapping, Sequence
@@ -18,6 +19,11 @@ _CANDIDATES = (
     ("xclip", ("-selection", "clipboard", "-o")),
     ("xsel", ("--clipboard", "--output")),
 )
+_WRITE_CANDIDATES = (
+    ("wl-copy", ()),
+    ("xclip", ("-selection", "clipboard")),
+    ("xsel", ("--clipboard", "--input")),
+)
 _SUGGESTION = "Use Ctrl+Shift+V to paste, or install wl-clipboard, xclip, or xsel."
 
 
@@ -33,22 +39,47 @@ class ClipboardRunner(Protocol):
     ) -> ProcessResult: ...
 
 
+class ClipboardTextWriter(Protocol):
+    """Callable shape used to write clipboard text."""
+
+    async def __call__(
+        self,
+        arguments: Sequence[str],
+        payload: bytes,
+        *,
+        timeout: float,
+    ) -> None: ...
+
+
 def resolve_clipboard_command(
     environment: Mapping[str, str] | None = None,
 ) -> tuple[str, ...]:
     """Pick an available clipboard command for the current display server."""
-    env = os.environ if environment is None else environment
-    candidates = list(_CANDIDATES)
-    if not env.get("WAYLAND_DISPLAY"):
-        candidates = [candidate for candidate in candidates if candidate[0] != "wl-paste"]
-    if not env.get("DISPLAY"):
-        candidates = [
-            candidate for candidate in candidates if candidate[0] not in {"xclip", "xsel"}
-        ]
-    if not candidates:
-        candidates = list(_CANDIDATES)
+    return _resolve_command(_CANDIDATES, environment)
 
-    for executable, arguments in candidates:
+
+def resolve_clipboard_write_command(
+    environment: Mapping[str, str] | None = None,
+) -> tuple[str, ...]:
+    """Pick an available clipboard write command for the current display server."""
+    return _resolve_command(_WRITE_CANDIDATES, environment)
+
+
+def _resolve_command(
+    candidates: tuple[tuple[str, tuple[str, ...]], ...],
+    environment: Mapping[str, str] | None,
+) -> tuple[str, ...]:
+    env = os.environ if environment is None else environment
+    available = list(candidates)
+    if not env.get("WAYLAND_DISPLAY"):
+        available = [candidate for candidate in available if candidate[0] != "wl-copy"]
+        available = [candidate for candidate in available if candidate[0] != "wl-paste"]
+    if not env.get("DISPLAY"):
+        available = [candidate for candidate in available if candidate[0] not in {"xclip", "xsel"}]
+    if not available:
+        available = list(candidates)
+
+    for executable, arguments in available:
         path = shutil.which(executable)
         if path is not None:
             return (path, *arguments)
@@ -101,3 +132,59 @@ async def read_clipboard_text(
             suggestion="Copy a link first.",
         )
     return text
+
+
+async def write_clipboard_text(
+    text: str,
+    *,
+    writer: ClipboardTextWriter | None = None,
+    timeout: float = CLIPBOARD_TIMEOUT_SECONDS,
+) -> None:
+    """Write text to the clipboard on explicit user request, without logging it."""
+    if not text:
+        raise ClipboardError("There is nothing to copy.")
+    payload = text.encode("utf-8")
+    if len(payload) > MAX_CLIPBOARD_BYTES:
+        raise ClipboardError("The text is too large to copy to the clipboard.")
+    command = resolve_clipboard_write_command()
+    actual_writer = _write_with_process if writer is None else writer
+    try:
+        await actual_writer(command, payload, timeout=timeout)
+    except ClipboardError:
+        raise
+    except (OSError, ValueError) as exc:
+        raise ClipboardError(
+            "Could not start the clipboard tool.",
+            suggestion=_SUGGESTION,
+            detail=str(exc),
+        ) from exc
+
+
+async def _write_with_process(
+    arguments: Sequence[str],
+    payload: bytes,
+    *,
+    timeout: float,
+) -> None:
+    process = await asyncio.create_subprocess_exec(
+        *arguments,
+        stdin=asyncio.subprocess.PIPE,
+        stdout=asyncio.subprocess.DEVNULL,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    try:
+        _, stderr = await asyncio.wait_for(process.communicate(payload), timeout=timeout)
+    except TimeoutError as exc:
+        process.kill()
+        await process.wait()
+        raise ClipboardError(
+            "Copying to the clipboard took too long.",
+            suggestion=_SUGGESTION,
+        ) from exc
+    if process.returncode != 0:
+        detail = stderr.decode("utf-8", errors="replace").strip()[:500]
+        raise ClipboardError(
+            "Could not write to the clipboard.",
+            suggestion=_SUGGESTION,
+            detail=detail,
+        )

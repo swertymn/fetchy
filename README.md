@@ -13,9 +13,11 @@ Fetchy is at **1.0.3**. It includes the complete MVP plus the post-MVP milestone
 playlist item selection, richer download/history cards, an active-download bar,
 yt-dlp update checking, and a self-contained Linux installer.
 
-The current working tree adds an **FFmpeg** tab for local container conversion, video
-compression, and audio extraction, plus optional download-time trimming. These features
-are not part of the 1.0.3 release artifacts yet.
+The current working tree adds an **FFmpeg** tab for local conversion, compression,
+audio conversion, trimming and batch jobs, plus workflow polish: queue reordering,
+history search/stats/CSV export, clipboard actions, metadata Settings, reset-to-defaults,
+and a keyboard help dialog. These features are not part of the 1.0.3 release artifacts
+yet.
 
 See [ROADMAP.md](ROADMAP.md) for the implementation sequence,
 [docs/INDEX.md](docs/INDEX.md) for the full documentation map,
@@ -110,10 +112,13 @@ Press `F10` to quit.
 | Key | Action |
 |---|---|
 | `1`–`7` | Open Dashboard, Downloads, History, Settings, About, Debug, or FFmpeg |
-| `c` / `r` | Cancel or retry the selected task on Downloads |
-| `d` | Remove the selected finished task (files are kept) |
+| `o` / `y` / `u` | Open output, copy path, or copy URL for the selected download |
+| `c` / `r` / `d` | Cancel, retry, or delete the selected task on Downloads |
 | `a` | Cancel all active and queued downloads (with confirmation) |
+| `Ctrl+↑` / `Ctrl+↓` | Move a queued download up or down |
 | `o` / `r` / `x` | Open, retry, or clear the selected History record |
+| `y` / `u` / `e` | Copy path, copy URL, or export History to CSV |
+| `?` | Show the keyboard shortcut reference |
 | `Tab` / `Shift+Tab` | Move focus between the navigation bar and content |
 | `←` / `→` | Move between sections when the navigation bar is focused |
 | `F10` | Quit |
@@ -188,6 +193,9 @@ The Downloads screen shows queued, active, and finished tasks:
 - each task card shows title, state, quality or audio format, duration, uploader,
   size, format, and the saved path when known;
 - select a task with the arrow keys and read its details below the table;
+- **Open** (`o`) opens a completed output with the system handler;
+- **Copy path** (`y`) and **Copy URL** (`u`) write to the system clipboard;
+- **Move up** / **Move down** (`Ctrl+↑` / `Ctrl+↓`) reorder queued downloads;
 - **Cancel** (`c`) removes a queued task or terminates an active download;
 - **Retry** (`r`) starts a failed or cancelled task again as a new attempt;
 - **Cancel all** (`a`) stops every active and queued download after confirmation;
@@ -281,16 +289,18 @@ The Settings tab edits the most-used runtime values and saves them atomically:
 - **Filename builder:** a list of available fields above an editable template input.
   Click a field to append it, then adjust the template manually with a live preview.
 - **Video and audio:** default quality, container, and audio format.
-- **Metadata:** embed metadata and thumbnail defaults live in `[metadata]` in
-  `config.toml`; they prefill the download form. The current Settings screen does not
-  edit them. Subtitle languages are entered per download and start at `en`.
+- **Metadata:** embed metadata, embed thumbnail, and download subtitles toggles, plus
+  the default subtitle language list. These values prefill the download form.
 - **Cookies:** a cookies file or browser cookies. The two sources are mutually
   exclusive; a selected file must exist. Cookie contents are never logged or stored
   by Fetchy.
 - **Tools:** custom yt-dlp and ffmpeg paths.
 
 Use **Save settings**; invalid values are rejected with a clear message and keep the
-previous configuration intact.
+previous configuration intact. **Reset to defaults** asks for confirmation and leaves
+history and downloaded media untouched.
+
+Press `?` on any screen for the full keyboard shortcut reference.
 
 ## yt-dlp maintenance
 
@@ -320,11 +330,17 @@ History survives restarts.
 
 On the History screen:
 
+- a summary line shows total records, completed/failed/cancelled counts, and combined
+  size;
+- search by title, URL, uploader, or output path, and filter by state;
 - each record shows title, state, quality or audio format, duration, uploader, size,
   format, date, output path, and the original error line when failed;
 - select a record with the arrow keys to see its details;
 - **Open** (`o`) opens the output file, or its containing folder when the file is gone;
+- **Copy path** (`y`) and **Copy URL** (`u`) write to the system clipboard;
 - **Retry** (`r`) queues failed or cancelled records again using the saved options;
+- **Export CSV** (`e`) writes the full history to
+  `$XDG_DATA_HOME/fetchy/history-export-<timestamp>.csv`;
 - **Clear history** (`x`) asks for confirmation. It removes database records only and
   never deletes downloaded or partial media files.
 

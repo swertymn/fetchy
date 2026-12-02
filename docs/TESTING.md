@@ -2,7 +2,7 @@
 
 Fetchy uses `pytest` with `pytest-asyncio` in auto mode. The default suite is offline,
 deterministic, and does not require a real YouTube download. The working tree collects
-**327 tests**; the v1.0.3 release commit collected 239.
+**344 tests**; the v1.0.3 release commit collected 239.
 
 ## 1. Commands
 
@@ -70,10 +70,11 @@ collected count.
 | `tests/unit/test_config.py` | Defaults, invalid values, version rejection, atomic save/load |
 | `tests/unit/test_dependencies.py` | yt-dlp/ffmpeg/JS probes, version parsing, EJS gating |
 | `tests/unit/test_history_repository.py` | Schema, round trips, option versions, deletion, newer-schema rejection |
-| `tests/unit/test_history_screen.py` | History rendering and actions |
-| `tests/unit/test_app_smoke.py` | App startup, screens, downloads, playlists, settings, translations, errors, file picker, FFmpeg batches |
+| `tests/unit/test_history_export.py` | CSV headers, escaping, size and quality columns |
+| `tests/unit/test_history_screen.py` | History rendering, search/filter, stats, export, copy, actions |
+| `tests/unit/test_app_smoke.py` | App startup, screens, downloads, playlists, settings, translations, errors, file picker, FFmpeg batches, help |
 | `tests/unit/test_i18n.py` | Locale detection, fallback, formatting, playlist controls |
-| `tests/unit/test_clipboard.py` | Clipboard command selection, size/timeout/error handling |
+| `tests/unit/test_clipboard.py` | Clipboard command selection, read/write, size/timeout/error handling |
 | `tests/unit/test_debug_log.py` | Memory/file logging and redaction integration |
 | `tests/unit/test_redaction.py` | URL credentials, signed query parameters, auth headers |
 | `tests/unit/test_platform.py` | XDG paths and open-with handler |

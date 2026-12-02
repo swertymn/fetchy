@@ -247,6 +247,22 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` complete
 **Exit criteria:** users can trim downloads and run common local convert/compress/extract operations without leaving Fetchy.
 **Status:** complete in the working tree; not part of the 1.0.3 release artifacts.
 
+## M17 — Workflow and library polish (unreleased)
+
+- [x] Open completed outputs from Downloads.
+- [x] Copy output paths and source URLs to the clipboard.
+- [x] Reorder queued downloads.
+- [x] Search and filter History by title, URL, uploader, path, or state.
+- [x] Show History summary counts and combined size.
+- [x] Export History to CSV.
+- [x] Edit metadata, subtitle, and subtitle-language defaults in Settings.
+- [x] Reset Settings to built-in defaults with confirmation.
+- [x] Add a `?` keyboard shortcut reference.
+- [x] Cover the new service and UI paths with offline tests.
+
+**Exit criteria:** common follow-up actions, history lookup, and configuration changes are available without editing files or leaving the keyboard.
+**Status:** complete in the working tree; not part of the 1.0.3 release artifacts.
+
 ## Deferred ideas
 
 - Non-YouTube sources.

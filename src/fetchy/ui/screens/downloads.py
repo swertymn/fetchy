@@ -13,8 +13,10 @@ from textual.containers import Horizontal, Vertical
 from textual.widgets import Button, DataTable, Static
 
 from fetchy.domain.enums import MediaMode, TaskState
-from fetchy.domain.errors import DownloadError
+from fetchy.domain.errors import ClipboardError, DownloadError
 from fetchy.domain.models import DownloadTask
+from fetchy.services.clipboard import write_clipboard_text
+from fetchy.services.platform import open_path
 from fetchy.ui.formatting import (
     format_bytes,
     format_download_state,
@@ -45,10 +47,15 @@ class DownloadsScreen(FetchyScreen):
 
     NAV_ID = "downloads"
     BINDINGS: ClassVar[list[BindingType]] = [
+        Binding("o", "open_output", "Open"),
+        Binding("y", "copy_path", "Copy path"),
+        Binding("u", "copy_url", "Copy URL"),
         Binding("c", "cancel_task", "Cancel"),
         Binding("r", "retry_task", "Retry"),
         Binding("d", "delete_task", "Delete"),
         Binding("a", "cancel_all", "Cancel all"),
+        Binding("ctrl+up", "move_task_up", "Move up", show=False),
+        Binding("ctrl+down", "move_task_down", "Move down", show=False),
     ]
 
     def __init__(self) -> None:
@@ -75,9 +82,15 @@ class DownloadsScreen(FetchyScreen):
             yield Static("", id="task-result", classes="muted", markup=False)
             yield Static("", id="task-error", classes="warning", markup=False)
             with Horizontal(id="task-actions"):
+                yield Button(t("Open"), id="open-output-button")
+                yield Button(t("Copy path"), id="copy-path-button")
+                yield Button(t("Copy URL"), id="copy-url-button")
                 yield Button(t("Cancel"), id="cancel-button")
                 yield Button(t("Retry"), id="retry-button")
                 yield Button(t("Delete"), id="delete-button")
+            with Horizontal(id="task-queue-actions"):
+                yield Button(t("Move up"), id="move-up-button")
+                yield Button(t("Move down"), id="move-down-button")
             with Horizontal(id="task-bulk-actions"):
                 yield Button(
                     t("Cancel all downloads"),
@@ -96,6 +109,7 @@ class DownloadsScreen(FetchyScreen):
         table.add_column(self.t("State"), key="state")
         table.add_column(self.t("Progress"), key="progress")
         table.add_column(self.t("Speed"), key="speed")
+        table.add_column(self.t("Queue"), key="queue")
         self.watch(
             self.fetchy_app,
             "tasks_snapshot",
@@ -120,6 +134,32 @@ class DownloadsScreen(FetchyScreen):
             return task is not None and task.state in _REMOVABLE_STATES
         if action == "cancel_all":
             return any(task.state in _ACTIVE_STATES for task in self.fetchy_app.tasks_snapshot)
+        if action == "open_output":
+            return (
+                task is not None
+                and task.state is TaskState.COMPLETED
+                and task.output_path is not None
+                and task.output_path.exists()
+            )
+        if action == "copy_path":
+            return task is not None and task.output_path is not None
+        if action == "copy_url":
+            return task is not None
+        if action == "move_task_up":
+            position = (
+                None if task is None else self.fetchy_app.task_manager.queued_position(task.id)
+            )
+            return position is not None and position > 0
+        if action == "move_task_down":
+            position = (
+                None if task is None else self.fetchy_app.task_manager.queued_position(task.id)
+            )
+            queued = [
+                candidate
+                for candidate in self.fetchy_app.tasks_snapshot
+                if candidate.state is TaskState.QUEUED
+            ]
+            return position is not None and position < len(queued) - 1
         return True
 
     def on_data_table_row_highlighted(self, event: DataTable.RowHighlighted) -> None:
@@ -129,14 +169,86 @@ class DownloadsScreen(FetchyScreen):
             self._render_selected_task()
 
     async def on_button_pressed(self, event: Button.Pressed) -> None:
-        if event.button.id == "cancel-button":
+        if event.button.id == "open-output-button":
+            await self.action_open_output()
+        elif event.button.id == "copy-path-button":
+            self.action_copy_path()
+        elif event.button.id == "copy-url-button":
+            self.action_copy_url()
+        elif event.button.id == "cancel-button":
             await self.action_cancel_task()
         elif event.button.id == "retry-button":
             self.action_retry_task()
         elif event.button.id == "delete-button":
             self.action_delete_task()
+        elif event.button.id == "move-up-button":
+            self.action_move_task_up()
+        elif event.button.id == "move-down-button":
+            self.action_move_task_down()
         elif event.button.id == "cancel-all-button":
             self.action_cancel_all()
+
+    async def action_open_output(self) -> None:
+        task = self._selected_task()
+        if (
+            task is None
+            or task.state is not TaskState.COMPLETED
+            or task.output_path is None
+            or not task.output_path.exists()
+        ):
+            return
+        if not await open_path(task.output_path):
+            self.notify(self.t("Could not open the path with the system file manager."))
+
+    def action_copy_path(self) -> None:
+        task = self._selected_task()
+        if task is None or task.output_path is None:
+            return
+        self._copy_text(str(task.output_path), self.t("Path copied to the clipboard."))
+
+    def action_copy_url(self) -> None:
+        task = self._selected_task()
+        if task is None:
+            return
+        self._copy_text(task.url, self.t("URL copied to the clipboard."))
+
+    def _copy_text(self, text: str, message: str) -> None:
+        self.run_worker(
+            self._copy_text_worker(text, message),
+            group="copy-clipboard",
+            exclusive=True,
+            exit_on_error=False,
+        )
+
+    async def _copy_text_worker(self, text: str, message: str) -> None:
+        try:
+            await write_clipboard_text(text)
+        except ClipboardError as exc:
+            self.notify(exc.summary, severity="warning")
+            return
+        self.notify(message)
+
+    def action_move_task_up(self) -> None:
+        task = self._selected_task()
+        if task is None:
+            return
+        try:
+            self.fetchy_app.task_manager.move_up(task.id)
+        except DownloadError as exc:
+            self.notify(exc.summary, severity="warning")
+            return
+        self._render_tasks(self.fetchy_app.tasks_snapshot)
+
+    def action_move_task_down(self) -> None:
+        task = self._selected_task()
+        if task is None:
+            return
+        try:
+            self.fetchy_app.task_manager.move_down(task.id)
+        except DownloadError as exc:
+            self.notify(exc.summary, severity="warning")
+            return
+        self._render_tasks(self.fetchy_app.tasks_snapshot)
 
     async def action_cancel_task(self) -> None:
         task = self._selected_task()
@@ -248,6 +360,7 @@ class DownloadsScreen(FetchyScreen):
                     self.t(format_download_state(task.state)),
                     self._task_progress(task),
                     self._task_speed(task),
+                    self._task_queue(task),
                     key=task.id,
                 )
                 self._known_task_ids.add(task.id)
@@ -256,6 +369,7 @@ class DownloadsScreen(FetchyScreen):
                 table.update_cell(task.id, "state", self.t(format_download_state(task.state)))
                 table.update_cell(task.id, "progress", self._task_progress(task))
                 table.update_cell(task.id, "speed", self._task_speed(task))
+                table.update_cell(task.id, "queue", self._task_queue(task))
 
         task_ids = {task.id for task in tasks}
         if self._selected_task_id not in task_ids:
@@ -392,6 +506,21 @@ class DownloadsScreen(FetchyScreen):
         self.query_one("#cancel-button", Button).disabled = task.state not in _ACTIVE_STATES
         self.query_one("#retry-button", Button).disabled = task.state not in _RETRYABLE_STATES
         self.query_one("#delete-button", Button).disabled = task.state not in _REMOVABLE_STATES
+        self.query_one("#open-output-button", Button).disabled = (
+            task.state is not TaskState.COMPLETED
+            or task.output_path is None
+            or not task.output_path.exists()
+        )
+        self.query_one("#copy-path-button", Button).disabled = task.output_path is None
+        self.query_one("#copy-url-button", Button).disabled = False
+        position = self.fetchy_app.task_manager.queued_position(task.id)
+        queue_length = sum(
+            1 for candidate in self.fetchy_app.tasks_snapshot if candidate.state is TaskState.QUEUED
+        )
+        self.query_one("#move-up-button", Button).disabled = position in (None, 0)
+        self.query_one("#move-down-button", Button).disabled = (
+            position is None or position >= queue_length - 1
+        )
         self.query_one("#cancel-all-button", Button).disabled = not any(
             candidate.state in _ACTIVE_STATES for candidate in self.fetchy_app.tasks_snapshot
         )
@@ -425,6 +554,10 @@ class DownloadsScreen(FetchyScreen):
         if task.progress is None or task.progress.speed_bytes_per_second is None:
             return ""
         return format_speed(task.progress.speed_bytes_per_second)
+
+    def _task_queue(self, task: DownloadTask) -> str:
+        position = self.fetchy_app.task_manager.queued_position(task.id)
+        return "" if position is None else str(position + 1)
 
     def _format_duration(self, seconds: float) -> str:
         return format_duration(seconds)

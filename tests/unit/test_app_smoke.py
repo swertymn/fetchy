@@ -14,6 +14,7 @@ import pytest
 from textual.screen import Screen
 from textual.widgets import (
     Button,
+    Checkbox,
     Header,
     Input,
     RadioButton,
@@ -65,6 +66,7 @@ from fetchy.ui.screens import (
 )
 from fetchy.ui.screens.confirm import ConfirmScreen
 from fetchy.ui.screens.file_picker import FilePickerScreen
+from fetchy.ui.screens.help import HelpScreen
 from fetchy.ui.widgets.download_setup import DownloadSetup
 from fetchy.ui.widgets.empty_state import EmptyState
 from fetchy.ui.widgets.filename_builder import FilenameBuilder
@@ -295,6 +297,23 @@ async def test_number_keys_switch_screens(
 
         assert isinstance(app.screen, screen_type)
         assert app.screen.query_one(Navigation).active == nav_id
+
+
+async def test_question_mark_opens_keyboard_help() -> None:
+    app = FetchyApp()
+
+    async with app.run_test(size=(100, 40)) as pilot:
+        await pilot.press("question_mark")
+        await pilot.pause()
+
+        assert isinstance(app.screen, HelpScreen)
+        body = str(app.screen.query_one("#help-body", Static).render())
+        assert "Keyboard shortcuts" not in body
+        assert "Downloads" in body
+
+        await pilot.press("escape")
+        await pilot.pause()
+        assert isinstance(app.screen, DashboardScreen)
 
 
 async def test_navigation_tabs_follow_arrow_keys() -> None:
@@ -1970,6 +1989,122 @@ async def test_file_picker_filters_and_adds_all_matching(tmp_path: Path) -> None
         await pilot.pause()
 
         assert picked == [(video,)]
+
+
+async def test_downloads_open_and_copy_completed_output(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    media = tmp_path / "media" / "video.mp4"
+    opened: list[Path] = []
+    copied: list[str] = []
+
+    async def fake_download(
+        url: str,
+        options: DownloadOptions,
+        executable: str,
+        *,
+        progress_callback: ProgressCallback | None = None,
+        max_stderr_bytes: int = 65536,
+        logger: logging.Logger | None = None,
+    ) -> DownloadResult:
+        media.parent.mkdir(parents=True, exist_ok=True)
+        media.write_text("media", encoding="utf-8")
+        return DownloadResult(0, media, "")
+
+    async def fake_open(path: Path) -> bool:
+        opened.append(path)
+        return True
+
+    async def fake_copy(text: str) -> None:
+        copied.append(text)
+
+    monkeypatch.setattr("fetchy.app.download_media", fake_download)
+    monkeypatch.setattr("fetchy.ui.screens.downloads.open_path", fake_open)
+    monkeypatch.setattr("fetchy.ui.screens.downloads.write_clipboard_text", fake_copy)
+    app = FetchyApp()
+
+    async with app.run_test(size=(120, 50)) as pilot:
+        await pilot.pause()
+        app.start_download(
+            FAKE_MEDIA,
+            replace(FAKE_OPTIONS, destination=tmp_path / "media"),
+        )
+        await app.task_manager.wait_for_idle()
+        await pilot.press("2")
+        await pilot.pause()
+
+        await pilot.click("#open-output-button")
+        await pilot.pause()
+        await pilot.click("#copy-path-button")
+        await pilot.pause()
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+
+        assert opened == [media]
+        assert copied == [str(media)]
+
+
+async def test_settings_saves_metadata_and_subtitle_defaults(tmp_path: Path) -> None:
+    app = FetchyApp()
+
+    async with app.run_test(size=(100, 50)) as pilot:
+        await pilot.press("4")
+        await pilot.pause()
+        app.screen.query_one("#settings-embed-metadata", Checkbox).value = False
+        app.screen.query_one("#settings-embed-thumbnail", Checkbox).value = False
+        app.screen.query_one("#settings-download-subtitles", Checkbox).value = True
+        app.screen.query_one("#settings-subtitle-language", Input).value = "ru,en"
+
+        save = app.screen.query_one("#save-settings", Button)
+        save.focus()
+        await pilot.press("enter")
+        await pilot.pause()
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+
+        loaded = load_settings(app.config_path)
+        assert loaded.settings.embed_metadata is False
+        assert loaded.settings.embed_thumbnail is False
+        assert loaded.settings.download_subtitles is True
+        assert loaded.settings.subtitle_language == "ru,en"
+
+
+async def test_settings_reset_restores_defaults(tmp_path: Path) -> None:
+    config = tmp_path / "config.toml"
+    save_settings(
+        config,
+        replace(
+            default_settings(),
+            filename_template="custom.%(ext)s",
+            max_concurrent_downloads=5,
+            download_subtitles=True,
+            subtitle_language="ru",
+        ),
+    )
+    app = FetchyApp(config_path=config)
+
+    async with app.run_test(size=(100, 50)) as pilot:
+        await pilot.press("4")
+        await pilot.pause()
+
+        reset = app.screen.query_one("#reset-settings", Button)
+        reset.focus()
+        await pilot.press("enter")
+        await pilot.pause()
+        assert isinstance(app.screen, ConfirmScreen)
+
+        await pilot.click("#confirm-yes")
+        await pilot.pause()
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+
+        loaded = load_settings(app.config_path)
+        assert loaded.settings.filename_template == default_settings().filename_template
+        assert loaded.settings.max_concurrent_downloads == (
+            default_settings().max_concurrent_downloads
+        )
+        assert loaded.settings.download_subtitles is False
+        assert loaded.settings.subtitle_language == "en"
 
 
 async def test_download_form_passes_trim_times(

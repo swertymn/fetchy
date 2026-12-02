@@ -108,17 +108,22 @@ The user should be able to complete a normal download without visiting Settings.
 ### Downloads
 - Queue and active task list.
 - Multiple concurrent downloads with a conservative configurable limit.
+- Reorder queued downloads (move up/down).
 - Progress, speed, ETA when available, status, and destination.
 - Cancel task.
 - Retry failed task.
-- Open completed output from History where supported by the platform; Downloads shows the
-  saved path.
+- Open completed output where supported by the platform; Downloads shows the saved path.
+- Copy the output path or source URL to the system clipboard.
 - Do not promise pause/resume unless the underlying process and yt-dlp behavior can support it reliably. Initial release may offer cancel and retry only.
 
 ### History
 - Persist completed, failed, and cancelled task records.
 - Show title, media type, date, status, and output path.
+- Search by title, URL, uploader, or path and filter by state.
+- Show summary counts and combined size.
+- Export history to CSV.
 - Open output file/directory where supported.
+- Copy output path or source URL to the clipboard.
 - Retry a failed or cancelled task when enough request data is stored.
 - Do not automatically remove downloaded files when clearing history.
 
@@ -126,8 +131,7 @@ The user should be able to complete a normal download without visiting Settings.
 - Default download directory.
 - Default video quality and container preference.
 - Default audio format.
-- Embed metadata and thumbnail defaults via `[metadata]` in TOML; the current Settings
-  screen does not edit them, but the download form prefills them.
+- Embed metadata, embed thumbnail, download subtitles, and default subtitle language.
 - Maximum concurrent downloads.
 - Filename template with a visual builder.
 - Existing-file policy: skip (default) or explicit overwrite.
@@ -136,12 +140,13 @@ The user should be able to complete a normal download without visiting Settings.
   `solarized-dark`, `solarized-light`, `catppuccin-mocha`, `tokyo-night`, `monokai`.
 - Cookies from a file or a browser; the sources are mutually exclusive.
 - yt-dlp and ffmpeg executable paths (auto-detect by default).
+- Reset preferences to built-in defaults without touching history or media.
 
 Settings are edited in-app and saved atomically to TOML. Language changes apply after
 restart; theme changes apply immediately.
 
-Deferred: reset-settings action, subtitle-language defaults in Settings, and
-metadata toggles in the Settings screen.
+### Keyboard help
+- A `?` reference lists global and screen-specific shortcuts without leaving the app.
 
 ### Playlists
 - Show title, duration, and channel for every available entry.

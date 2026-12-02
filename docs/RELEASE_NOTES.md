@@ -1,8 +1,9 @@
 # Fetchy 1.0.3 — Release Notes
 
-> The working tree also adds an unreleased FFmpeg tab (local conversion, compression,
-> audio extraction) and download-time trimming. They are not part of the 1.0.3 release
-> artifacts.
+> The working tree also adds unreleased FFmpeg tools (conversion, compression, audio
+> conversion, trimming, file picker and batches) and workflow polish (queue reordering,
+> history search/stats/CSV export, clipboard actions, metadata Settings, reset, help).
+> They are not part of the 1.0.3 release artifacts.
 
 Fetchy is a keyboard-first terminal UI for YouTube downloads through the installed
 `yt-dlp` and `ffmpeg` executables. Version 1.0.3 repairs Python virtual-environment setup on Debian, Ubuntu, and

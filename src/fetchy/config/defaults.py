@@ -13,6 +13,7 @@ DEFAULT_FILENAME_TEMPLATE = "%(title)s [%(id)s].%(ext)s"
 DEFAULT_MAX_CONCURRENT_DOWNLOADS = 2
 MAX_CONCURRENT_DOWNLOADS = 8
 MIN_CONCURRENT_DOWNLOADS = 1
+DEFAULT_SUBTITLE_LANGUAGE = "en"
 
 VIDEO_QUALITIES = ("best", "2160p", "1440p", "1080p", "720p", "480p", "worst")
 VIDEO_CONTAINERS = ("mp4", "mkv", "auto")
@@ -61,6 +62,7 @@ def default_settings() -> AppSettings:
         embed_metadata=True,
         embed_thumbnail=True,
         download_subtitles=False,
+        subtitle_language=DEFAULT_SUBTITLE_LANGUAGE,
         interface_language="auto",
         theme="fetchy",
         existing_file_policy=ExistingFilePolicy.SKIP,

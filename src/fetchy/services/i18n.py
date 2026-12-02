@@ -434,6 +434,33 @@ _RU: dict[str, str] = {
     "Enter the trim end as mm:ss or hh:mm:ss.": (
         "Введите конец обрезки в формате мм:сс или чч:мм:сс."
     ),
+    "Copy path": "Копировать путь",
+    "Copy URL": "Копировать URL",
+    "Path copied to the clipboard.": "Путь скопирован в буфер обмена.",
+    "URL copied to the clipboard.": "URL скопирован в буфер обмена.",
+    "Move up": "Выше",
+    "Move down": "Ниже",
+    "Queue": "Очередь",
+    "Search history": "Поиск по истории",
+    "All records": "Все записи",
+    "No history yet.": "Истории пока нет.",
+    "Showing {visible} of {total} records.": "Показано {visible} из {total} записей.",
+    "{total} records · {completed} completed · {failed} failed · {cancelled} cancelled · {size} total": (
+        "Всего: {total} · завершено: {completed} · ошибок: {failed} · "
+        "отменено: {cancelled} · размер: {size}"
+    ),
+    "Export CSV": "Экспорт CSV",
+    "Could not export history: {error}": "Не удалось экспортировать историю: {error}",
+    "Exported {count} records to {path}.": "Экспортировано записей: {count} в {path}.",
+    "Metadata": "Метаданные",
+    "Default subtitle languages": "Языки субтитров по умолчанию",
+    "Reset settings to defaults?": "Сбросить настройки?",
+    "This resets preferences only. History and downloaded media are not removed.": (
+        "Сбрасываются только настройки. История и скачанные файлы не удаляются."
+    ),
+    "Reset to defaults": "Сбросить настройки",
+    "Keyboard shortcuts": "Горячие клавиши",
+    "Close": "Закрыть",
 }
 
 

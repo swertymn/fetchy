@@ -227,11 +227,10 @@ the TOML mapping. Notable points:
 - `yt_dlp_path` and `ffmpeg_path` are `None` for auto-detection.
 - `cookies_file` and `cookies_browser` are mutually exclusive in practice; the file
   wins during load with a warning.
-- Metadata defaults are `embed_metadata`, `embed_thumbnail`, and `download_subtitles`.
-  They are loaded from `[metadata]` TOML and used to prefill the download form; the
-  current Settings screen does not edit them.
-- There is no subtitle-language field in `AppSettings`; the download form starts at
-  `en` and accepts per-download codes.
+- Metadata defaults are `embed_metadata`, `embed_thumbnail`, `download_subtitles`, and
+  `subtitle_language`. They are loaded from `[metadata]` TOML, edited on the Settings
+  screen, and used to prefill the download form.
+- `subtitle_language` defaults to `en`; per-download codes can still override it.
 
 ### `SettingsLoadResult`
 
@@ -366,6 +365,8 @@ connection pool or WAL mode; operations are short and run in worker threads.
 - `clear()`: deletes all rows and returns the row count.
 - `delete_task(id)`: deletes one row and returns the row count.
 - Downloaded media is never deleted by any repository method.
+- CSV export is a point-in-time copy of terminal records; it does not change the
+  database or media files.
 
 ## 7. Runtime data limits
 

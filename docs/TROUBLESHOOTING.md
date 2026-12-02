@@ -120,8 +120,20 @@ downloads running.
 
 ## Clipboard
 
-The **Paste** button needs `wl-paste`, `xclip`, or `xsel`. If none is available, use
-the terminal paste shortcut, usually `Ctrl+Shift+V`.
+The **Paste** button and read actions need `wl-paste`, `xclip`, or `xsel`. Copy path and
+copy URL need `wl-copy`, `xclip`, or `xsel`. If none is available, use the terminal paste
+shortcut, usually `Ctrl+Shift+V`.
+
+## History export
+
+**Export CSV** writes `history-export-<timestamp>.csv` under
+`$XDG_DATA_HOME/fetchy/`. If export fails, check write permission for that directory.
+Exports contain paths and URLs; treat them as local sensitive data.
+
+## Keyboard help
+
+Press `?` on any screen. If the terminal or input field consumes `?`, use the Footer
+hints or open the Help binding through the terminal key sequence; `Esc` closes it.
 
 ## Playlists
 

@@ -7,6 +7,7 @@ not preserve unknown keys; this is documented in ``docs/CONFIGURATION.md``.
 from __future__ import annotations
 
 import os
+import re
 import tempfile
 import tomllib
 from pathlib import Path
@@ -17,6 +18,7 @@ from fetchy.config.defaults import (
     CONFIG_VERSION,
     COOKIE_BROWSERS,
     DEFAULT_FILENAME_TEMPLATE,
+    DEFAULT_SUBTITLE_LANGUAGE,
     EXISTING_FILE_POLICIES,
     INTERFACE_LANGUAGES,
     MAX_CONCURRENT_DOWNLOADS,
@@ -41,6 +43,7 @@ _TOML_ESCAPES = {
 }
 
 _UNSAFE_FILENAME_CHARACTERS = frozenset({"/", "\\"})
+_SUBTITLE_LANGUAGES = re.compile(r"^[A-Za-z0-9_.*,-]+$")
 
 
 def load_settings(path: Path) -> SettingsLoadResult:
@@ -153,6 +156,9 @@ def _settings_from_data(
     download_subtitles = _bool_setting(
         metadata, "download_subtitles", defaults.download_subtitles, warnings
     )
+    subtitle_language = _subtitle_language_setting(
+        metadata, "subtitle_language", DEFAULT_SUBTITLE_LANGUAGE, warnings
+    )
 
     yt_dlp_path = _optional_string(tools, "yt_dlp_path", warnings)
     ffmpeg_path = _optional_string(tools, "ffmpeg_path", warnings)
@@ -221,6 +227,7 @@ def _settings_from_data(
         embed_metadata=embed_metadata,
         embed_thumbnail=embed_thumbnail,
         download_subtitles=download_subtitles,
+        subtitle_language=subtitle_language,
         yt_dlp_path=yt_dlp_path,
         ffmpeg_path=ffmpeg_path,
         interface_language=interface_language,
@@ -268,6 +275,25 @@ def _bool_setting(section: dict[str, Any], key: str, default: bool, warnings: li
         warnings.append(f"{key} must be true or false; using {str(default).lower()}.")
         return default
     return value
+
+
+def _subtitle_language_setting(
+    section: dict[str, Any],
+    key: str,
+    default: str,
+    warnings: list[str],
+) -> str:
+    value = section.get(key)
+    if value is None:
+        return default
+    if not isinstance(value, str):
+        warnings.append(f"{key} must be a subtitle language string; using {default}.")
+        return default
+    normalized = value.replace(" ", "")
+    if not normalized or _SUBTITLE_LANGUAGES.fullmatch(normalized) is None:
+        warnings.append(f"{key} contains unsupported characters; using {default}.")
+        return default
+    return normalized
 
 
 def _non_empty_string(
@@ -380,6 +406,7 @@ def _serialize(settings: AppSettings) -> str:
         f"embed_metadata = {yes if settings.embed_metadata else no}",
         f"embed_thumbnail = {yes if settings.embed_thumbnail else no}",
         f"download_subtitles = {yes if settings.download_subtitles else no}",
+        f"subtitle_language = {_toml_string(settings.subtitle_language)}",
         "",
         "[tools]",
         f"yt_dlp_path = {_toml_string(settings.yt_dlp_path or '')}",

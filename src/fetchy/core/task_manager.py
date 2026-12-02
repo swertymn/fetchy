@@ -57,6 +57,43 @@ class TaskManager:
     def get(self, task_id: str) -> DownloadTask | None:
         return self._tasks.get(task_id)
 
+    def queued_position(self, task_id: str) -> int | None:
+        """Return the zero-based queue position for a queued task."""
+        try:
+            return self._queue.index(task_id)
+        except ValueError:
+            return None
+
+    def move_up(self, task_id: str) -> None:
+        """Move a queued task one position earlier in the queue."""
+        position = self.queued_position(task_id)
+        if position is None:
+            raise DownloadError(
+                "Only queued tasks can be reordered.",
+                suggestion="Wait until the task is queued or cancel it.",
+            )
+        if position == 0:
+            return
+        queue = list(self._queue)
+        queue[position - 1], queue[position] = queue[position], queue[position - 1]
+        self._queue = deque(queue)
+        self._notify()
+
+    def move_down(self, task_id: str) -> None:
+        """Move a queued task one position later in the queue."""
+        position = self.queued_position(task_id)
+        if position is None:
+            raise DownloadError(
+                "Only queued tasks can be reordered.",
+                suggestion="Wait until the task is queued or cancel it.",
+            )
+        if position >= len(self._queue) - 1:
+            return
+        queue = list(self._queue)
+        queue[position + 1], queue[position] = queue[position], queue[position + 1]
+        self._queue = deque(queue)
+        self._notify()
+
     def add_task(self, media: MediaInfo, options: DownloadOptions) -> DownloadTask:
         return self._enqueue(
             media.url,

@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
-from textual.widgets import DataTable, Static
+from textual.widgets import DataTable, Input, Select, Static
 
 from fetchy.app import FetchyApp
 from fetchy.core.downloader import DownloadResult, ProgressCallback
@@ -236,3 +236,133 @@ async def test_clear_history_requires_confirmation_and_keeps_files(
         assert app.screen.query_one("#history-empty").display
         assert await asyncio.to_thread(app.history_repository.list_tasks) == []
         assert media.exists()
+
+
+async def test_history_search_and_state_filter(tmp_path: Path) -> None:
+    app = FetchyApp()
+    await asyncio.to_thread(
+        app.history_repository.save_task,
+        _task(
+            "alpha",
+            state=TaskState.COMPLETED,
+            destination=tmp_path / "media",
+            title="Alpha video",
+        ),
+    )
+    await asyncio.to_thread(
+        app.history_repository.save_task,
+        _task(
+            "beta",
+            state=TaskState.FAILED,
+            destination=tmp_path / "media",
+            title="Beta video",
+        ),
+    )
+
+    async with app.run_test(size=(100, 40)) as pilot:
+        await pilot.press("3")
+        await pilot.pause()
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+        table = app.screen.query_one("#history-table", DataTable)
+
+        search = app.screen.query_one("#history-search", Input)
+        search.value = "alpha"
+        await pilot.pause()
+        assert table.row_count == 1
+
+        search.value = ""
+        app.screen.query_one("#history-filter", Select).value = "failed"
+        await pilot.pause()
+        assert table.row_count == 1
+        status = str(app.screen.query_one("#history-status", Static).render())
+        assert "Showing 1 of 2 records" in status
+
+
+async def test_history_stats_are_shown(tmp_path: Path) -> None:
+    app = FetchyApp()
+    await asyncio.to_thread(
+        app.history_repository.save_task,
+        _task("done", state=TaskState.COMPLETED, destination=tmp_path / "media"),
+    )
+    await asyncio.to_thread(
+        app.history_repository.save_task,
+        _task("failed", state=TaskState.FAILED, destination=tmp_path / "media"),
+    )
+
+    async with app.run_test(size=(100, 40)) as pilot:
+        await pilot.press("3")
+        await pilot.pause()
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+
+        stats = str(app.screen.query_one("#history-stats", Static).render())
+        assert "2 records" in stats
+        assert "1 completed" in stats
+        assert "1 failed" in stats
+
+
+async def test_history_export_writes_csv(tmp_path: Path) -> None:
+    app = FetchyApp()
+    await asyncio.to_thread(
+        app.history_repository.save_task,
+        _task(
+            "abc",
+            state=TaskState.COMPLETED,
+            destination=tmp_path / "media",
+            title="Exported video",
+        ),
+    )
+
+    async with app.run_test(size=(100, 40)) as pilot:
+        await pilot.press("3")
+        await pilot.pause()
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+
+        await pilot.click("#export-button")
+        await pilot.pause()
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+
+        exports = list(app.paths.data_dir.glob("history-export-*.csv"))
+        assert len(exports) == 1
+        text = exports[0].read_text(encoding="utf-8")
+        assert "title,url,mode,state" in text
+        assert "Exported video" in text
+
+
+async def test_history_copy_path_uses_the_clipboard(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    media = tmp_path / "video.mp4"
+    media.write_text("media", encoding="utf-8")
+    copied: list[str] = []
+
+    async def fake_copy(text: str) -> None:
+        copied.append(text)
+
+    monkeypatch.setattr("fetchy.ui.screens.history.write_clipboard_text", fake_copy)
+    app = FetchyApp()
+    await asyncio.to_thread(
+        app.history_repository.save_task,
+        _task(
+            "abc",
+            state=TaskState.COMPLETED,
+            destination=tmp_path / "media",
+            output_path=media,
+        ),
+    )
+
+    async with app.run_test(size=(100, 40)) as pilot:
+        await pilot.press("3")
+        await pilot.pause()
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+
+        await pilot.click("#history-copy-path-button")
+        await pilot.pause()
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+
+        assert copied == [str(media)]

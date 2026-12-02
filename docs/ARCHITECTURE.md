@@ -98,7 +98,8 @@ src/fetchy/
 │   ├── dependencies.py     yt-dlp/ffmpeg/JS runtime probing and EJS gating
 │   ├── debug_log.py        rotating file log + 500-entry memory buffer
 │   ├── redaction.py        secret/signed-URL redaction for logs
-│   ├── clipboard.py        wl-paste/xclip/xsel reader
+│   ├── clipboard.py        wl-paste/xclip/xsel clipboard read/write
+│   ├── history_export.py   CSV export for terminal history records
 │   ├── i18n.py             English-keyed English/Russian translation
 │   ├── platform.py         XDG paths and open-with-system handler
 │   └── updater.py          GitHub release check and explicit yt-dlp update
@@ -107,7 +108,7 @@ src/fetchy/
     ├── bindings.py         localized binding descriptions
     ├── formatting.py       duration/bytes/state formatting
     ├── styles/app.tcss     layout and responsive rules
-    ├── screens/            Dashboard, Downloads, FFmpeg, History, Settings, About, Debug, FilePicker
+    ├── screens/            Dashboard, Downloads, FFmpeg, History, Settings, About, Debug, FilePicker, Help
     └── widgets/            header, navigation, media summary, forms, bars, states
 ```
 
@@ -318,9 +319,11 @@ SettingsScreen form
 ```
 
 Language changes do not rebuild every mounted label; they are practical after a
-restart. The current Settings screen edits interface, destination, concurrency,
-quality/container/audio, existing-file policy, filename template, cookies, and tool
-paths. Metadata defaults remain TOML-editable values used to prefill the download form.
+restart. The Settings screen edits interface, destination, concurrency,
+quality/container/audio, existing-file policy, metadata/subtitle defaults, filename
+template, cookies, and tool paths. **Reset to defaults** populates the form with
+`default_settings()` after confirmation and saves normally; history and media are not
+touched.
 
 ### 5.10 yt-dlp maintenance
 
@@ -391,8 +394,9 @@ Finished jobs can be cleared from the session list. They never reach SQLite hist
 | ffprobe duration | async subprocess with 20 s timeout; failures leave progress unknown |
 | Progress updates | `DownloadProgress` callbacks → reactive task snapshot |
 | Dependency probes | concurrent `asyncio.gather` with 5 s per probe |
-| Clipboard | worker → bounded subprocess (2 s, 64 KiB) |
+| Clipboard | worker → bounded subprocess (2 s, 64 KiB) for read and write |
 | History load/save/clear/delete | `asyncio.to_thread` around synchronous SQLite |
+| History CSV export | `asyncio.to_thread` around file write |
 | Settings save | `asyncio.to_thread` around atomic TOML write |
 | yt-dlp release check | `asyncio.to_thread` around `urllib` with 10 s timeout |
 | yt-dlp update | worker → `run_process` with 120 s timeout |
@@ -531,15 +535,19 @@ Screen responsibilities:
 | Screen | Main widgets | Actions |
 |---|---|---|
 | Dashboard | URL input, Paste/Inspect, dependency summary, media summary, download setup, playlist selection | inspect, paste, back, start single/playlist |
-| Downloads | DataTable, details panel, progress bar, action buttons | cancel, retry, delete, cancel all |
+| Downloads | DataTable, details panel, progress bar, action buttons | open, copy path/URL, reorder queue, cancel, retry, delete, cancel all |
 | FFmpeg | operation sub-tabs, file picker and batch input list, output form, preview, job table | add files, remove/clear, start, cancel, retry, clear finished |
-| History | DataTable, details panel, action buttons | open, retry, clear history |
-| Settings | Select/Input controls, filename builder | validate and atomically save |
+| History | search/filter controls, summary stats, DataTable, details panel, export/copy actions | open, retry, copy path/URL, export CSV, clear history |
+| Settings | Select/Input controls, metadata toggles, filename builder | validate and atomically save, reset defaults |
 | About | version/paths, dependency report, update controls | re-check, check latest, update yt-dlp |
 | Debug | RichLog of in-memory entries | live log viewing |
+| Help | modal keyboard reference | close |
 
 The Dashboard uses a `ContentSwitcher` between the URL form and the inspected-media
 view. Playlist mode hides the single-video start button and shows the selection widget.
+
+`HelpScreen` is a modal bound to `?`. `FilePickerScreen` is a modal used by the FFmpeg
+screen. Both dismiss with Escape and do not change the active primary screen.
 
 ## 12. Internationalization and themes
 

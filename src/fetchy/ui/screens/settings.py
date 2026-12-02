@@ -8,17 +8,19 @@ from pathlib import Path
 
 from textual.app import ComposeResult
 from textual.containers import Horizontal
-from textual.widgets import Button, Input, Select, Static
+from textual.widgets import Button, Checkbox, Input, Select, Static
 
 from fetchy.config.defaults import (
     COOKIE_BROWSERS,
     MAX_CONCURRENT_DOWNLOADS,
     MIN_CONCURRENT_DOWNLOADS,
+    default_settings,
 )
 from fetchy.config.manager import save_settings
 from fetchy.core.options import (
     validate_destination,
     validate_filename_template,
+    validate_subtitle_languages,
 )
 from fetchy.domain.enums import (
     AudioFormat,
@@ -29,6 +31,7 @@ from fetchy.domain.enums import (
 from fetchy.domain.errors import ConfigError, DownloadError
 from fetchy.domain.models import AppSettings
 from fetchy.ui.screens.base import FetchyScreen
+from fetchy.ui.screens.confirm import ConfirmScreen
 from fetchy.ui.widgets.filename_builder import FilenameBuilder
 
 _LANGUAGE_OPTIONS = [
@@ -169,6 +172,31 @@ class SettingsScreen(FetchyScreen):
             compact=True,
         )
 
+        yield Static(t("Metadata"), classes="section-title")
+        yield Checkbox(
+            t("Embed metadata"),
+            value=settings.embed_metadata,
+            id="settings-embed-metadata",
+        )
+        yield Checkbox(
+            t("Embed thumbnail"),
+            value=settings.embed_thumbnail,
+            id="settings-embed-thumbnail",
+        )
+        yield Checkbox(
+            t("Download subtitles"),
+            value=settings.download_subtitles,
+            id="settings-download-subtitles",
+        )
+        yield Static(t("Default subtitle languages"), classes="field-label")
+        yield Input(
+            value=settings.subtitle_language,
+            placeholder=t("Subtitle languages, e.g. en,de"),
+            id="settings-subtitle-language",
+            disabled=not settings.download_subtitles,
+            compact=True,
+        )
+
         yield Static(t("File naming"), classes="section-title")
         yield Static(
             t("Build the filename from fields or edit the template manually."),
@@ -221,11 +249,62 @@ class SettingsScreen(FetchyScreen):
 
         with Horizontal(id="settings-actions"):
             yield Button(t("Save settings"), id="save-settings", variant="primary")
+            yield Button(t("Reset to defaults"), id="reset-settings", variant="warning")
         yield Static("", id="settings-status", classes="muted", markup=False)
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         if event.button.id == "save-settings":
             self._save()
+        elif event.button.id == "reset-settings":
+            self._confirm_reset()
+
+    def on_checkbox_changed(self, event: Checkbox.Changed) -> None:
+        if event.checkbox.id == "settings-download-subtitles":
+            self.query_one("#settings-subtitle-language", Input).disabled = not event.value
+
+    def _confirm_reset(self) -> None:
+        self.app.push_screen(
+            ConfirmScreen(
+                self.t("Reset settings to defaults?"),
+                self.t(
+                    "This resets preferences only. History and downloaded media are not removed."
+                ),
+                confirm_label=self.t("Reset to defaults"),
+                translator=self.fetchy_app.translator,
+            ),
+            self._on_reset_confirmed,
+        )
+
+    def _on_reset_confirmed(self, confirmed: bool | None) -> None:
+        if not confirmed:
+            return
+        defaults = default_settings()
+        self._populate_form(defaults)
+        self._save()
+
+    def _populate_form(self, settings: AppSettings) -> None:
+        self.query_one("#language-select", Select).value = settings.interface_language
+        self.query_one("#theme-select", Select).value = settings.theme
+        self.query_one("#settings-destination", Input).value = str(settings.download_directory)
+        self.query_one("#max-downloads-select", Select).value = str(
+            settings.max_concurrent_downloads
+        )
+        self.query_one("#settings-quality", Select).value = settings.video_quality
+        self.query_one("#settings-container", Select).value = settings.video_container
+        self.query_one("#settings-audio", Select).value = settings.audio_format
+        self.query_one("#existing-files-select", Select).value = settings.existing_file_policy.value
+        self.query_one(FilenameBuilder).set_template(settings.filename_template)
+        self.query_one("#cookies-file", Input).value = settings.cookies_file or ""
+        self.query_one("#cookies-browser", Select).value = settings.cookies_browser or ""
+        self.query_one("#yt-dlp-path", Input).value = settings.yt_dlp_path or ""
+        self.query_one("#ffmpeg-path", Input).value = settings.ffmpeg_path or ""
+        self.query_one("#settings-embed-metadata", Checkbox).value = settings.embed_metadata
+        self.query_one("#settings-embed-thumbnail", Checkbox).value = settings.embed_thumbnail
+        subtitles = self.query_one("#settings-download-subtitles", Checkbox)
+        subtitles.value = settings.download_subtitles
+        language = self.query_one("#settings-subtitle-language", Input)
+        language.value = settings.subtitle_language
+        language.disabled = not settings.download_subtitles
 
     def _save(self) -> None:
         try:
@@ -253,6 +332,13 @@ class SettingsScreen(FetchyScreen):
         policy = ExistingFilePolicy(_select_value(self.query_one("#existing-files-select", Select)))
         language = _select_value(self.query_one("#language-select", Select))
         theme = _select_value(self.query_one("#theme-select", Select))
+        subtitles_enabled = self.query_one("#settings-download-subtitles", Checkbox).value
+        subtitle_value = (
+            self.query_one("#settings-subtitle-language", Input).value.strip()
+            or self.fetchy_app.settings.subtitle_language
+            or "en"
+        )
+        subtitle_language = validate_subtitle_languages(subtitle_value)
 
         cookie_file_raw = self.query_one("#cookies-file", Input).value.strip()
         cookie_browser = _select_value(self.query_one("#cookies-browser", Select)) or None
@@ -281,6 +367,10 @@ class SettingsScreen(FetchyScreen):
             video_quality=quality.value,
             video_container=container.value,
             audio_format=audio.value,
+            embed_metadata=self.query_one("#settings-embed-metadata", Checkbox).value,
+            embed_thumbnail=self.query_one("#settings-embed-thumbnail", Checkbox).value,
+            download_subtitles=subtitles_enabled,
+            subtitle_language=subtitle_language,
             existing_file_policy=policy,
             interface_language=language,
             theme=theme,

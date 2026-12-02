@@ -12,6 +12,8 @@ from fetchy.services.clipboard import (
     ClipboardRunner,
     read_clipboard_text,
     resolve_clipboard_command,
+    resolve_clipboard_write_command,
+    write_clipboard_text,
 )
 
 
@@ -127,3 +129,55 @@ async def test_large_clipboard_is_reported(monkeypatch: pytest.MonkeyPatch) -> N
         await read_clipboard_text(runner=_runner(stdout_truncated=True))
 
     assert "too large" in error.value.summary.lower()
+
+
+def test_wayland_write_command_is_preferred(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        "fetchy.services.clipboard.shutil.which",
+        lambda name: f"/usr/bin/{name}" if name == "wl-copy" else None,
+    )
+
+    command = resolve_clipboard_write_command({"WAYLAND_DISPLAY": "wayland-1", "DISPLAY": ":0"})
+
+    assert command == ("/usr/bin/wl-copy",)
+
+
+def test_x11_write_command_is_used_without_wayland(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        "fetchy.services.clipboard.shutil.which",
+        lambda name: f"/usr/bin/{name}" if name == "xclip" else None,
+    )
+
+    command = resolve_clipboard_write_command({"DISPLAY": ":0"})
+
+    assert command == ("/usr/bin/xclip", "-selection", "clipboard")
+
+
+async def test_clipboard_text_can_be_written(monkeypatch: pytest.MonkeyPatch) -> None:
+    written: list[tuple[tuple[str, ...], bytes]] = []
+
+    async def writer(arguments: Sequence[str], payload: bytes, *, timeout: float) -> None:
+        written.append((tuple(arguments), payload))
+
+    monkeypatch.setattr(
+        "fetchy.services.clipboard.resolve_clipboard_write_command",
+        lambda: ("/usr/bin/wl-copy",),
+    )
+    await write_clipboard_text("https://example.com/video", writer=writer)
+
+    assert written == [(("/usr/bin/wl-copy",), b"https://example.com/video")]
+
+
+async def test_empty_clipboard_text_is_not_written() -> None:
+    with pytest.raises(ClipboardError):
+        await write_clipboard_text("")
+
+
+async def test_clipboard_write_failure_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def failing_writer(arguments: Sequence[str], payload: bytes, *, timeout: float) -> None:
+        raise ClipboardError("Could not write to the clipboard.")
+
+    with pytest.raises(ClipboardError):
+        await write_clipboard_text("text", writer=failing_writer)

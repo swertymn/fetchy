@@ -236,6 +236,7 @@ class AppSettings:
     embed_metadata: bool
     embed_thumbnail: bool
     download_subtitles: bool
+    subtitle_language: str = "en"
     yt_dlp_path: str | None = None
     ffmpeg_path: str | None = None
     interface_language: str = "auto"
