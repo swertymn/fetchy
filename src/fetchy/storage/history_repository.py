@@ -24,8 +24,8 @@ from fetchy.domain.models import (
 )
 from fetchy.storage.database import Database
 
-_OPTIONS_VERSION = 4
-_SUPPORTED_OPTIONS_VERSIONS = {1, 2, 3, 4}
+_OPTIONS_VERSION = 5
+_SUPPORTED_OPTIONS_VERSIONS = {1, 2, 3, 4, 5}
 _TERMINAL_STATES = {
     TaskState.COMPLETED,
     TaskState.FAILED,
@@ -156,6 +156,7 @@ def _encode_options(options: DownloadOptions) -> str:
         "audio_language": options.audio_language or "",
         "js_runtime": options.js_runtime or "",
         "remote_components": options.remote_components,
+        "download_sections": options.download_sections or "",
     }
     return json.dumps(payload, ensure_ascii=False)
 
@@ -190,6 +191,7 @@ def _decode_options(raw: str) -> DownloadOptions | None:
             audio_language=str(payload.get("audio_language") or "") or None,
             js_runtime=str(payload.get("js_runtime") or "") or None,
             remote_components=bool(payload.get("remote_components", False)),
+            download_sections=str(payload.get("download_sections") or "") or None,
         )
     except (KeyError, TypeError, ValueError):
         return None

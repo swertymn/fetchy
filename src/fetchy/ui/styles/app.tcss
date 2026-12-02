@@ -250,6 +250,120 @@ EmptyState {
     margin-top: 1;
 }
 
+#trim-row,
+#ffmpeg-trim-row {
+    height: auto;
+}
+
+#trim-start,
+#trim-end,
+#ffmpeg-trim-start,
+#ffmpeg-trim-end {
+    width: 1fr;
+    margin-right: 1;
+}
+
+#ffmpeg-input,
+#ffmpeg-output-folder,
+#ffmpeg-output-name {
+    width: 100%;
+}
+
+#ffmpeg-operation-tabs {
+    height: 2;
+    padding: 0;
+    background: $surface;
+    border-bottom: solid $panel;
+}
+
+#ffmpeg-operation-tabs Tab {
+    color: $text-muted;
+}
+
+#ffmpeg-operation-tabs Tab.-active {
+    color: $background;
+    background: $primary;
+    text-style: bold;
+}
+
+#ffmpeg-operation-tabs:focus Tab.-active {
+    color: $background;
+    background: $primary;
+    text-style: bold underline;
+}
+
+#ffmpeg-operation-help {
+    height: auto;
+    padding-top: 1;
+}
+
+#ffmpeg-inputs {
+    width: 100%;
+    height: 8;
+    min-height: 4;
+    border: solid $panel;
+}
+
+#ffmpeg-input-actions {
+    height: auto;
+    margin-top: 1;
+}
+
+#ffmpeg-input-actions Button {
+    margin-right: 1;
+}
+
+#ffmpeg-input-summary {
+    height: auto;
+    padding-top: 1;
+}
+
+#ffmpeg-primary-row,
+#ffmpeg-video-row,
+#ffmpeg-encoding-column,
+#ffmpeg-quality-column,
+#ffmpeg-scale-column,
+#ffmpeg-audio-quality-column,
+#ffmpeg-actions {
+    height: auto;
+}
+
+#ffmpeg-primary-row Select,
+#ffmpeg-video-row Select,
+#ffmpeg-encoding-column Select,
+#ffmpeg-quality-column Select,
+#ffmpeg-scale-column Select,
+#ffmpeg-audio-quality-column Select {
+    width: 100%;
+}
+
+#ffmpeg-preview {
+    height: auto;
+    padding: 1;
+    margin-top: 1;
+    background: $panel;
+    border: solid $panel;
+}
+
+#ffmpeg-actions {
+    margin-top: 1;
+}
+
+#ffmpeg-actions Button {
+    margin-right: 1;
+}
+
+#ffmpeg-status,
+#ffmpeg-job-details {
+    height: auto;
+    padding-top: 1;
+}
+
+#ffmpeg-jobs-table {
+    height: auto;
+    max-height: 8;
+}
+
 #settings-actions {
     height: auto;
     margin-top: 2;
@@ -366,6 +480,63 @@ ConfirmScreen {
     background: $background 60%;
 }
 
+FilePickerScreen {
+    align: center middle;
+    background: $background 60%;
+}
+
+#file-picker-dialog {
+    width: 92%;
+    max-width: 100;
+    height: 90%;
+    max-height: 40;
+    padding: 1 2;
+    border: thick $border;
+    background: $surface;
+}
+
+#file-picker-title {
+    padding-bottom: 1;
+    text-style: bold;
+}
+
+#file-picker-path-row {
+    height: auto;
+}
+
+#file-picker-path-row Input {
+    width: 1fr;
+}
+
+#file-picker-path-row Button {
+    margin-left: 1;
+}
+
+#picker-folders,
+#picker-extensions {
+    width: 100%;
+}
+
+#picker-status {
+    height: auto;
+    padding-top: 1;
+}
+
+#picker-files {
+    height: 1fr;
+    min-height: 6;
+    border: solid $panel;
+}
+
+#picker-actions {
+    height: auto;
+    margin-top: 1;
+}
+
+#picker-actions Button {
+    margin-right: 1;
+}
+
 #confirm-dialog {
     width: 90%;
     max-width: 64;
@@ -437,10 +608,21 @@ Screen.narrow Navigation {
 }
 
 Screen.narrow #task-table,
-Screen.narrow #history-table {
+Screen.narrow #history-table,
+Screen.narrow #ffmpeg-jobs-table {
     max-height: 5;
 }
 
 Screen.narrow #extras-row {
     layout: vertical;
+}
+
+Screen.narrow #ffmpeg-primary-row,
+Screen.narrow #ffmpeg-video-row {
+    layout: vertical;
+}
+
+Screen.narrow #file-picker-dialog {
+    width: 100%;
+    height: 100%;
 }

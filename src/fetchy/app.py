@@ -16,11 +16,15 @@ from textual.screen import Screen
 from fetchy import installed_version
 from fetchy.config.manager import load_settings
 from fetchy.core.downloader import download_failure, download_media
+from fetchy.core.ffmpeg_manager import FFmpegManager, MediaProgressCallback
+from fetchy.core.ffmpeg_probe import probe_duration, resolve_ffprobe
+from fetchy.core.ffmpeg_runner import ffmpeg_failure, run_ffmpeg
 from fetchy.core.task_manager import TaskManager, TaskProgressCallback
 from fetchy.core.url_inspector import inspect_url
 from fetchy.domain.enums import ContentKind
 from fetchy.domain.errors import (
     DownloadError,
+    FFmpegError,
     InspectionError,
     StorageError,
 )
@@ -30,6 +34,8 @@ from fetchy.domain.models import (
     DependencyStatus,
     DownloadOptions,
     DownloadTask,
+    FFmpegJob,
+    FFmpegOptions,
     MediaInfo,
     PlaylistEntry,
     SettingsLoadResult,
@@ -46,6 +52,7 @@ from fetchy.ui.screens import (
     DashboardScreen,
     DebugScreen,
     DownloadsScreen,
+    FFmpegScreen,
     HistoryScreen,
     SettingsScreen,
 )
@@ -60,6 +67,7 @@ class FetchyApp(App[None]):
     CSS_PATH = "ui/styles/app.tcss"
     ENABLE_COMMAND_PALETTE = False
     tasks_snapshot: reactive[tuple[DownloadTask, ...]] = reactive((), init=False)
+    ffmpeg_jobs_snapshot: reactive[tuple[FFmpegJob, ...]] = reactive((), init=False)
     SCREENS: ClassVar[dict[str, Callable[[], Screen[Any]]]] = {
         "dashboard": DashboardScreen,
         "downloads": DownloadsScreen,
@@ -67,6 +75,7 @@ class FetchyApp(App[None]):
         "settings": SettingsScreen,
         "about": AboutScreen,
         "debug": DebugScreen,
+        "ffmpeg": FFmpegScreen,
     }
     BINDINGS: ClassVar[list[BindingType]] = [
         Binding("f10", "quit", "Quit", key_display="F10", priority=True),
@@ -76,6 +85,7 @@ class FetchyApp(App[None]):
         Binding("4", "switch_screen('settings')", "Settings"),
         Binding("5", "switch_screen('about')", "About"),
         Binding("6", "switch_screen('debug')", "Debug"),
+        Binding("7", "switch_screen('ffmpeg')", "FFmpeg"),
         Binding("0", "quit", "Quit", show=False, priority=True),
         Binding("q", "quit", "Quit", show=False, priority=True),
         Binding("ctrl+q", "quit", "Quit", show=False, priority=True),
@@ -104,6 +114,10 @@ class FetchyApp(App[None]):
             runner=self._run_task_download,
             on_change=self._refresh_tasks,
             on_terminal=self._persist_task,
+        )
+        self.ffmpeg_manager = FFmpegManager(
+            runner=self._run_ffmpeg_job,
+            on_change=self._refresh_ffmpeg_jobs,
         )
         for theme in THEMES.values():
             self.register_theme(theme)
@@ -271,6 +285,89 @@ class FetchyApp(App[None]):
     def _refresh_tasks(self) -> None:
         self.tasks_snapshot = self.task_manager.tasks()
 
+    def _refresh_ffmpeg_jobs(self) -> None:
+        self.ffmpeg_jobs_snapshot = self.ffmpeg_manager.jobs()
+
+    def start_ffmpeg_job(self, options: FFmpegOptions) -> FFmpegJob:
+        """Queue one local ffmpeg operation."""
+        return self.start_ffmpeg_jobs([options])[0]
+
+    def start_ffmpeg_jobs(self, options: Sequence[FFmpegOptions]) -> list[FFmpegJob]:
+        """Queue local ffmpeg operations, one job per input file."""
+        jobs: list[FFmpegJob] = []
+        for option in options:
+            self.debug_log.ffmpeg.info(
+                "ffmpeg job requested: %s %s -> %s",
+                option.operation.value,
+                option.input_path,
+                option.output_path,
+            )
+            jobs.append(self.ffmpeg_manager.add(option))
+        return jobs
+
+    async def cancel_ffmpeg_job(self, job_id: str) -> None:
+        await self.ffmpeg_manager.cancel(job_id)
+
+    def retry_ffmpeg_job(self, job_id: str) -> FFmpegJob:
+        return self.ffmpeg_manager.retry(job_id)
+
+    def clear_finished_ffmpeg_jobs(self) -> int:
+        return self.ffmpeg_manager.clear_finished()
+
+    async def _run_ffmpeg_job(
+        self, job: FFmpegJob, progress_callback: MediaProgressCallback
+    ) -> Path | None:
+        report = await self.ensure_dependency_report()
+        ffmpeg = report.ffmpeg
+        if not ffmpeg.available or ffmpeg.path is None:
+            raise FFmpegError(
+                "ffmpeg is not available.",
+                suggestion=ffmpeg.detail
+                or "Install ffmpeg or set tools.ffmpeg_path in config.toml.",
+            )
+        options = job.options
+        try:
+            options.output_directory.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            raise FFmpegError(
+                "Could not create the output folder.",
+                suggestion="Choose a folder you can write to and try again.",
+                detail=str(exc),
+            ) from exc
+
+        ffprobe = resolve_ffprobe(str(ffmpeg.path))
+        duration = await probe_duration(
+            ffprobe,
+            options.input_path,
+            logger=self.debug_log.ffmpeg,
+        )
+        self.debug_log.ffmpeg.info(
+            "job %s: starting ffmpeg %s (duration=%s)",
+            job.id,
+            options.operation.value,
+            duration if duration is not None else "unknown",
+        )
+        result = await run_ffmpeg(
+            options,
+            str(ffmpeg.path),
+            duration_seconds=duration,
+            progress_callback=progress_callback,
+            logger=self.debug_log.ffmpeg,
+        )
+        if result.returncode != 0:
+            error = ffmpeg_failure(result.stderr, result.returncode)
+            self.debug_log.ffmpeg.error("job %s failed: %s", job.id, error.summary)
+            if error.detail:
+                self.debug_log.ffmpeg.warning("job %s detail: %s", job.id, error.detail)
+            raise error
+        if not result.output_path.is_file():
+            raise FFmpegError(
+                "The ffmpeg operation finished but the output file is missing.",
+                suggestion="Check the output folder and the Debug tab for details.",
+            )
+        self.debug_log.ffmpeg.info("job %s completed: %s", job.id, result.output_path)
+        return result.output_path
+
     def apply_settings(self, settings: AppSettings) -> None:
         """Apply saved settings immediately where possible."""
         self.settings = settings
@@ -366,9 +463,10 @@ class FetchyApp(App[None]):
         return result.output_path
 
     async def action_quit(self) -> None:
-        """Cancel queued/active downloads before leaving the app."""
-        self.debug_log.fetchy.info("shutting down; cancelling download tasks")
+        """Cancel queued/active downloads and ffmpeg jobs before leaving the app."""
+        self.debug_log.fetchy.info("shutting down; cancelling download and ffmpeg tasks")
         await self.task_manager.shutdown()
+        await self.ffmpeg_manager.shutdown()
         self.exit()
 
 

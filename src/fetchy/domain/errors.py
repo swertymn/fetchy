@@ -53,3 +53,13 @@ class StorageError(FetchyError):
         self.summary = summary
         self.suggestion = suggestion
         self.detail = detail
+
+
+class FFmpegError(FetchyError):
+    """A local ffmpeg operation could not be started or completed."""
+
+    def __init__(self, summary: str, *, suggestion: str = "", detail: str = "") -> None:
+        super().__init__(summary)
+        self.summary = summary
+        self.suggestion = suggestion
+        self.detail = detail

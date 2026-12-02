@@ -22,6 +22,7 @@ from textual.widgets import (
     SelectionList,
     Static,
     Tab,
+    Tabs,
 )
 
 from fetchy import __version__
@@ -29,6 +30,7 @@ from fetchy.app import FetchyApp
 from fetchy.config.defaults import default_settings
 from fetchy.config.manager import load_settings, save_settings
 from fetchy.core.downloader import DownloadResult, ProgressCallback
+from fetchy.core.ffmpeg_runner import FFmpegResult
 from fetchy.domain.enums import (
     AudioFormat,
     ContentKind,
@@ -45,8 +47,10 @@ from fetchy.domain.models import (
     DownloadOptions,
     DownloadProgress,
     DownloadTask,
+    FFmpegOptions,
     MediaFormat,
     MediaInfo,
+    MediaProgress,
     PlaylistEntry,
     PlaylistInfo,
 )
@@ -55,10 +59,12 @@ from fetchy.ui.screens import (
     DashboardScreen,
     DebugScreen,
     DownloadsScreen,
+    FFmpegScreen,
     HistoryScreen,
     SettingsScreen,
 )
 from fetchy.ui.screens.confirm import ConfirmScreen
+from fetchy.ui.screens.file_picker import FilePickerScreen
 from fetchy.ui.widgets.download_setup import DownloadSetup
 from fetchy.ui.widgets.empty_state import EmptyState
 from fetchy.ui.widgets.filename_builder import FilenameBuilder
@@ -216,6 +222,7 @@ SCREEN_KEYS: tuple[tuple[str, str, type[Screen[Any]]], ...] = (
     ("4", "settings", SettingsScreen),
     ("5", "about", AboutScreen),
     ("6", "debug", DebugScreen),
+    ("7", "ffmpeg", FFmpegScreen),
 )
 
 
@@ -1691,3 +1698,302 @@ def test_prepare_download_options_skips_ejs_for_old_ytdlp() -> None:
 
     assert prepared.js_runtime is None
     assert prepared.remote_components is False
+
+
+async def test_ffmpeg_screen_switches_formats_by_operation() -> None:
+    app = FetchyApp()
+
+    async with app.run_test(size=(100, 50)) as pilot:
+        await pilot.press("7")
+        await pilot.pause()
+
+        assert isinstance(app.screen, FFmpegScreen)
+        assert app.screen.query_one(Navigation).active == "ffmpeg"
+        assert app.screen.query_one("#ffmpeg-encoding-column").display
+        assert not app.screen.query_one("#ffmpeg-quality-column").display
+        assert not app.screen.query_one("#ffmpeg-scale-column").display
+        assert not app.screen.query_one("#ffmpeg-audio-quality-column").display
+
+        encoding = app.screen.query_one("#ffmpeg-encoding", Select)
+        encoding.value = "reencode"
+        await pilot.pause()
+        assert app.screen.query_one("#ffmpeg-quality-column").display
+        assert app.screen.query_one("#ffmpeg-scale-column").display
+
+        operation_tabs = app.screen.query_one("#ffmpeg-operation-tabs", Tabs)
+        operation_tabs.active = "extract_audio"
+        await pilot.pause()
+        targets = app.screen.query_one("#ffmpeg-target", Select)
+        values = [value for _, value in targets._options]
+        assert "mp3" in values
+        assert "aac" in values
+        assert "mp4" not in values
+        assert not app.screen.query_one("#ffmpeg-quality-column").display
+        assert not app.screen.query_one("#ffmpeg-scale-column").display
+        assert not app.screen.query_one("#ffmpeg-encoding-column").display
+        assert app.screen.query_one("#ffmpeg-audio-quality-column").display
+
+        operation_tabs.active = "compress"
+        await pilot.pause()
+        values = [value for _, value in targets._options]
+        assert "mp4" in values
+        assert "webm" in values
+        assert "avi" not in values
+        assert app.screen.query_one("#ffmpeg-quality-column").display
+        assert app.screen.query_one("#ffmpeg-scale-column").display
+        assert not app.screen.query_one("#ffmpeg-encoding-column").display
+        assert not app.screen.query_one("#ffmpeg-audio-quality-column").display
+
+        operation_tabs.active = "convert"
+        await pilot.pause()
+        values = [value for _, value in targets._options]
+        assert "avi" in values
+        assert "ts" in values
+        assert app.screen.query_one("#ffmpeg-encoding-column").display
+        assert app.screen.query_one("#ffmpeg-quality-column").display
+        assert app.screen.query_one("#ffmpeg-scale-column").display
+
+
+async def test_ffmpeg_screen_runs_a_local_job(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    source = tmp_path / "source.mkv"
+    source.write_text("fake media", encoding="utf-8")
+
+    async def fake_probe(
+        ffprobe: str | None,
+        input_path: Path,
+        *,
+        logger: logging.Logger | None = None,
+    ) -> float | None:
+        return None
+
+    async def fake_run(
+        options: FFmpegOptions,
+        executable: str,
+        *,
+        duration_seconds: float | None = None,
+        progress_callback: Any = None,
+        max_stderr_bytes: int = 65536,
+        logger: logging.Logger | None = None,
+    ) -> FFmpegResult:
+        options.output_path.parent.mkdir(parents=True, exist_ok=True)
+        options.output_path.write_text("converted", encoding="utf-8")
+        if progress_callback is not None:
+            progress_callback(MediaProgress(processed_seconds=5, total_seconds=10))
+            progress_callback(MediaProgress(processed_seconds=10, total_seconds=10))
+        return FFmpegResult(0, options.output_path, "")
+
+    monkeypatch.setattr("fetchy.app.probe_duration", fake_probe)
+    monkeypatch.setattr("fetchy.app.run_ffmpeg", fake_run)
+    app = FetchyApp()
+
+    async with app.run_test(size=(120, 50)) as pilot:
+        await pilot.press("7")
+        await pilot.pause()
+        screen = app.screen
+        assert isinstance(screen, FFmpegScreen)
+        screen.add_input_files([source])
+        app.screen.query_one("#ffmpeg-output-folder", Input).value = str(tmp_path / "out")
+        app.screen.query_one("#ffmpeg-output-name", Input).value = "result"
+
+        start = app.screen.query_one("#ffmpeg-start", Button)
+        start.focus()
+        await pilot.press("enter")
+        await pilot.pause()
+        await app.ffmpeg_manager.wait_for_idle()
+        await pilot.pause()
+
+        jobs = app.ffmpeg_jobs_snapshot
+        assert len(jobs) == 1
+        assert jobs[0].state.value == "completed"
+        assert jobs[0].output_path == tmp_path / "out" / "result.mp4"
+        assert jobs[0].output_path.exists()
+        assert jobs[0].progress is not None
+        assert jobs[0].progress.percent == 100.0
+
+
+async def test_ffmpeg_preview_shows_the_output_and_compression(
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "source.mkv"
+    source.write_bytes(b"fake media" * 1024)
+    app = FetchyApp()
+
+    async with app.run_test(size=(120, 60)) as pilot:
+        await pilot.press("7")
+        await pilot.pause()
+        screen = app.screen
+        assert isinstance(screen, FFmpegScreen)
+        screen.add_input_files([source])
+        app.screen.query_one("#ffmpeg-output-folder", Input).value = str(tmp_path / "out")
+        app.screen.query_one("#ffmpeg-output-name", Input).value = "clip"
+        app.screen.query_one("#ffmpeg-trim-start", Input).value = "00:30"
+        app.screen.query_one("#ffmpeg-trim-end", Input).value = "01:00"
+        operation_tabs = app.screen.query_one("#ffmpeg-operation-tabs", Tabs)
+        operation_tabs.active = "compress"
+        await pilot.pause()
+        app.screen.query_one("#ffmpeg-target", Select).value = "webm"
+        app.screen.query_one("#ffmpeg-quality", Select).value = "small"
+        app.screen.query_one("#ffmpeg-scale", Select).value = "720p"
+        await pilot.pause()
+
+        preview = str(app.screen.query_one("#ffmpeg-preview", Static).render())
+        assert str(tmp_path / "out" / "clip.webm") in preview
+        assert "WebM" in preview
+        assert "VP9 + Opus" in preview
+        assert "CRF 40" in preview
+        assert "Resolution: 720p" in preview
+        assert "Trim: 00:00:30 to 00:01:00 (0:30)" in preview
+        assert "Source size" in preview
+
+        operation_tabs.active = "extract_audio"
+        await pilot.pause()
+        app.screen.query_one("#ffmpeg-audio-quality", Select).value = "high"
+        await pilot.pause()
+        preview = str(app.screen.query_one("#ffmpeg-preview", Static).render())
+        assert "Audio quality: High quality" in preview
+        assert "MP3" in preview
+
+
+async def test_ffmpeg_batch_queues_one_job_per_file(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    first = tmp_path / "first.mkv"
+    second = tmp_path / "second.mkv"
+    first.write_text("one", encoding="utf-8")
+    second.write_text("two", encoding="utf-8")
+
+    async def fake_probe(
+        ffprobe: str | None,
+        input_path: Path,
+        *,
+        logger: logging.Logger | None = None,
+    ) -> float | None:
+        return None
+
+    async def fake_run(
+        options: FFmpegOptions,
+        executable: str,
+        *,
+        duration_seconds: float | None = None,
+        progress_callback: Any = None,
+        max_stderr_bytes: int = 65536,
+        logger: logging.Logger | None = None,
+    ) -> FFmpegResult:
+        options.output_path.parent.mkdir(parents=True, exist_ok=True)
+        options.output_path.write_text("converted", encoding="utf-8")
+        return FFmpegResult(0, options.output_path, "")
+
+    monkeypatch.setattr("fetchy.app.probe_duration", fake_probe)
+    monkeypatch.setattr("fetchy.app.run_ffmpeg", fake_run)
+    app = FetchyApp()
+
+    async with app.run_test(size=(120, 50)) as pilot:
+        await pilot.press("7")
+        await pilot.pause()
+        screen = app.screen
+        assert isinstance(screen, FFmpegScreen)
+        screen.add_input_files([first, second])
+        app.screen.query_one("#ffmpeg-output-folder", Input).value = str(tmp_path / "out")
+        output_name = app.screen.query_one("#ffmpeg-output-name", Input)
+        assert output_name.disabled
+        assert app.screen.query_one("#ffmpeg-start", Button).label == "Start job (2)"
+
+        start = app.screen.query_one("#ffmpeg-start", Button)
+        start.focus()
+        await pilot.press("enter")
+        await pilot.pause()
+        await app.ffmpeg_manager.wait_for_idle()
+        await pilot.pause()
+
+        jobs = app.ffmpeg_jobs_snapshot
+        assert len(jobs) == 2
+        assert {job.state.value for job in jobs} == {"completed"}
+        assert {job.output_path.name if job.output_path else "" for job in jobs} == {
+            "first.mp4",
+            "second.mp4",
+        }
+        assert all(job.output_path is not None and job.output_path.exists() for job in jobs)
+
+
+async def test_ffmpeg_batch_rejects_duplicate_outputs(tmp_path: Path) -> None:
+    first = tmp_path / "one" / "clip.mkv"
+    second = tmp_path / "two" / "clip.mkv"
+    first.parent.mkdir()
+    second.parent.mkdir()
+    first.write_text("one", encoding="utf-8")
+    second.write_text("two", encoding="utf-8")
+    app = FetchyApp()
+
+    async with app.run_test(size=(120, 50)) as pilot:
+        await pilot.press("7")
+        await pilot.pause()
+        screen = app.screen
+        assert isinstance(screen, FFmpegScreen)
+        screen.add_input_files([first, second])
+        app.screen.query_one("#ffmpeg-output-folder", Input).value = str(tmp_path / "out")
+
+        start = app.screen.query_one("#ffmpeg-start", Button)
+        start.focus()
+        await pilot.press("enter")
+        await pilot.pause()
+
+        assert app.ffmpeg_jobs_snapshot == ()
+        status = str(app.screen.query_one("#ffmpeg-status", Static).render())
+        assert "same output file" in status
+
+
+async def test_file_picker_filters_and_adds_all_matching(tmp_path: Path) -> None:
+    video = tmp_path / "video.mp4"
+    video.write_text("video", encoding="utf-8")
+    other = tmp_path / "other.mkv"
+    other.write_text("other", encoding="utf-8")
+    (tmp_path / "notes.txt").write_text("notes", encoding="utf-8")
+    app = FetchyApp()
+    picked: list[tuple[Path, ...] | None] = []
+
+    async with app.run_test(size=(120, 50)) as pilot:
+        app.push_screen(FilePickerScreen(tmp_path, app.translator), picked.append)
+        await pilot.pause()
+
+        picker = app.screen
+        assert isinstance(picker, FilePickerScreen)
+        files = picker.query_one("#picker-files", SelectionList)
+        assert files.option_count == 3
+
+        picker.query_one("#picker-extensions", Input).value = "mp4"
+        await pilot.pause()
+        assert files.option_count == 1
+
+        await pilot.click("#picker-add-all")
+        await pilot.pause()
+
+        assert picked == [(video,)]
+
+
+async def test_download_form_passes_trim_times(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def fake_inspection(
+        url: str, executable: str, *, logger: logging.Logger | None = None, **_: object
+    ) -> MediaInfo:
+        return FAKE_MEDIA
+
+    monkeypatch.setattr("fetchy.app.inspect_url", fake_inspection)
+    app = FetchyApp()
+
+    async with app.run_test(size=(100, 50)) as pilot:
+        input_widget = app.screen.query_one("#url-input", Input)
+        input_widget.value = FAKE_MEDIA.url
+        input_widget.focus()
+        await pilot.press("enter")
+        await pilot.pause()
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+
+        app.screen.query_one("#trim-start", Input).value = "00:30"
+        app.screen.query_one("#trim-end", Input).value = "01:45"
+        options = app.screen.query_one(DownloadSetup).build_options()
+
+        assert options.download_sections == "00:00:30-00:01:45"

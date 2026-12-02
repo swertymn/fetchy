@@ -1,8 +1,8 @@
 # Fetchy — Testing Guide
 
 Fetchy uses `pytest` with `pytest-asyncio` in auto mode. The default suite is offline,
-deterministic, and does not require a real YouTube download. At v1.0.3 the suite
-collects **239 tests**.
+deterministic, and does not require a real YouTube download. The working tree collects
+**327 tests**; the v1.0.3 release commit collected 239.
 
 ## 1. Commands
 
@@ -56,8 +56,14 @@ collected count.
 |---|---|
 | `tests/unit/test_urls.py` | Scheme, host, whitespace, port, and userinfo validation |
 | `tests/unit/test_options.py` | Download-form validation, cookie rules, templates, destinations |
+| `tests/unit/test_time_range.py` | Shared trim-time parsing, open-ended ranges, formatting |
 | `tests/unit/test_command_builder.py` | Inspection/download arguments, JS/EJS flags, presets |
-| `tests/unit/test_download_command.py` | Full download command variants and collision policy |
+| `tests/unit/test_download_command.py` | Full download command variants, trim sections, collision policy |
+| `tests/unit/test_ffmpeg_command_builder.py` | Local convert/compress/extract arguments, CRF, overwrite |
+| `tests/unit/test_ffmpeg_options.py` | Local input/output validation, operation/format matrix, source protection |
+| `tests/unit/test_ffmpeg_progress.py` | ffmpeg `-progress` blocks, timestamps, unavailable values |
+| `tests/unit/test_ffmpeg_files.py` | Extension filters, folder scanning, recursive discovery, limits |
+| `tests/unit/test_ffmpeg_manager.py` | Local job queue, progress, cancellation, retry, clear, shutdown |
 | `tests/unit/test_progress_parser.py` | Tagged progress/path parsing, unavailable values, estimates |
 | `tests/unit/test_url_inspector.py` | JSON parsing, missing fields, playlist/format extraction, error mapping |
 | `tests/unit/test_task_manager.py` | Queue, concurrency, cancellation, retry, shutdown, persistence callbacks |
@@ -65,7 +71,7 @@ collected count.
 | `tests/unit/test_dependencies.py` | yt-dlp/ffmpeg/JS probes, version parsing, EJS gating |
 | `tests/unit/test_history_repository.py` | Schema, round trips, option versions, deletion, newer-schema rejection |
 | `tests/unit/test_history_screen.py` | History rendering and actions |
-| `tests/unit/test_app_smoke.py` | App startup, screens, downloads, playlists, settings, translations, errors |
+| `tests/unit/test_app_smoke.py` | App startup, screens, downloads, playlists, settings, translations, errors, file picker, FFmpeg batches |
 | `tests/unit/test_i18n.py` | Locale detection, fallback, formatting, playlist controls |
 | `tests/unit/test_clipboard.py` | Clipboard command selection, size/timeout/error handling |
 | `tests/unit/test_debug_log.py` | Memory/file logging and redaction integration |
@@ -74,6 +80,7 @@ collected count.
 | `tests/unit/test_updater.py` | Version comparison, release fetch, update command results |
 | `tests/integration/test_process_runner.py` | Captured output, truncation, timeout, argument validation |
 | `tests/integration/test_downloader_processes.py` | Streaming progress, final path, failure output, cancellation |
+| `tests/integration/test_ffmpeg_processes.py` | Local ffmpeg progress, output creation, failure mapping, cancellation |
 | `tests/integration/test_dependency_processes.py` | Version probes, missing/slow/failing tools, JS runtime selection |
 | `tests/integration/test_installer_scripts.py` | Dry-run distro commands, venv repair path, PATH, uninstall, embedded wheel checksum |
 
@@ -133,7 +140,8 @@ checks that the embedded version matches `fetchy.__version__`.
 ## 5. What the suite does not cover
 
 - Real yt-dlp behavior, YouTube changes, or JavaScript challenge solving.
-- Real ffmpeg merging/conversion.
+- Real ffmpeg merging, conversion, compression, or encoding quality on real media.
+- Real ffprobe duration parsing on unusual or damaged files.
 - A real package-manager install on a clean Arch/Debian/Fedora/openSUSE/Alpine host.
 - A real desktop session, clipboard owner, terminal emulator, or file manager.
 - Long-running stability beyond the bounded integration helpers.

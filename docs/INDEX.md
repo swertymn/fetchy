@@ -12,7 +12,9 @@ The application does not download media itself and does not bundle external tool
 - **TUI:** Textual 8.2–<9
 - **Storage:** TOML configuration and SQLite history
 - **Platform priority:** Linux; XDG paths are used by default
-- **Tests:** 239 collected tests at v1.0.3, offline by default
+- **Tests:** 327 collected tests in the working tree (239 at v1.0.3), offline by default
+- **Unreleased:** FFmpeg tab for local conversion/compression/audio extraction and
+  download-time trimming
 - **Release artifacts:** `release/fetchy-1.0.3.sh` and
   `release/fetchy-1.0.3-linux.zip`
 
@@ -88,6 +90,15 @@ These are intentional limits of 1.0.3, not accidental omissions:
   prefilled in the download form. They are not edited on the Settings screen.
 - Video/audio codec selection is not exposed. Fetchy chooses sensible streams and
   shows resolutions, FPS, container, and audio language.
+- The FFmpeg tab supports container remuxing and re-encoding
+  (MP4/MKV/MOV/WebM/AVI/MPEG-TS), H.264 or VP9 compression (MP4/MKV/MOV/WebM), audio
+  conversion (MP3/M4A/AAC/OGG/Opus/FLAC/WAV), local trim ranges, resolution scaling, and
+  audio quality presets. It has no filters, subtitle editing, or codec workbench, runs
+  one job at a time, and keeps jobs in memory for the session. A file picker supports
+  extension filters, multi-selection, and recursive folder scanning. Subtitle tracks and
+  attachments are not carried into converted/compressed output.
+- Trimming in copy mode cuts near keyframes; re-encoding gives a more precise cut. It is
+  not a frame-accurate editor.
 - Settings changes do not update every already-rendered label immediately. Theme
   changes apply immediately; language changes are practical after a restart.
 - The installer has dry-run and release-payload tests, but clean-system installation

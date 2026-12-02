@@ -13,6 +13,7 @@ NAV_ITEMS: tuple[tuple[str, str], ...] = (
     ("settings", "Settings"),
     ("about", "About"),
     ("debug", "Debug"),
+    ("ffmpeg", "FFmpeg"),
 )
 
 

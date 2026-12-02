@@ -28,7 +28,9 @@ live in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and
 - General support for every site supported by yt-dlp. Initial product scope is YouTube.
 - Browser extension or browser automation.
 - Built-in media player or media library.
-- Video editing, trimming, remuxing UI, or transcoding workbench.
+- A full video-editing or transcoding workbench. Fetchy provides focused local ffmpeg
+  utilities: container conversion, video compression, audio extraction, and
+  download-time trimming.
 - Account management, cloud sync, telemetry, or user analytics.
 - Bundling yt-dlp or ffmpeg into the first release.
 - A graphical desktop application.
@@ -98,6 +100,8 @@ The user should be able to complete a normal download without visiting Settings.
 - Download subtitles: off by default; subtitle language codes are entered per download
   and start at `en`. Choosing from the source's subtitle tracks and automatic
   subtitles are deferred.
+- Download-time trimming: optional start and end times are passed to yt-dlp as a
+  download section. Trimming requires ffmpeg.
 - Playlist downloads: explicit per-entry selection; range selection is deferred.
 - Output filename template: configurable in Settings with a safe default.
 
@@ -161,6 +165,35 @@ metadata toggles in the Settings screen.
 - Show a short error explanation plus the original error line; keep full detail in logs.
 - Store the additional card fields in history with a schema migration.
 
+### FFmpeg tools
+- A dedicated **FFmpeg** tab with operation sub-tabs for converting, compressing, and
+  audio conversion.
+- **Convert container:** remux or re-encode the first video stream and all audio streams
+  into MP4, MKV, MOV, WebM, AVI, or MPEG-TS. Copying is fast and lossless; re-encoding
+  converts the codecs for compatibility.
+- **Compress video:** re-encode into MP4, MKV, MOV, or WebM at a high, balanced, or
+  small-file quality. MP4/MOV use H.264 + AAC, MKV uses H.264 + copied audio, and WebM
+  uses VP9 + Opus.
+- **Audio converter:** extract or convert the first audio track to MP3, M4A, AAC, OGG,
+  Opus, FLAC, or WAV, with high, balanced, or small-file quality.
+- **Local trimming:** optional start/end times apply to any operation. Copy mode cuts
+  near the nearest keyframe; re-encoding produces a more precise cut.
+- **Resolution:** re-encoded video can keep its original resolution or scale to 2160p,
+  1440p, 1080p, 720p, or 480p.
+- Add one or more files through a picker. The picker supports extension filtering,
+  multi-selection, recursive folder scanning, and adding all matching files at once.
+- Each selected file becomes a separate queued job; with multiple files, output names
+  follow each source name and the shared output folder.
+- Choose the output folder and a flat output name; the source files are never modified.
+- A live **Output preview** shows the resulting path or batch pattern, container,
+  codecs, compression level, resolution, audio quality, trim range, source size, and
+  whether existing outputs will be replaced.
+- Existing outputs are refused by default; overwriting requires an explicit checkbox.
+- Jobs are queued one at a time, show progress from ffmpeg's machine-readable output,
+  and can be cancelled or retried. Jobs are session-only and are not added to History.
+- ffprobe is used for duration and percentage when available; without it, progress
+  stays truthful and percentage is omitted.
+
 ### yt-dlp maintenance
 - Show the installed version and check the latest release on request.
 - Offer a manual update after explicit confirmation.
@@ -202,6 +235,7 @@ metadata toggles in the Settings screen.
 | Interface language | Lightweight English-keyed dictionaries with locale auto-detection |
 | Themes | Ten built-in Textual themes, including light and dark palettes |
 | Playlists | Per-entry tasks after explicit selection |
+| Local media tools | Direct ffmpeg invocation with a separate centralized argument builder; in-memory jobs |
 | Distribution | Bash installer/uninstaller with distro detection and dry-run |
 | Platform priority | Linux-first, portable core |
 
@@ -223,8 +257,8 @@ Using the executable keeps Fetchy's download engine isolated, makes it easier to
 
 ## 8. Architecture
 
-Implemented package layout at v1.0.3 (see
-[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for responsibilities and flows):
+Implemented package layout in the 1.0.3 line (the working tree adds the FFmpeg tools;
+see [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for responsibilities and flows):
 
 ```text
 fetchy/
@@ -263,9 +297,16 @@ fetchy/
 │       │   ├── options.py
 │       │   ├── command_builder.py
 │       │   ├── process_runner.py
+│       │   ├── process_control.py
 │       │   ├── downloader.py
 │       │   ├── task_manager.py
-│       │   └── progress_parser.py
+│       │   ├── progress_parser.py
+│       │   ├── ffmpeg_options.py
+│       │   ├── ffmpeg_command_builder.py
+│       │   ├── ffmpeg_progress.py
+│       │   ├── ffmpeg_probe.py
+│       │   ├── ffmpeg_runner.py
+│       │   └── ffmpeg_manager.py
 │       ├── config/
 │       │   ├── manager.py
 │       │   └── defaults.py
@@ -311,8 +352,10 @@ fetchy/
 Create typed models for at least:
 
 - `MediaInfo`: original URL, canonical webpage URL if available, title, uploader, duration, thumbnail URL if available, content kind, playlist metadata, and available formats with codec, FPS, size, and language details.
-- `DownloadOptions`: media mode, quality preset, output container/format, destination, metadata/thumbnail/subtitle choices, filename template, existing-file policy, cookie source, exact format ID, audio-language preference, and detected JS runtime/EJS choices.
+- `DownloadOptions`: media mode, quality preset, output container/format, destination, metadata/thumbnail/subtitle choices, filename template, existing-file policy, cookie source, exact format ID, audio-language preference, detected JS runtime/EJS choices, and an optional download section for trimming.
 - `DownloadTask`: stable ID, URL, title, options snapshot, state, progress values, timestamps, output path, duration, uploader, and safe error summary with original detail.
+- `FFmpegOptions`: local operation, input file, output directory/name, target format, compression level, and overwrite choice.
+- `FFmpegJob`: stable ID, options snapshot, state, media progress, output path, timestamps, and safe error fields. FFmpeg jobs are in-memory and are not stored in History.
 - `DependencyStatus`: executable path, availability, version, and diagnostic detail.
 - `AppSettings`: validated user preferences.
 
@@ -338,6 +381,10 @@ Progress fields are optional. Unknown values remain unknown; never show fake zer
 speed or fabricated ETA. In-memory tasks are not restored after restart; SQLite history
 is the durable record.
 
+Local ffmpeg jobs use a separate in-memory lifecycle:
+`QUEUED → RUNNING → COMPLETED`, with `FAILED` and `CANCELLED` paths. Jobs are not
+restored after restart and are not written to history.
+
 ## 11. Configuration and filesystem locations
 
 On Linux, follow XDG:
@@ -361,6 +408,7 @@ Provide distinct user-facing cases for:
 - Content unavailable or restricted.
 - Disk full / permission denied.
 - Download process failure.
+- Local ffmpeg operation failure (unsupported container, missing encoder, invalid input).
 - Cancellation.
 - Invalid settings.
 
@@ -370,6 +418,8 @@ Show concise explanations in the UI. Keep detailed stderr and diagnostic context
 
 - UI stays responsive during all external operations.
 - No shell command construction.
+- Local ffmpeg operations never modify the source file and refuse to overwrite an
+  existing output by default.
 - No network access in normal unit tests.
 - No secrets in logs or history.
 - No silent deletion or overwrite of user media.

@@ -65,3 +65,73 @@ class ExistingFilePolicy(StrEnum):
 
     SKIP = "skip"
     OVERWRITE = "overwrite"
+
+
+class FFmpegOperation(StrEnum):
+    """Local media operation performed by ffmpeg."""
+
+    CONVERT = "convert"
+    COMPRESS = "compress"
+    EXTRACT_AUDIO = "extract_audio"
+
+
+class FFmpegTarget(StrEnum):
+    """Output container or audio format for a local ffmpeg operation."""
+
+    MP4 = "mp4"
+    MKV = "mkv"
+    MOV = "mov"
+    WEBM = "webm"
+    AVI = "avi"
+    TS = "ts"
+    MP3 = "mp3"
+    M4A = "m4a"
+    AAC = "aac"
+    OGG = "ogg"
+    OPUS = "opus"
+    FLAC = "flac"
+    WAV = "wav"
+
+
+class FFmpegQuality(StrEnum):
+    """Compression level for video re-encoding."""
+
+    HIGH = "high"
+    BALANCED = "balanced"
+    SMALL = "small"
+
+
+class FFmpegEncoding(StrEnum):
+    """Whether container conversion copies or re-encodes streams."""
+
+    COPY = "copy"
+    REENCODE = "reencode"
+
+
+class FFmpegScale(StrEnum):
+    """Output resolution for re-encoded video."""
+
+    ORIGINAL = "original"
+    UHD_2160 = "2160p"
+    QHD_1440 = "1440p"
+    FHD_1080 = "1080p"
+    HD_720 = "720p"
+    SD_480 = "480p"
+
+
+class FFmpegAudioQuality(StrEnum):
+    """Bitrate/quality preset for audio conversion."""
+
+    HIGH = "high"
+    BALANCED = "balanced"
+    SMALL = "small"
+
+
+class MediaJobState(StrEnum):
+    """Lifecycle of a local ffmpeg job."""
+
+    QUEUED = "queued"
+    RUNNING = "running"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    CANCELLED = "cancelled"

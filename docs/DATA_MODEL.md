@@ -32,6 +32,13 @@ and the limits that affect stored data. Runtime flows are in
 | `AudioFormat` | `best`, `mp3`, `m4a`, `opus`, `flac`, `wav` | Audio extraction/conversion target |
 | `TaskState` | `queued`, `downloading`, `completed`, `failed`, `cancelled` | Download lifecycle |
 | `ExistingFilePolicy` | `skip`, `overwrite` | What yt-dlp should do with an existing output |
+| `FFmpegOperation` | `convert`, `compress`, `extract_audio` | Local media operation |
+| `FFmpegTarget` | `mp4`, `mkv`, `mov`, `webm`, `avi`, `ts`, `mp3`, `m4a`, `aac`, `ogg`, `opus`, `flac`, `wav` | Local output format |
+| `FFmpegQuality` | `high`, `balanced`, `small` | Compression CRF group |
+| `FFmpegEncoding` | `copy`, `reencode` | Whether conversion copies or re-encodes |
+| `FFmpegScale` | `original`, `2160p`, `1440p`, `1080p`, `720p`, `480p` | Re-encoded video height |
+| `FFmpegAudioQuality` | `high`, `balanced`, `small` | Audio bitrate/quality preset |
+| `MediaJobState` | `queued`, `running`, `completed`, `failed`, `cancelled` | Local ffmpeg job lifecycle |
 
 `VideoQuality` values are not guarantees. A preset means “prefer up to this height”;
 the actual result depends on the source and yt-dlp sorting.
@@ -64,11 +71,13 @@ Validated choices for one download.
 | `audio_language` | `str \| None` | `None` | Preferred audio language |
 | `js_runtime` | `str \| None` | `None` | `deno`, `node`, `quickjs`, or `bun` |
 | `remote_components` | `bool` | `False` | Whether `--remote-components ejs:github` is used |
+| `download_sections` | `str \| None` | `None` | Normalized `start-end` section for `--download-sections` |
 
 `requires_ffmpeg` is a computed property:
 
 - video: true unless quality is `worst` and no metadata/thumbnail embedding;
-- audio: true for any format other than `best`, or with metadata/thumbnail embedding.
+- audio: true for any format other than `best`, or with metadata/thumbnail embedding;
+- true for any download with `download_sections`.
 
 ### `DownloadProgress`
 
@@ -108,6 +117,63 @@ One queued, active, or completed download.
 | `created_at` | `datetime` | UTC, set at enqueue |
 | `started_at` | `datetime \| None` | Set by scheduler |
 | `finished_at` | `datetime \| None` | Set on terminal transition |
+
+### `MediaProgress`
+
+Frozen progress snapshot for a local ffmpeg job:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `processed_seconds` | `float \| None` | Media time processed, from `out_time_us`/`out_time` |
+| `total_seconds` | `float \| None` | Duration from ffprobe, when available |
+| `speed_ratio` | `float \| None` | ffmpeg `speed` value (1.5 means 1.5×) |
+
+`percent` is `None` unless both values are known and the total is positive.
+
+### `FFmpegOptions`
+
+| Field | Type | Default | Notes |
+|---|---|---|---|
+| `operation` | `FFmpegOperation` | required | Convert, compress, or extract audio |
+| `input_path` | `Path` | required | Existing local file; only read |
+| `output_directory` | `Path` | required | Absolute directory |
+| `output_name` | `str` | required | Flat name without extension |
+| `target` | `FFmpegTarget` | required | Validated against the operation |
+| `quality` | `FFmpegQuality` | `balanced` | Used when re-encoding |
+| `encoding` | `FFmpegEncoding` | `copy` | Convert only; compression forces `reencode` |
+| `scale` | `FFmpegScale` | `original` | Re-encoded video height |
+| `audio_quality` | `FFmpegAudioQuality` | `balanced` | Audio converter preset |
+| `trim_start_seconds`, `trim_end_seconds` | `float \| None` | `None` | Optional local trim range |
+| `overwrite` | `bool` | `False` | Adds `-y` instead of `-n` |
+
+`output_path` is `output_directory / f"{output_name}.{target.value}"`.
+
+Targets are validated per operation:
+
+| Operation | Targets |
+|---|---|
+| Convert | MP4, MKV, MOV, WebM, AVI, MPEG-TS; copy or re-encode |
+| Compress | MP4, MKV, MOV, WebM |
+| Audio converter | MP3, M4A, AAC, OGG, Opus, FLAC, WAV |
+
+Compression uses libx264 CRF 18/23/28 for H.264 targets and VP9 CRF 24/32/40 for WebM.
+MP4/MOV use AAC audio, MKV copies audio, and WebM uses Opus. Convert re-encoding uses
+the same mappings plus MPEG-4/MP3 for AVI and H.264/AAC for MPEG-TS.
+
+### `FFmpegJob`
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | `str` | UUID hex, stable for this attempt |
+| `options` | `FFmpegOptions` | Immutable snapshot |
+| `state` | `MediaJobState` | Job lifecycle |
+| `progress` | `MediaProgress \| None` | Latest ffmpeg progress |
+| `output_path` | `Path \| None` | Set on completion |
+| `error_summary`, `error_suggestion`, `error_detail` | `str \| None` | Safe error fields |
+| `created_at`, `started_at`, `finished_at` | `datetime` | UTC timestamps |
+
+FFmpeg jobs live only in memory. They are not serialized, not restored on restart, and
+are not written to SQLite.
 
 ### `MediaInfo`
 
@@ -197,16 +263,21 @@ QUEUED → CANCELLED
 - Shutdown cancels queued and active tasks and persists the queued cancellations.
 - A restart does not restore in-memory tasks; History is the durable record.
 
+Local ffmpeg jobs use a parallel in-memory lifecycle:
+`QUEUED → RUNNING → COMPLETED`, with `FAILED` and `CANCELLED` branches. Only
+`FAILED`/`CANCELLED` jobs can be retried, and retry creates a new job ID. Finished jobs
+can be cleared from the session list. They are never persisted.
+
 ## 5. Download-option JSON
 
 History stores an option snapshot in `download_history.options_json`. The current
-serialization version is **4**. Supported decode versions are 1–4.
+serialization version is **5**. Supported decode versions are 1–5.
 
-Current v4 payload:
+Current v5 payload:
 
 ```json
 {
-  "version": 4,
+  "version": 5,
   "mode": "video",
   "destination": "/home/user/Downloads/Fetchy",
   "filename_template": "%(title)s [%(id)s].%(ext)s",
@@ -224,7 +295,8 @@ Current v4 payload:
   "format_has_audio": true,
   "audio_language": "",
   "js_runtime": "deno",
-  "remote_components": true
+  "remote_components": true,
+  "download_sections": "00:00:30-00:01:45"
 }
 ```
 
@@ -233,9 +305,11 @@ Decoding rules:
 - Invalid JSON, an unknown version, a missing required key, or an invalid enum value
   makes the row undecodable; the repository skips it instead of crashing the History
   screen.
-- Empty strings decode to `None` for cookies, format ID, audio language, and JS runtime.
+- Empty strings decode to `None` for cookies, format ID, audio language, JS runtime, and
+  download sections.
 - `version` 4 added `js_runtime` and `remote_components`; older versions decode with
   defaults when the remaining keys exist.
+- `version` 5 added `download_sections`; versions 1–4 decode it as `None`.
 - The options snapshot includes cookie paths/browser names, never cookie contents.
 
 ## 6. SQLite schema
@@ -301,6 +375,9 @@ These values are part of the implementation and bound memory/disk growth:
 |---|---|---|
 | Metadata inspection timeout | 20 s | `command_builder.INSPECT_TIMEOUT_SECONDS` |
 | Metadata output cap | 2,000,000 bytes | `command_builder.MAX_METADATA_BYTES` |
+| ffprobe duration timeout | 20 s | `ffmpeg_probe.PROBE_TIMEOUT_SECONDS` |
+| ffmpeg stderr retained | 64 KiB (last bytes) | `ffmpeg_runner.MAX_STDERR_BYTES` |
+| Local ffmpeg jobs | 1 at a time | `FFmpegManager` |
 | Dependency probe timeout | 5 s each | `dependencies.PROBE_TIMEOUT_SECONDS` |
 | Download stderr retained | 64 KiB (last bytes) | `downloader.MAX_STDERR_BYTES` |
 | Subprocess capture default | 1,000,000 bytes per stream | `process_runner` |
@@ -323,7 +400,7 @@ These values are part of the implementation and bound memory/disk growth:
   encoded.
 - Progress is stored only for terminal tasks, as the last progress snapshot.
 - History rows are not migrated to new option versions automatically. New writes use
-  v4; old supported versions are decoded on read.
+  v5; old supported versions are decoded on read.
 - Unknown TOML keys are ignored on load and are not preserved on save. Unknown options
   keys are not expected; version gates protect the format.
 - Database and option schemas are internal, not a public API.

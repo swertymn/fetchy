@@ -219,6 +219,34 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` complete
 **Exit criteria:** Fetchy can be handed to another user and installed without manual environment setup.
 **Status:** complete. Version `1.0.3` ships a single-file installer with the application embedded, an install/update/uninstall/status hub, PATH setup for bash/zsh/fish/POSIX shells, automatic JS-runtime detection and EJS components for YouTube, and dry-run tests. Clean-system installation should still be verified manually on real hosts.
 
+## M16 — FFmpeg tools and download trimming (unreleased)
+
+- [x] Add a dedicated FFmpeg tab with operation sub-tabs and local file controls.
+- [x] Convert MP4, MKV, MOV, WebM, AVI, or MPEG-TS containers by stream copy or
+  compatibility re-encoding.
+- [x] Compress video into MP4, MKV, MOV, or WebM with H.264/AAC, H.264/copied audio,
+  or VP9/Opus.
+- [x] Convert audio to MP3, M4A, AAC, OGG, Opus, FLAC, or WAV.
+- [x] Add a file picker with extension filters, multi-selection, recursive folder
+  scanning, and “Add all matching”.
+- [x] Queue one job per selected file for batch processing.
+- [x] Add optional local trim start/end to every operation.
+- [x] Add resolution scaling for re-encoded video and audio quality presets.
+- [x] Show a live output preview with path or batch pattern, container, codecs,
+  CRF/qscale, resolution, audio quality, trim range, source size, and collision state.
+- [x] Show the final output size after completion.
+- [x] Refuse output collisions unless overwrite is explicitly selected.
+- [x] Never modify the source file.
+- [x] Queue, cancel, retry, and clear local ffmpeg jobs with truthful progress.
+- [x] Use ffprobe for duration/percentage when available.
+- [x] Add optional start/end trimming to downloads via `--download-sections`.
+- [x] Store the trim section in the option snapshot and history JSON v5.
+- [x] Cover command construction, validation, progress parsing, jobs, subprocess
+  cancellation, UI wiring, and history compatibility with tests.
+
+**Exit criteria:** users can trim downloads and run common local convert/compress/extract operations without leaving Fetchy.
+**Status:** complete in the working tree; not part of the 1.0.3 release artifacts.
+
 ## Deferred ideas
 
 - Non-YouTube sources.

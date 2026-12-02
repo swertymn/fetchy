@@ -106,6 +106,10 @@ It does **not** edit the `[metadata]` booleans. Those can be changed in `config.
 are used as download-form defaults. Subtitle languages and the per-task audio language
 are chosen in the download form.
 
+The FFmpeg tab has no persistent settings of its own. Its output folder starts from
+`general.download_directory` and the output name, format, compression level, and
+overwrite choice are selected per job.
+
 ## Saving behavior
 
 Saving settings is atomic: Fetchy writes a temporary file in the same directory, flushes

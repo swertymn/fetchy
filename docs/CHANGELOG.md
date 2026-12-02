@@ -3,7 +3,38 @@
 All notable changes are recorded here. Version dates are the commit dates of the
 release tags. Detailed upgrade notes are in [`RELEASE_NOTES.md`](RELEASE_NOTES.md).
 
-## Unreleased — documentation
+## Unreleased — FFmpeg tools and trimming
+
+### Added
+
+- New **FFmpeg** tab (`7`) with separate sub-tabs for local media files:
+  - convert MP4, MKV, MOV, WebM, AVI, or MPEG-TS containers by stream copy or
+    compatibility re-encoding;
+  - compress video into MP4, MKV, MOV, or WebM at high, balanced, or small-file
+    quality, using H.264/AAC, H.264/copied audio, or VP9/Opus as appropriate;
+  - convert audio to MP3, M4A, AAC, OGG, Opus, FLAC, or WAV.
+- Multi-file batches through a file picker with extension filters, multi-selection,
+  recursive folder scanning, and “Add all matching”.
+- Local trim start/end for every operation; copy mode cuts near keyframes, re-encoding
+  is more precise.
+- Resolution scaling for re-encoded video and audio quality presets for the converter.
+- Live output preview with the resulting path or batch pattern, container, codecs,
+  CRF/qscale, resolution, audio quality, trim range, source size, and collision state
+  before starting jobs.
+- Final output size is shown in the job details after completion.
+- Local ffmpeg job queue with progress, cancellation, retry, and clear-finished actions.
+- Output collision protection and a source file that is never modified.
+- Optional ffprobe duration detection for accurate percentage display.
+- Optional download-time trimming with start/end times, passed to yt-dlp as
+  `--download-sections`.
+- History options JSON version 5 with the trim section; versions 1–4 decode with no
+  trim.
+
+### Changed
+
+- Local ffmpeg argument construction is centralized in `core/ffmpeg_command_builder.py`.
+- Process-group termination is shared between yt-dlp and ffmpeg runners.
+- The quit path cancels and waits for local ffmpeg jobs as well as downloads.
 
 ### Documentation
 
@@ -12,6 +43,13 @@ release tags. Detailed upgrade notes are in [`RELEASE_NOTES.md`](RELEASE_NOTES.m
   boundaries, decision records, changelog, and implementation-accurate limitations.
 - Corrected older documents that described metadata/subtitle settings, codec selection,
   and clean-system verification as implemented when they are not.
+- Updated architecture, data model, configuration, testing, roadmap, security, and
+  troubleshooting docs for the FFmpeg tools and download trimming.
+
+### Verification
+
+- 327 tests passing in the working tree.
+- `ruff format --check`, `ruff check`, and strict `mypy` pass.
 
 ## 1.0.3 — 2026-11-29
 

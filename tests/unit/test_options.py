@@ -89,6 +89,41 @@ def test_subtitle_language_spaces_are_removed() -> None:
     assert options.subtitle_languages == "en,de,fr"
 
 
+def test_trim_times_are_normalized() -> None:
+    options = _build(trim_start="00:30", trim_end="1:02:03")
+
+    assert options.download_sections == "00:00:30-01:02:03"
+    assert options.requires_ffmpeg
+
+
+def test_trim_start_only_uses_an_open_end() -> None:
+    options = _build(trim_start="90:00")
+
+    assert options.download_sections == "01:30:00-inf"
+
+
+def test_trim_end_only_starts_at_zero() -> None:
+    options = _build(trim_end="00:45")
+
+    assert options.download_sections == "00:00:00-00:00:45"
+
+
+@pytest.mark.parametrize(
+    ("trim_start", "trim_end"),
+    [
+        ("30", ""),
+        ("00:99", ""),
+        ("00:30:99", ""),
+        ("00:30", "00:20"),
+        ("00:30", "00:30"),
+        ("not-a-time", ""),
+    ],
+)
+def test_invalid_trim_times_are_rejected(trim_start: str, trim_end: str) -> None:
+    with pytest.raises(DownloadError):
+        _build(trim_start=trim_start, trim_end=trim_end)
+
+
 def test_file_policy_and_cookies_are_validated(tmp_path: Path) -> None:
     cookies = tmp_path / "cookies.txt"
     cookies.write_text("# Netscape HTTP Cookie File\n", encoding="utf-8")

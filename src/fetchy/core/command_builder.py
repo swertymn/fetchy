@@ -90,6 +90,9 @@ def build_download_command(executable: str, url: str, options: DownloadOptions) 
     elif options.cookies_browser is not None:
         arguments.extend(["--cookies-from-browser", options.cookies_browser])
 
+    if options.download_sections is not None:
+        arguments.extend(["--download-sections", f"*{options.download_sections}"])
+
     if options.mode is MediaMode.VIDEO:
         arguments.extend(_video_arguments(options))
     else:

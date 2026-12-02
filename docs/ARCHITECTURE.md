@@ -1,6 +1,6 @@
 # Fetchy — Architecture
 
-**Status:** implemented architecture at v1.0.3
+**Status:** implemented architecture in the 1.0.3 line, plus the unreleased FFmpeg tools
 **Scope:** how the running application is composed, how data moves between layers, and
 where future changes belong. Product intent lives in [`PROJECT.md`](../PROJECT.md);
 models and persistence are detailed in [`DATA_MODEL.md`](DATA_MODEL.md).
@@ -18,6 +18,7 @@ Fetchy is an orchestration and presentation layer around external executables:
 │  FetchyApp (composition root)                                                │
 │    ├── URL inspection ──► url_inspector ──► process_runner ──► yt-dlp        │
 │    ├── task queue ──────► TaskManager ────► downloader ─────► yt-dlp        │
+│    ├── local media ─────► FFmpegManager ──► ffmpeg / ffprobe                 │
 │    ├── history ─────────► HistoryRepository ──► SQLite                       │
 │    ├── settings ────────► config.manager ──► TOML                            │
 │    └── diagnostics ─────► dependencies / DebugLog / updater                  │
@@ -31,9 +32,11 @@ Fetchy is an orchestration and presentation layer around external executables:
 
 - **Python** never parses media streams or performs downloads itself.
 - **yt-dlp** is invoked as a subprocess for inspection and downloads.
-- **ffmpeg** is invoked by yt-dlp when merging, conversion, or embedding requires it.
-- Fetchy checks ffmpeg availability before starting options that are expected to need
-  it, but does not call ffmpeg directly.
+- **ffmpeg** is invoked by yt-dlp when merging, conversion, or embedding requires it,
+  and directly by the FFmpeg tools for local container conversion, compression, and
+  audio extraction.
+- Fetchy checks ffmpeg availability before starting download options or local jobs that
+  need it.
 - The only outbound HTTP calls made by Fetchy itself are the optional yt-dlp release
   check on About. Metadata and media traffic belongs to yt-dlp.
 
@@ -52,6 +55,9 @@ Fetchy is an orchestration and presentation layer around external executables:
    policy is `skip`.
 9. Domain models do not import Textual, subprocess, or storage code.
 10. External tool versions and JS runtime choices are detected, never assumed.
+11. Local ffmpeg argument construction lives only in `core/ffmpeg_command_builder.py`.
+12. Local ffmpeg jobs never modify the source file and refuse existing outputs unless
+    overwrite was explicitly selected.
 
 ## 3. Package map
 
@@ -67,12 +73,21 @@ src/fetchy/
 ├── core/
 │   ├── urls.py             HTTP(S) URL validation
 │   ├── options.py          download-form validation → DownloadOptions
+│   ├── time_range.py       shared mm:ss/hh:mm:ss parsing and formatting
 │   ├── command_builder.py  the only yt-dlp argument builder
 │   ├── process_runner.py   bounded async subprocess capture
 │   ├── progress_parser.py  yt-dlp progress/path machine protocol
 │   ├── url_inspector.py    metadata-only inspection and JSON parsing
 │   ├── downloader.py       streaming download, cancellation, error mapping
-│   └── task_manager.py     queue, concurrency, lifecycle, retry
+│   ├── process_control.py  process-group termination with escalation
+│   ├── task_manager.py     queue, concurrency, lifecycle, retry
+│   ├── ffmpeg_options.py   local ffmpeg form validation → FFmpegOptions
+│   ├── ffmpeg_command_builder.py  the only local ffmpeg argument builder
+│   ├── ffmpeg_progress.py  ffmpeg -progress parser
+│   ├── ffmpeg_probe.py     optional ffprobe duration probe
+│   ├── ffmpeg_files.py     extension filters and folder scanning for the picker
+│   ├── ffmpeg_runner.py    streaming local ffmpeg execution and error mapping
+│   └── ffmpeg_manager.py   local job queue, cancellation, retry
 ├── config/
 │   ├── defaults.py         defaults and allowed values
 │   └── manager.py          TOML load, validation, atomic save
@@ -92,7 +107,7 @@ src/fetchy/
     ├── bindings.py         localized binding descriptions
     ├── formatting.py       duration/bytes/state formatting
     ├── styles/app.tcss     layout and responsive rules
-    ├── screens/            Dashboard, Downloads, History, Settings, About, Debug
+    ├── screens/            Dashboard, Downloads, FFmpeg, History, Settings, About, Debug, FilePicker
     └── widgets/            header, navigation, media summary, forms, bars, states
 ```
 
@@ -101,7 +116,7 @@ src/fetchy/
 | Layer | Owns | Must not own |
 |---|---|---|
 | `domain` | Typed data, enums, safe errors | Textual, SQL, subprocess, filesystem side effects |
-| `core` | Validation, commands, processes, task lifecycle | Screen widgets, TOML/SQL persistence |
+| `core` | Validation, yt-dlp and ffmpeg commands, processes, task/job lifecycle | Screen widgets, TOML/SQL persistence |
 | `config` | Defaults, TOML parsing, validation, atomic writes | UI state or download execution |
 | `storage` | Schema, migrations, SQL, row ↔ model mapping | yt-dlp flags or UI code |
 | `services` | External environment and cross-cutting helpers | Task orchestration or screen layout |
@@ -120,8 +135,10 @@ src/fetchy/
 6. Creates `TaskManager` with the configured concurrency limit and callbacks:
    - `on_change` refreshes the reactive `tasks_snapshot`;
    - `on_terminal` persists the terminal task to history.
-7. Registers all themes and selects the configured theme, falling back to Fetchy Dark.
-8. On mount, pushes the Dashboard screen and starts a dependency-check worker.
+7. Creates `FFmpegManager` for local media jobs, updating the reactive
+   `ffmpeg_jobs_snapshot` on every change. Jobs are in-memory only.
+8. Registers all themes and selects the configured theme, falling back to Fetchy Dark.
+9. On mount, pushes the Dashboard screen and starts a dependency-check worker.
 
 Named screens are installed and cached by Textual. Switching tabs suspends the
 previous screen rather than discarding its state; this is why an inspected link remains
@@ -211,14 +228,70 @@ inspection reports ContentKind.PLAYLIST with PlaylistInfo.entries
 Each entry has its own ID, progress, cancellation, retry, and history record. The
 playlist itself is not a task.
 
-### 5.5 Retry
+### 5.5 Download-time trimming
+
+The download form accepts optional start and end times (`mm:ss` or `hh:mm:ss`). They are
+validated and normalized into a section such as `00:00:30-00:01:45`, then passed to
+yt-dlp as `--download-sections *<start>-<end>`. An empty end becomes `inf`. Trimming sets
+`requires_ffmpeg`, so the task fails before starting when ffmpeg is unavailable. The
+section is part of the option snapshot and is stored in history (options JSON v5).
+
+### 5.6 Local ffmpeg jobs
+
+```text
+FFmpeg screen
+  → FilePickerScreen (path, folder selector, extension filter, recursive scan)
+       → collect_files()             # bounded, sorted, filtered
+  → one or more selected input files
+  → build_ffmpeg_options() per file   # target, encoding, quality, output
+  → FetchyApp.start_ffmpeg_jobs()
+       → FFmpegManager.add() per file # QUEUED, stable UUID
+       → _schedule()                  # one job at a time
+  → FetchyApp._run_ffmpeg_job()
+       → ensure_dependency_report()
+       → resolve_ffprobe() → probe_duration()
+       → ffmpeg_runner.run_ffmpeg()
+            → build_ffmpeg_command()
+            → asyncio subprocess with new session/process group
+            → parse -progress pipe:1 blocks
+       → COMPLETED / FAILED / CANCELLED
+```
+
+The picker filters by extension and can include subfolders. With multiple files, each
+source keeps its own output name; the shared operation, format, quality, encoding,
+resolution, audio quality, trim range, and overwrite choice apply to every job.
+
+The three operations are separate sub-tabs on the screen. Every operation accepts an
+optional trim range; re-encoded video also accepts a resolution, and the audio converter
+accepts a quality preset. The screen shows a live output preview with the derived path
+or batch pattern, container, codecs, compression level, resolution, audio quality, trim
+range, source size, and collision state. Execution behavior:
+
+| Operation | Command behavior |
+|---|---|
+| Convert, copy | `-c copy` remux into MP4/MKV/MOV/WebM/AVI/MPEG-TS; MP4/MOV add `+faststart` |
+| Convert, re-encode | H.264/AAC (MP4/MOV/TS), H.264/copied audio (MKV), VP9/Opus (WebM), MPEG-4/MP3 (AVI) |
+| Compress video | H.264 + AAC for MP4/MOV, H.264 + copied audio for MKV, VP9 + Opus for WebM |
+| Audio converter | MP3, M4A, AAC, OGG, Opus, FLAC, or WAV encoder with a quality preset |
+
+Trimming uses `-ss` before the input and `-t` after it (`end - start`). Stream copy cuts
+near the nearest keyframe; re-encoding is more precise. Scaling uses
+`scale=-2:<height>:flags=lanczos` for selected heights, or an even-dimension guard for
+the original size.
+
+The source is only read. The output path is derived from the chosen folder and flat
+name; `-n` refuses collisions unless overwrite is selected. Jobs update the reactive
+`ffmpeg_jobs_snapshot`; they are never persisted to history. ffprobe is optional: without
+it, ffmpeg's processed time is still shown but percentage is omitted.
+
+### 5.7 Retry
 
 Only `FAILED` and `CANCELLED` tasks can be retried. Retry creates a **new task with a
 new ID** and the previous option snapshot (with current JS choices re-applied). The old
 attempt remains in the list and history. This avoids ambiguous history and makes each
 attempt independently cancellable.
 
-### 5.6 History
+### 5.8 History
 
 - Only terminal states are persisted: `COMPLETED`, `FAILED`, `CANCELLED`.
 - Saving uses upsert by task ID, so repeated terminal callbacks are idempotent.
@@ -229,7 +302,7 @@ attempt independently cancellable.
 - Clearing history removes rows only. Media files are never touched.
 - A database created by a newer schema is rejected rather than modified.
 
-### 5.7 Settings
+### 5.9 Settings
 
 ```text
 SettingsScreen form
@@ -249,21 +322,21 @@ restart. The current Settings screen edits interface, destination, concurrency,
 quality/container/audio, existing-file policy, filename template, cookies, and tool
 paths. Metadata defaults remain TOML-editable values used to prefill the download form.
 
-### 5.8 yt-dlp maintenance
+### 5.10 yt-dlp maintenance
 
 About runs an optional GitHub `releases/latest` check when requested. If a newer tag is
 reported, the user must confirm before `yt-dlp --update` runs. After the update, the
 dependency report is refreshed. Fetchy never updates yt-dlp or ffmpeg silently.
 
-### 5.9 Shutdown
+### 5.11 Shutdown
 
-`action_quit` calls `TaskManager.shutdown()`:
+`action_quit` calls `TaskManager.shutdown()` and `FFmpegManager.shutdown()`:
 
-1. Mark the manager as shutting down.
-2. Mark queued tasks cancelled and persist them.
-3. Cancel active asyncio download tasks.
-4. Download cancellation sends `SIGTERM` to the process group, waits up to 3 seconds,
-   then sends `SIGKILL` on POSIX.
+1. Mark each manager as shutting down.
+2. Mark queued tasks/jobs cancelled and persist download tasks.
+3. Cancel active asyncio download and ffmpeg tasks.
+4. Cancellation sends `SIGTERM` to the process group, waits up to 3 seconds, then sends
+   `SIGKILL` on POSIX.
 5. Wait for all process/read tasks to finish.
 6. Close the debug log and exit.
 
@@ -296,12 +369,26 @@ Rules:
 - In-memory tasks are not restored on restart; only history survives.
 - `started_at` is set by the scheduler, `finished_at` by the first terminal transition.
 
+Local ffmpeg jobs use a separate in-memory state machine:
+
+```text
+QUEUED → RUNNING → COMPLETED
+                 → FAILED
+                 → CANCELLED
+QUEUED → CANCELLED
+```
+
+Retry is allowed only from `FAILED` or `CANCELLED` and creates a new job with a new ID.
+Finished jobs can be cleared from the session list. They never reach SQLite history.
+
 ## 7. Async and concurrency model
 
 | Work | Execution |
 |---|---|
 | URL inspection | Textual worker → `asyncio` subprocess with 20 s timeout |
 | Downloads | `TaskManager` asyncio tasks, bounded by `max_concurrent_downloads` |
+| Local ffmpeg jobs | `FFmpegManager` asyncio tasks, one at a time |
+| ffprobe duration | async subprocess with 20 s timeout; failures leave progress unknown |
 | Progress updates | `DownloadProgress` callbacks → reactive task snapshot |
 | Dependency probes | concurrent `asyncio.gather` with 5 s per probe |
 | Clipboard | worker → bounded subprocess (2 s, 64 KiB) |
@@ -346,6 +433,7 @@ yt-dlp
   -o <destination>/<filename-template>
   (--no-overwrites | --force-overwrites)
   [cookies]
+  [--download-sections *start-end]
   [format/quality/container or audio conversion]
   [embed metadata/thumbnail/subtitles]
   URL
@@ -365,6 +453,30 @@ fetchy-path:/absolute/final/path.ext
 
 Unavailable values are normalized (`na`, `none`, empty) to `None`. Byte totals may be
 an estimate and are labeled as such in the UI.
+
+### Local ffmpeg command
+
+`core/ffmpeg_command_builder.py` is the only module that builds local ffmpeg arguments:
+
+```text
+ffmpeg
+  -hide_banner -nostdin -nostats -loglevel error
+  -progress pipe:1
+  (-n | -y)
+  [-ss <trim start>]
+  -i <input>
+  [-t <trim duration>]
+  (-map 0:v:0 -map 0:a? -map_metadata 0 -c copy | compression arguments)
+  [(-map 0:a:0 -vn -c:a <encoder>)]
+  [(-movflags +faststart)]
+  <output>
+```
+
+Re-encoded video uses `scale=-2:<height>:flags=lanczos` or an even-dimension guard.
+Audio conversion selects MP3/AAC/Vorbis/Opus quality parameters from the preset.
+`ffmpeg -progress pipe:1` emits `key=value` blocks. Fetchy reads `out_time_us`/`out_time`,
+`speed`, and `progress`; it never parses human-readable progress lines. stderr is
+retained up to 64 KiB and mapped to a user-facing `FFmpegError`.
 
 ## 9. JavaScript runtime and EJS policy
 
@@ -420,6 +532,7 @@ Screen responsibilities:
 |---|---|---|
 | Dashboard | URL input, Paste/Inspect, dependency summary, media summary, download setup, playlist selection | inspect, paste, back, start single/playlist |
 | Downloads | DataTable, details panel, progress bar, action buttons | cancel, retry, delete, cancel all |
+| FFmpeg | operation sub-tabs, file picker and batch input list, output form, preview, job table | add files, remove/clear, start, cancel, retry, clear finished |
 | History | DataTable, details panel, action buttons | open, retry, clear history |
 | Settings | Select/Input controls, filename builder | validate and atomically save |
 | About | version/paths, dependency report, update controls | re-check, check latest, update yt-dlp |
@@ -448,6 +561,7 @@ Expected errors derive from `FetchyError`:
 - `InspectionError` / `InvalidUrlError`
 - `ClipboardError`
 - `DownloadError`
+- `FFmpegError`
 - `StorageError`
 
 Each exposes a safe `summary`, an optional `suggestion`, and optional `detail`.
@@ -468,13 +582,15 @@ userinfo, common signed-query parameters (`token`, `sig`, `signature`, `expire`,
 values. ANSI escapes are stripped.
 
 Command lines are logged. Cookie **paths** and browser names may appear there; cookie
-contents and authentication tokens are never read by Fetchy's logger.
+contents and authentication tokens are never read by Fetchy's logger. Local ffmpeg
+command lines include input and output paths, which is intentional diagnostic context.
 
 ## 15. Extension points
 
 | Change | Where to start | Required companions |
 |---|---|---|
 | New yt-dlp flag/preset | `core/command_builder.py` | enum/options, unit tests, docs |
+| New local ffmpeg operation/format | `core/ffmpeg_command_builder.py` | enums, `ffmpeg_options`, screen, tests, docs |
 | New download option | `DownloadOptions`, `core/options.py` | form, history JSON version, tests |
 | New setting | `config/defaults.py`, `domain/models.py`, `config/manager.py` | Settings UI or docs, config docs, tests |
 | New screen | `ui/screens/`, `app.SCREENS`, `Navigation` | bindings, translations, layout, smoke test |
@@ -486,9 +602,13 @@ contents and authentication tokens are never read by Fetchy's logger.
 
 ## 16. Invariants to preserve
 
-- The UI event loop never waits on a download, metadata probe, or SQLite call.
+- The UI event loop never waits on a download, metadata probe, ffmpeg job, or SQLite
+  call.
 - A task’s options are a snapshot; later settings changes do not mutate queued or
   historical tasks (except explicitly re-prepared JS choices on retry).
+- Local ffmpeg jobs only read the source file; the output is a new file and collisions
+  are refused unless overwrite is explicit.
+- FFmpeg jobs are session-only and never become history records.
 - Cancellation always terminates the process group and records `CANCELLED`.
 - History and logs are diagnostic records, not media stores.
 - No media file is deleted by history actions, uninstall, or task deletion.

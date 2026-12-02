@@ -151,6 +151,23 @@ class DownloadSetup(Vertical):
             compact=True,
         )
 
+        yield Static(t("Trim (optional)"), classes="field-label")
+        with Horizontal(id="trim-row"):
+            yield Input(
+                placeholder=t("Start, e.g. 00:30"),
+                id="trim-start",
+                compact=True,
+            )
+            yield Input(
+                placeholder=t("End, e.g. 01:45"),
+                id="trim-end",
+                compact=True,
+            )
+        yield Static(
+            t("Use mm:ss or hh:mm:ss. Leave a field empty for the start or end."),
+            classes="muted",
+        )
+
         with Horizontal(id="download-actions"):
             yield Button(t("Start download"), id="start-button", variant="primary")
 
@@ -263,6 +280,8 @@ class DownloadSetup(Vertical):
             format_id=(format_id or "") if mode is MediaMode.VIDEO else "",
             format_has_audio=format_has_audio,
             audio_language=audio_language if mode is MediaMode.AUDIO else "",
+            trim_start=self.query_one("#trim-start", Input).value,
+            trim_end=self.query_one("#trim-end", Input).value,
         )
 
     def show_error(self, error: DownloadError) -> None:

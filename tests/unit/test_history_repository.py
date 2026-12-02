@@ -36,6 +36,7 @@ def _options(destination: Path) -> DownloadOptions:
         subtitle_languages="en,de",
         js_runtime="node",
         remote_components=True,
+        download_sections="00:00:30-00:01:00",
     )
 
 
@@ -244,6 +245,43 @@ def test_corrupt_options_are_skipped(tmp_path: Path) -> None:
         connection.execute("UPDATE download_history SET options_json = 'not-json' WHERE id = 'abc'")
 
     assert repository.list_tasks() == []
+
+
+def test_version_four_options_decode_without_download_sections(tmp_path: Path) -> None:
+    path = tmp_path / "history.sqlite3"
+    repository = HistoryRepository(Database(path))
+    repository.save_task(_task("abc"))
+    legacy = {
+        "version": 4,
+        "mode": "video",
+        "destination": "/tmp/fetchy-history",
+        "filename_template": "%(title)s [%(id)s].%(ext)s",
+        "video_quality": "1080p",
+        "video_container": "mp4",
+        "audio_format": "best",
+        "embed_metadata": True,
+        "embed_thumbnail": False,
+        "download_subtitles": True,
+        "subtitle_languages": "en,de",
+        "existing_file_policy": "skip",
+        "cookies_file": "",
+        "cookies_browser": "",
+        "format_id": "",
+        "format_has_audio": True,
+        "audio_language": "",
+        "js_runtime": "node",
+        "remote_components": True,
+    }
+    with repository.database.connection() as connection:
+        connection.execute(
+            "UPDATE download_history SET options_json = ? WHERE id = ?",
+            (json.dumps(legacy), "abc"),
+        )
+
+    loaded = repository.list_tasks()
+
+    assert len(loaded) == 1
+    assert loaded[0].options.download_sections is None
 
 
 def test_failed_task_error_details_round_trip(tmp_path: Path) -> None:

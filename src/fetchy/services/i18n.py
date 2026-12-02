@@ -271,6 +271,169 @@ _RU: dict[str, str] = {
     ),
     "Delete task": "Удалить задачу",
     "Confirm": "Подтвердить",
+    "FFmpeg": "FFmpeg",
+    "FFmpeg tools": "Инструменты FFmpeg",
+    "Create a new file from a local video or audio file. The source is never modified.": (
+        "Создайте новый файл из локального видео или аудио. Исходный файл не изменяется."
+    ),
+    "Copies the streams into the selected container without re-encoding. Incompatible codecs are rejected.": (
+        "Копирует потоки в выбранный контейнер без перекодирования. "
+        "Несовместимые кодеки отклоняются."
+    ),
+    "Re-encodes the video. The final size depends on the source and the selected quality.": (
+        "Перекодирует видео. Итоговый размер зависит от источника и выбранного качества."
+    ),
+    "Creates an audio-only file from the selected track.": (
+        "Создаёт аудиофайл из выбранной дорожки."
+    ),
+    "Output preview": "Предпросмотр вывода",
+    "Output format": "Формат вывода",
+    "Format: {format}": "Формат: {format}",
+    "Streams: {streams}": "Потоки: {streams}",
+    "Copied from the source": "Копируются из источника",
+    "H.264 + copied audio": "H.264 + исходное аудио",
+    "FLAC (lossless)": "FLAC (без потерь)",
+    "PCM (uncompressed)": "PCM (без сжатия)",
+    "Compression: {quality} (CRF {crf})": "Сжатие: {quality} (CRF {crf})",
+    "Choose an input file to see the output path.": (
+        "Выберите исходный файл, чтобы увидеть путь вывода."
+    ),
+    "Choose an output format.": "Выберите формат вывода.",
+    "Choose an output folder.": "Выберите папку вывода.",
+    "Source size: {size}": "Размер источника: {size}",
+    "Streams are copied; the output size is close to the source.": (
+        "Потоки копируются; размер вывода близок к исходному."
+    ),
+    "The final size depends on the source and the selected quality.": (
+        "Итоговый размер зависит от источника и выбранного качества."
+    ),
+    "The final size depends on the codec and bitrate.": (
+        "Итоговый размер зависит от кодека и битрейта."
+    ),
+    "The input file does not exist.": "Исходный файл не найден.",
+    "Existing output will be replaced.": "Существующий файл будет заменён.",
+    "Existing output will not be overwritten.": "Существующий файл не будет перезаписан.",
+    "MPEG-TS": "MPEG-TS",
+    "WebM": "WebM",
+    "MOV": "MOV",
+    "AVI": "AVI",
+    "AAC": "AAC",
+    "OGG": "OGG",
+    "Input file": "Исходный файл",
+    "Input files": "Исходные файлы",
+    "Add files...": "Добавить файлы...",
+    "Remove selected": "Удалить выбранные",
+    "Clear": "Очистить",
+    "No input files selected.": "Исходные файлы не выбраны.",
+    "{count} files selected · {size}": "Выбрано файлов: {count} · {size}",
+    "Per source file": "По имени исходного файла",
+    "Choose input files to see the output path.": (
+        "Выберите исходные файлы, чтобы увидеть путь вывода."
+    ),
+    "Files: {count}": "Файлов: {count}",
+    "Output folder: {path}": "Папка вывода: {path}",
+    "Output pattern: <source name>.{ext}": "Шаблон вывода: <имя источника>.{ext}",
+    "Quality: {quality} (q:v {value})": "Качество: {quality} (q:v {value})",
+    "{count} existing outputs will be replaced.": ("Существующих файлов будет заменено: {count}."),
+    "{count} existing outputs will not be overwritten.": (
+        "Существующих файлов не будет перезаписано: {count}."
+    ),
+    "Choose at least one input file.": "Выберите хотя бы один исходный файл.",
+    "Use Add files... to choose media files.": (
+        "Нажмите «Добавить файлы...», чтобы выбрать медиафайлы."
+    ),
+    "Queued {count} file(s).": "В очередь добавлено файлов: {count}.",
+    "Two selected files would write the same output file.": (
+        "Два выбранных файла будут записаны в один и тот же файл."
+    ),
+    "Some selected files would write the same output file.": (
+        "Некоторые выбранные файлы будут записаны в один и тот же файл."
+    ),
+    "Remove one of the files or choose a different operation.": (
+        "Удалите один из файлов или выберите другую операцию."
+    ),
+    "Encoding": "Кодирование",
+    "Copy streams (no re-encode)": "Копировать потоки (без перекодирования)",
+    "Re-encode for compatibility": "Перекодировать для совместимости",
+    "Changes the container. Copying is fast and lossless; re-encoding converts the codecs for compatibility.": (
+        "Меняет контейнер. Копирование быстрое и без потерь; перекодирование "
+        "преобразует кодеки для совместимости."
+    ),
+    "Extracts or converts the first audio track to a standalone audio file.": (
+        "Извлекает или конвертирует первую аудиодорожку в отдельный аудиофайл."
+    ),
+    "Audio converter": "Аудиоконвертер",
+    "H.264 + AAC": "H.264 + AAC",
+    "MPEG-4 + MP3": "MPEG-4 + MP3",
+    "VP9 + Opus": "VP9 + Opus",
+    "Choose files": "Выбор файлов",
+    "Go": "Перейти",
+    "Up": "Вверх",
+    "Folders": "Папки",
+    "Open a subfolder": "Открыть подпапку",
+    "Extension filter (empty = all files)": ("Фильтр расширений (пусто = все файлы)"),
+    "Include subfolders": "Включая подпапки",
+    "Add selected": "Добавить выбранные",
+    "Add all matching": "Добавить все подходящие",
+    "This folder does not exist.": "Эта папка не существует.",
+    "{count} files found.": "Найдено файлов: {count}.",
+    "Showing the first {count} files.": "Показаны первые {count} файлов.",
+    "No files match the current filter.": "Нет файлов, подходящих под фильтр.",
+    "Select at least one file.": "Выберите хотя бы один файл.",
+    "Operation": "Операция",
+    "Compression quality": "Качество сжатия",
+    "Output folder": "Папка вывода",
+    "Output name (without extension)": "Имя файла (без расширения)",
+    "Same as the source name": "Как у исходного файла",
+    "Overwrite existing output file": "Перезаписывать существующий файл",
+    "Start job": "Запустить задачу",
+    "Cancel job": "Отменить задачу",
+    "Retry job": "Повторить задачу",
+    "Clear finished": "Очистить завершённые",
+    "Jobs": "Задачи",
+    "No ffmpeg jobs yet": "Задач FFmpeg пока нет",
+    "Jobs you start will appear here with progress and status.": (
+        "Запущенные задачи появятся здесь с прогрессом и статусом."
+    ),
+    "The source file is never modified.": "Исходный файл никогда не изменяется.",
+    "Queued: {source}": "В очереди: {source}",
+    "File": "Файл",
+    "Running": "Выполняется",
+    "Convert container": "Сменить контейнер",
+    "Compress video": "Сжать видео",
+    "Extract audio": "Извлечь аудио",
+    "High quality": "Высокое качество",
+    "Balanced": "Сбалансированно",
+    "Small file": "Маленький файл",
+    "The ffmpeg operation failed.": "Операция ffmpeg не удалась.",
+    "Source: {path}": "Источник: {path}",
+    "{processed} of {total}": "{processed} из {total}",
+    "{speed}x": "{speed}x",
+    "Trim (optional)": "Обрезка (необязательно)",
+    "Start, e.g. 00:30": "Начало, например 00:30",
+    "End, e.g. 01:45": "Конец, например 01:45",
+    "Use mm:ss or hh:mm:ss. Leave a field empty for the start or end.": (
+        "Используйте мм:сс или чч:мм:сс. Оставьте поле пустым для начала или конца."
+    ),
+    "Use mm:ss or hh:mm:ss. Copy mode cuts at the nearest keyframe.": (
+        "Используйте мм:сс или чч:мм:сс. В режиме копирования резка идёт по "
+        "ближайшему ключевому кадру."
+    ),
+    "The trim start must be before the trim end.": ("Начало обрезки должно быть раньше конца."),
+    "Trim: {start} to {end} ({duration})": ("Обрезка: {start} – {end} ({duration})"),
+    "Trim: from {start}": "Обрезка: с {start}",
+    "Trim: to {end}": "Обрезка: до {end}",
+    "Trim times are invalid.": "Времена обрезки указаны неверно.",
+    "Original": "Исходное",
+    "Resolution: {resolution}": "Разрешение: {resolution}",
+    "Audio quality": "Качество аудио",
+    "Audio quality: {quality}": "Качество аудио: {quality}",
+    "Enter the trim start as mm:ss or hh:mm:ss.": (
+        "Введите начало обрезки в формате мм:сс или чч:мм:сс."
+    ),
+    "Enter the trim end as mm:ss or hh:mm:ss.": (
+        "Введите конец обрезки в формате мм:сс или чч:мм:сс."
+    ),
 }
 
 

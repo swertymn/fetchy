@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from fetchy.core.time_range import TimeRangeError, parse_time_range
 from fetchy.domain.enums import (
     AudioFormat,
     ExistingFilePolicy,
@@ -83,6 +84,15 @@ def validate_subtitle_languages(raw: str) -> str:
     return value
 
 
+def build_trim_section(start_raw: str, end_raw: str) -> str | None:
+    """Validate optional start/end times and return a yt-dlp section spec."""
+    try:
+        time_range = parse_time_range(start_raw, end_raw)
+    except TimeRangeError as exc:
+        raise DownloadError(str(exc), suggestion=exc.suggestion) from exc
+    return None if time_range is None else time_range.ytdlp_section()
+
+
 def build_download_options(
     *,
     mode: str,
@@ -101,6 +111,8 @@ def build_download_options(
     format_id: str = "",
     format_has_audio: bool = True,
     audio_language: str = "",
+    trim_start: str = "",
+    trim_end: str = "",
 ) -> DownloadOptions:
     """Validate raw form values and construct typed download options."""
     try:
@@ -153,6 +165,7 @@ def build_download_options(
         format_id=selected_format,
         format_has_audio=format_has_audio,
         audio_language=language,
+        download_sections=build_trim_section(trim_start, trim_end),
     )
 
 

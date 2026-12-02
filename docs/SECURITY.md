@@ -29,15 +29,18 @@ sandbox them.
 - No `shell=True`, no `eval`, no shell interpolation, no command strings assembled from
   user input.
 - URLs are passed as a single argument after validation.
+- Local ffmpeg arguments are built only in `core/ffmpeg_command_builder.py`; input and
+  output paths are individual arguments.
 - Filename templates are validated as flat filenames; `/`, `\`, NUL, and line breaks are
-  rejected, so a template cannot introduce path separators.
+  rejected, so a template cannot introduce path separators. Local output names use the
+  same rule and the source path is rejected as an output.
 - Metadata/helper commands have timeouts and bounded output.
-- Download stderr is retained up to 64 KiB; helper output is capped by
+- Download and local ffmpeg stderr is retained up to 64 KiB; helper output is capped by
   `process_runner`.
-- On POSIX, downloads start in a new session. Cancellation sends `SIGTERM` to the
-  process group, waits up to 3 seconds, then sends `SIGKILL`.
-- On application shutdown, active and queued tasks are cancelled and waited for; no
-  detached downloads are intentionally left behind.
+- On POSIX, downloads and ffmpeg jobs start in a new session. Cancellation sends
+  `SIGTERM` to the process group, waits up to 3 seconds, then sends `SIGKILL`.
+- On application shutdown, active and queued tasks/jobs are cancelled and waited for; no
+  detached processes are intentionally left behind.
 
 Fetchy invokes the configured executable path directly. A malicious executable
 configured by the user is outside Fetchy's protection.
@@ -62,10 +65,12 @@ requests to it. Users should only inspect links they trust.
 
 - The default existing-file policy is `skip`; overwrite requires an explicit setting.
 - Filename templates are flat; subdirectories are rejected.
+- Local ffmpeg output names are flat; overwriting a source path is rejected, and an
+  existing output is refused unless the per-job overwrite checkbox is selected.
 - The destination must be an absolute path (or start with `~` when entered in
   configuration) and is created on demand.
 - Task deletion, history clearing, and uninstall never delete downloaded or partial
-  media.
+  media. Local ffmpeg jobs are not deleted either; users manage their output files.
 - History stores the output path but does not move, rename, or remove files.
 - Uninstall removes only the launcher, desktop entry, virtual environment, PATH blocks,
   and—with `--purge`—Fetchy config/data/cache.
@@ -163,6 +168,7 @@ checksum if the file came from an untrusted channel.
 | Configuration | `~/.config/fetchy/config.toml` | Paths, preferences, cookie path/browser name |
 | History | `~/.local/share/fetchy/history.sqlite3` | URLs, titles, paths, options snapshot, errors |
 | Logs | `~/.cache/fetchy/fetchy.log*` | Commands, versions, process output, redacted errors |
+| FFmpeg jobs | Memory only | Input/output paths, progress, errors; not persisted |
 | Venv | `~/.local/share/fetchy/venv` | Installed Python packages |
 | Media | User-selected destination | User content |
 
@@ -180,6 +186,10 @@ best-effort basis.
   malicious media.
 - URL validation is syntactic, not a reputation or allow-list check.
 - Redaction is pattern-based and best-effort.
+- Local ffmpeg operations run with the user's privileges and are not sandboxed; a
+  compromised ffmpeg build or malicious media is outside Fetchy's protection.
+- Container conversion copies codecs as-is; incompatible streams fail instead of being
+  silently re-encoded.
 - The UI renders untrusted metadata as plain text where paths/titles/links are shown,
   but terminal escape sequences in downloaded files or external tools are outside the
   application's control.

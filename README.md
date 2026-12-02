@@ -13,6 +13,10 @@ Fetchy is at **1.0.3**. It includes the complete MVP plus the post-MVP milestone
 playlist item selection, richer download/history cards, an active-download bar,
 yt-dlp update checking, and a self-contained Linux installer.
 
+The current working tree adds an **FFmpeg** tab for local container conversion, video
+compression, and audio extraction, plus optional download-time trimming. These features
+are not part of the 1.0.3 release artifacts yet.
+
 See [ROADMAP.md](ROADMAP.md) for the implementation sequence,
 [docs/INDEX.md](docs/INDEX.md) for the full documentation map,
 [docs/SPECIFICATION.md](docs/SPECIFICATION.md) for the product and technical
@@ -25,6 +29,8 @@ and [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md) for release notes.
 - Python 3.12 or newer
 - [uv](https://docs.astral.sh/uv/) for development
 - `yt-dlp` and `ffmpeg` on `PATH` (or configured in `config.toml`) for downloads.
+- `ffprobe` (usually installed with ffmpeg) is optional; it enables percentage and
+  duration display for local FFmpeg jobs.
 - For YouTube, `yt-dlp` **2025.11.12 or newer** and a JavaScript runtime:
   **Deno 2.3+** (recommended), Node 22+, QuickJS, or Bun. Fetchy detects the runtime
   and enables yt-dlp's remote EJS challenge scripts when that yt-dlp version supports
@@ -103,7 +109,7 @@ Press `F10` to quit.
 
 | Key | Action |
 |---|---|
-| `1`–`6` | Open Dashboard, Downloads, History, Settings, About, or Debug |
+| `1`–`7` | Open Dashboard, Downloads, History, Settings, About, Debug, or FFmpeg |
 | `c` / `r` | Cancel or retry the selected task on Downloads |
 | `d` | Remove the selected finished task (files are kept) |
 | `a` | Cancel all active and queued downloads (with confirmation) |
@@ -167,6 +173,9 @@ After inspection, the Dashboard shows a download setup form:
   allowed in the template). The filename field is prefilled from Settings and can be
   changed for this download.
 - **Extras:** embed metadata, embed thumbnail, subtitles with language codes.
+- **Trim:** optional start and end times (`mm:ss` or `hh:mm:ss`) passed to yt-dlp as a
+  download section. Leave a field empty for the beginning or end. Trimming requires
+  ffmpeg.
 
 Cookies and the existing-file policy come from Settings and apply to new tasks.
 Press **Start download** and Fetchy switches to Downloads. Progress, speed, ETA,
@@ -196,6 +205,67 @@ background processes.
 
 `ffmpeg` is checked before starting: options that require merging, conversion, or
 metadata/thumbnail embedding fail with a clear message when ffmpeg is unavailable.
+
+## FFmpeg tools
+
+The **FFmpeg** tab (`7`) works on local files and never modifies the sources. The three
+operations are separate sub-tabs:
+
+- **Convert container** changes the container. Choose **Copy streams** for a fast,
+  lossless remux, or **Re-encode for compatibility** to convert the codecs. Targets are
+  MP4, MKV, MOV, WebM, AVI, and MPEG-TS.
+- **Compress video** re-encodes into MP4, MKV, MOV, or WebM at high, balanced, or
+  small-file quality. MP4/MOV use H.264 + AAC, MKV uses H.264 + copied audio, and WebM
+  uses VP9 + Opus.
+- **Audio converter** extracts or converts the first audio track to MP3, M4A, AAC,
+  OGG, Opus, FLAC, or WAV, with high, balanced, or small-file quality.
+
+Local trimming is available for every operation: enter optional start/end times in the
+shared **Trim** fields. Copy mode cuts near the nearest keyframe, so the result may start
+slightly before the requested time; re-encoding gives a more precise cut. Re-encoded
+video can also keep its original resolution or scale to 2160p, 1440p, 1080p, 720p, or
+480p.
+
+### Choosing files
+
+Use **Add files...** to open the file picker. It can:
+
+- navigate folders with the path field, **Up**, and the folder selector;
+- filter by extension (`mp4, mkv`, `*.mp4`, or empty for all files);
+- include subfolders;
+- select several files, select all, or **Add all matching** to add every file that
+  matches the current filter.
+
+Selected files appear in the input list. Use **Remove selected** or **Clear** to adjust
+the batch. Every selected file becomes a separate job. With multiple files, the output
+name is taken from each source and the output-name field is disabled.
+
+### Output and jobs
+
+1. Choose the operation and its format. For conversion, choose copy or re-encode;
+   re-encoded video also gets a resolution choice.
+2. Enter optional **Trim** start/end times if you need only part of each source.
+3. Choose the output folder and, for a single file, an optional output name.
+4. Check the **Output preview**: it shows the resulting path or batch pattern, container,
+   codecs, CRF/qscale, resolution, audio quality, trim range, total source size, and
+   whether existing outputs will be replaced.
+5. Leave **Overwrite existing output file** off to protect existing files.
+6. Press **Start job**.
+
+Jobs are queued one at a time. The table shows each job's file, operation, state, and
+percentage; the details panel shows the full output path, processed time, speed, final
+size, and errors. Container conversion and compression keep the first video track and
+audio tracks; subtitle tracks and attachments are not carried into the output. Use
+**Cancel job** for the selected queued/running job, **Retry job** for a failed or
+cancelled one, and **Clear finished** to tidy the session list.
+
+The preview shows the source size and explains what determines the output size, but it
+does not fabricate an estimate before encoding. The actual size is shown when the job
+finishes. When `ffprobe` is available, Fetchy also shows an accurate percentage and
+duration. Without it, only the processed time is shown, never a fabricated percentage.
+FFmpeg jobs are kept in memory for the current session and are not added to History.
+Quitting Fetchy cancels active jobs; their partial output files are not deleted
+automatically.
 
 ## Settings
 
@@ -298,6 +368,10 @@ Fetchy does not collect telemetry.
   **Embed thumbnail** or choose MP3/M4A/FLAC for audio or MP4/MKV for video.
 - **`Metadata embedding requires the mutagen module`**: install `mutagen` for the
   Python environment that provides yt-dlp, or disable **Embed metadata**.
+- **Local conversion says the streams cannot be used in the container**: container
+  conversion copies streams without re-encoding. Use **Compress video** or choose MKV.
+- **The FFmpeg tab shows time but no percentage**: install `ffprobe` (usually part of
+  the ffmpeg package) so Fetchy can read the media duration.
 - Detailed process output is available in the **Debug** tab and in
   `~/.cache/fetchy/fetchy.log`. Credentials and signed-URL values are redacted.
 
@@ -324,7 +398,7 @@ See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for the full workflow and
 src/fetchy/
 ├── app.py         root app, theme, global bindings, startup wiring
 ├── domain/        typed models, enums, and domain errors
-├── core/          URL validation, process runner, yt-dlp arguments, inspection
+├── core/          URL validation, process runner, yt-dlp/ffmpeg arguments, inspection
 ├── config/        defaults, validation, TOML load/save
 ├── services/      dependencies, i18n, updates, clipboard, logging, XDG paths
 ├── storage/       SQLite schema and history repository

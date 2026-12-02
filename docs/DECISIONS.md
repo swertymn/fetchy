@@ -58,7 +58,7 @@ arguments. It receives typed options.
 
 - A queued task is unaffected by later Settings edits.
 - History can retry with the original options.
-- Storage must version the options JSON; v4 is current.
+- Storage must version the options JSON; v5 is current.
 - Changing an option requires updating serialization and tests.
 
 ## ADR-005 — Retry creates a new task
@@ -209,3 +209,47 @@ Fall back to `ensurepip --upgrade` before failing with guidance.
 - Linux Mint 21 (Python 3.10) still cannot run Fetchy; version 3.12+ remains mandatory.
 - The repair path has integration coverage in the installer tests and needs manual
   clean-system verification.
+
+## ADR-014 — Local ffmpeg tools with a separate command builder
+
+**Context:** Users want common local media operations (container conversion, video
+compression, audio extraction) and download-time trimming without leaving Fetchy. yt-dlp
+already delegates merging and conversion to ffmpeg, but it cannot process arbitrary
+local files.
+
+**Decision:**
+
+- Add a dedicated **FFmpeg** screen for local files.
+- Invoke the configured ffmpeg executable directly with
+  `asyncio.create_subprocess_exec`; all local arguments are built in
+  `core/ffmpeg_command_builder.py`.
+- Keep local jobs in an in-memory `FFmpegManager`; do not persist them to history.
+- Convert containers by stream copy or compatibility re-encoding into MP4, MKV, MOV,
+  WebM, AVI, or MPEG-TS.
+- Compress video into MP4, MKV, MOV, or WebM using H.264/AAC, H.264/copied audio, or
+  VP9/Opus.
+- Convert audio with explicit MP3, M4A, AAC, OGG, Opus, FLAC, or WAV encoders and a
+  quality preset.
+- Accept optional local trim start/end for every operation; use `-ss`/`-t` and document
+  keyframe cuts for stream copy.
+- Offer resolution scaling for re-encoded video.
+- Provide a modal file picker with extension filtering, multi-selection, recursive
+  folder scanning, and “Add all matching”; each selected file becomes a separate job.
+- Show a live output preview with the derived path or batch pattern, codecs, CRF/qscale,
+  source size, and collision state instead of guessing a final size.
+- Never write to the source path, use `-n` by default, and add `-y` only when the user
+  selects overwrite.
+- Use `ffmpeg -progress pipe:1` and optional ffprobe duration; unknown percentage stays
+  unknown.
+- Implement download trimming through yt-dlp `--download-sections` rather than a second
+  ffmpeg pass.
+
+**Consequences:**
+
+- Fetchy now has a narrow transcoding surface; it is not a general editing workbench.
+- A second centralized command builder must be maintained alongside the yt-dlp builder.
+- FFmpeg jobs disappear on restart and are not searchable in History.
+- Local operations need ffmpeg; accurate percentage also needs ffprobe.
+- Container conversion can fail on codecs the target container cannot hold; the error
+  suggests compression or MKV instead of silently re-encoding.
+- Trimming uses yt-dlp's section handling and is not frame-accurate.

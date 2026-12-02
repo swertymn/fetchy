@@ -38,3 +38,20 @@ def test_playlist_controls_are_translated() -> None:
     assert translator.t("Selected {count} of {total} items.", count=2, total=5) == (
         "Выбрано 2 из 5."
     )
+
+
+def test_ffmpeg_screen_text_is_translated() -> None:
+    translator = Translator("ru")
+
+    assert translator.t("FFmpeg tools") == "Инструменты FFmpeg"
+    assert translator.t("Convert container") == "Сменить контейнер"
+    assert translator.t("Compress video") == "Сжать видео"
+    assert translator.t("Extract audio") == "Извлечь аудио"
+    assert translator.t("Trim (optional)") == "Обрезка (необязательно)"
+    assert translator.t("Input files") == "Исходные файлы"
+    assert translator.t("Audio converter") == "Аудиоконвертер"
+    assert translator.t("Re-encode for compatibility") == ("Перекодировать для совместимости")
+    assert translator.t("Resolution: {resolution}", resolution="720p") == "Разрешение: 720p"
+    assert translator.t("Audio quality: {quality}", quality="High quality") == (
+        "Качество аудио: High quality"
+    )

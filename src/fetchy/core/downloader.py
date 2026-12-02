@@ -3,17 +3,16 @@
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import logging
 import os
 import re
 import shlex
-import signal
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
 from fetchy.core.command_builder import build_download_command
+from fetchy.core.process_control import terminate_process_group
 from fetchy.core.progress_parser import parse_output_path, parse_progress_line
 from fetchy.domain.errors import DownloadError
 from fetchy.domain.models import DownloadOptions, DownloadProgress
@@ -82,7 +81,7 @@ async def download_media(
         await process.wait()
     except asyncio.CancelledError:
         log.warning("download cancelled; terminating yt-dlp")
-        await _terminate_process_group(process)
+        await terminate_process_group(process)
         stdout_task.cancel()
         stderr_task.cancel()
         await asyncio.gather(stdout_task, stderr_task, return_exceptions=True)
@@ -130,28 +129,6 @@ async def _read_stderr(stream: asyncio.StreamReader, max_bytes: int) -> bytes:
         if len(retained) > max_bytes:
             del retained[: len(retained) - max_bytes]
     return bytes(retained)
-
-
-async def _terminate_process_group(process: asyncio.subprocess.Process) -> None:
-    if process.returncode is not None:
-        return
-    if os.name == "posix":
-        with contextlib.suppress(ProcessLookupError, PermissionError):
-            os.killpg(os.getpgid(process.pid), signal.SIGTERM)
-        try:
-            await asyncio.wait_for(process.wait(), timeout=3.0)
-            return
-        except TimeoutError:
-            with contextlib.suppress(ProcessLookupError, PermissionError):
-                os.killpg(os.getpgid(process.pid), signal.SIGKILL)
-            await process.wait()
-    else:
-        process.terminate()
-        try:
-            await asyncio.wait_for(process.wait(), timeout=3.0)
-        except TimeoutError:
-            process.kill()
-            await process.wait()
 
 
 def download_failure(stderr: str, returncode: int) -> DownloadError:

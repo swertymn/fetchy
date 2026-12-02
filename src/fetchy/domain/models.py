@@ -10,6 +10,13 @@ from fetchy.domain.enums import (
     AudioFormat,
     ContentKind,
     ExistingFilePolicy,
+    FFmpegAudioQuality,
+    FFmpegEncoding,
+    FFmpegOperation,
+    FFmpegQuality,
+    FFmpegScale,
+    FFmpegTarget,
+    MediaJobState,
     MediaMode,
     TaskState,
     VideoContainer,
@@ -39,10 +46,13 @@ class DownloadOptions:
     audio_language: str | None = None
     js_runtime: str | None = None
     remote_components: bool = False
+    download_sections: str | None = None
 
     @property
     def requires_ffmpeg(self) -> bool:
         """Whether these options are expected to invoke ffmpeg."""
+        if self.download_sections is not None:
+            return True
         if self.mode is MediaMode.VIDEO:
             return (
                 self.video_quality is not VideoQuality.LOWEST
@@ -91,6 +101,62 @@ class DownloadTask:
     error_detail: str | None = None
     duration_seconds: float | None = None
     uploader: str | None = None
+    created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class MediaProgress:
+    """Truthful progress for a local ffmpeg job."""
+
+    processed_seconds: float | None = None
+    total_seconds: float | None = None
+    speed_ratio: float | None = None
+
+    @property
+    def percent(self) -> float | None:
+        if self.processed_seconds is None or self.total_seconds is None:
+            return None
+        if self.total_seconds <= 0:
+            return None
+        return min(100.0, max(0.0, self.processed_seconds / self.total_seconds * 100.0))
+
+
+@dataclass(frozen=True, slots=True)
+class FFmpegOptions:
+    """Validated choices for one local ffmpeg operation."""
+
+    operation: FFmpegOperation
+    input_path: Path
+    output_directory: Path
+    output_name: str
+    target: FFmpegTarget
+    quality: FFmpegQuality = FFmpegQuality.BALANCED
+    encoding: FFmpegEncoding = FFmpegEncoding.COPY
+    scale: FFmpegScale = FFmpegScale.ORIGINAL
+    audio_quality: FFmpegAudioQuality = FFmpegAudioQuality.BALANCED
+    trim_start_seconds: float | None = None
+    trim_end_seconds: float | None = None
+    overwrite: bool = False
+
+    @property
+    def output_path(self) -> Path:
+        return self.output_directory / f"{self.output_name}.{self.target.value}"
+
+
+@dataclass(frozen=True, slots=True)
+class FFmpegJob:
+    """One queued or active local ffmpeg operation."""
+
+    id: str
+    options: FFmpegOptions
+    state: MediaJobState
+    progress: MediaProgress | None = None
+    output_path: Path | None = None
+    error_summary: str | None = None
+    error_suggestion: str | None = None
+    error_detail: str | None = None
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     started_at: datetime | None = None
     finished_at: datetime | None = None

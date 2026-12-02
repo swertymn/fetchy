@@ -59,7 +59,38 @@ too old. Node must be version 22 or newer.
 Video merging, audio conversion, metadata/thumbnail embedding, and some container
 changes use ffmpeg. Install ffmpeg with your package manager, or set
 `tools.ffmpeg_path` in the configuration file. Fetchy checks availability before
-starting these tasks.
+starting these tasks. Download-time trimming also requires ffmpeg.
+
+## Local FFmpeg jobs
+
+The **FFmpeg** tab (`7`) works on local files. The source is only read; choose a
+different output name/folder to create a new file.
+
+- **“The source streams cannot be used in the selected container”**: conversion in
+  **Copy streams** mode does not re-encode. Choose **Re-encode for compatibility** or
+  use **Compress video**.
+- **The file picker shows no files**: clear the extension filter or enter matching
+  extensions such as `mp4, mkv`; enable **Include subfolders** to scan nested folders.
+- **“The output file already exists”**: enable **Overwrite existing output file** or
+  choose another output name. A cancelled job may leave a partial output behind; Fetchy
+  never deletes it automatically.
+- **“This ffmpeg build is missing a required encoder”**: install a full ffmpeg build or
+  choose another output format.
+- **No percentage, only processed time**: install `ffprobe` (usually part of the ffmpeg
+  package). Fetchy never fabricates a percentage without a known duration.
+- **A copy-mode trim starts before the requested time**: stream copy can only cut at
+  keyframes. Use **Re-encode for compatibility** or **Compress video** for a precise cut.
+- **Audio quality does not change FLAC/WAV output**: those formats are lossless or
+  uncompressed; the preset affects lossy codecs such as MP3, AAC, Opus, and Vorbis.
+- Local jobs are session-only. Quitting Fetchy cancels them; partial outputs are not
+  deleted automatically.
+
+## Trimming downloads
+
+The download form accepts optional start and end times in `mm:ss` or `hh:mm:ss`. Leave a
+field empty for the beginning or end of the video. Fetchy passes the range to yt-dlp as
+a download section; ffmpeg must be installed. Trimming is not frame-accurate and some
+sources may return a segment that starts at a nearby keyframe.
 
 ## Thumbnail embedding is not supported
 

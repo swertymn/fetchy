@@ -221,3 +221,12 @@ def test_js_runtime_and_remote_ejs_arguments() -> None:
 
     assert arguments[arguments.index("--js-runtimes") + 1] == "node"
     assert arguments[arguments.index("--remote-components") + 1] == "ejs:github"
+
+
+def test_download_sections_argument() -> None:
+    options = replace(_options(), download_sections="00:00:30-00:01:45")
+
+    arguments = build_download_command("yt-dlp", "https://www.youtube.com/watch?v=abc", options)
+
+    assert "--download-sections" in arguments
+    assert arguments[arguments.index("--download-sections") + 1] == "*00:00:30-00:01:45"

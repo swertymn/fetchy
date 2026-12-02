@@ -66,7 +66,7 @@ the gate.
 | Path | Contents |
 |---|---|
 | `src/fetchy/domain/` | Dataclasses, enums, domain errors |
-| `src/fetchy/core/` | Validation, yt-dlp commands, subprocesses, task lifecycle |
+| `src/fetchy/core/` | Validation, yt-dlp and ffmpeg commands, subprocesses, download and media-job lifecycle |
 | `src/fetchy/config/` | Defaults, TOML load/validate/save |
 | `src/fetchy/storage/` | SQLite schema and history repository |
 | `src/fetchy/services/` | Dependencies, JS runtimes, logs, redaction, i18n, platform, updater |
@@ -123,6 +123,18 @@ untrusted strings into Textual/Rich markup.
 4. Update `docs/DATA_MODEL.md` if the option is stored, and user docs if visible.
 
 Never add a flag directly in a screen or downloader.
+
+### Add a local ffmpeg operation or format
+
+1. Add the enum values in `domain/enums.py`.
+2. Update `core/ffmpeg_options.py` validation and the operation/format matrix.
+3. Build the exact arguments in `core/ffmpeg_command_builder.py`.
+4. Update the FFmpeg screen select options and translations if the UI changes.
+5. Cover argument construction, validation, and subprocess behavior in the ffmpeg
+   tests.
+6. Update `docs/DATA_MODEL.md` and user documentation if the operation is visible.
+
+Do not construct ffmpeg flags in `core/ffmpeg_runner.py` or in a screen.
 
 ### Add a setting
 
@@ -197,11 +209,17 @@ When changing queue behavior, preserve these invariants:
 Use fake runners in unit tests rather than sleeping in real time. The existing
 `tests/unit/test_task_manager.py` shows the pattern.
 
+Local ffmpeg jobs follow the same principles in `FFmpegManager`: one job at a time,
+stable IDs, retry creates a new job, cancellation terminates the process group, and jobs
+are never persisted. See `tests/unit/test_ffmpeg_manager.py`.
+
 ## 8. Working with subprocesses
 
 Use `core/process_runner.run_process` for bounded, captured commands (inspection,
 clipboard, dependency probes, updater). Use `core/downloader.download_media` for
-streaming downloads that need progress and process-group cancellation.
+streaming downloads that need progress and process-group cancellation. Use
+`core/ffmpeg_runner.run_ffmpeg` for local media jobs; never call ffmpeg from a screen or
+from `ffmpeg_manager`.
 
 Guidelines:
 
