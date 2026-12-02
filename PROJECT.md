@@ -8,6 +8,11 @@ Its purpose is to make the common download workflow approachable: paste a URL, i
 
 Fetchy is an interface and task manager around yt-dlp, not a replacement downloader engine.
 
+The implemented system at v1.0.3 is documented in [`docs/INDEX.md`](docs/INDEX.md).
+This file remains the product and scope source of truth; architecture and data details
+live in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and
+[`docs/DATA_MODEL.md`](docs/DATA_MODEL.md).
+
 ## 2. Product goals
 
 1. Make common YouTube downloads easy and predictable.
@@ -62,16 +67,17 @@ The user should be able to complete a normal download without visiting Settings.
 ### Dashboard
 - URL input.
 - Inspect URL action.
-- Quick actions for Video and Audio.
-- Recent activity summary.
+- Video/audio mode choice in the download setup.
 - Dependency status indicator.
 
 ### URL inspection
 - Fetch metadata without downloading.
 - Display title, uploader/channel, duration, upload date if available, and content type.
 - Detect playlists and show the number of entries when available.
-- For playlists, ask whether to download the playlist or only the supplied video when applicable.
-- An explicitly confirmed playlist download queues each entry as a separate single-video task, preserving per-item progress, cancellation, retry, and history.
+- A playlist URL opens an explicit, searchable entry list with nothing selected. It
+  never starts a whole-playlist download implicitly.
+- Queue each selected playlist entry as a separate single-video task, preserving
+  per-item progress, cancellation, retry, and history.
 - Handle unavailable/private/age-restricted/region-restricted content with a useful error. Authentication support is not part of the initial baseline.
 
 ### Video download
@@ -89,8 +95,10 @@ The user should be able to complete a normal download without visiting Settings.
 ### Optional metadata and extras
 - Embed thumbnail/cover where supported.
 - Embed metadata where supported.
-- Download subtitles: off by default; allow manual selection of available languages and automatic subtitles when available.
-- Download playlist: explicit mode, with playlist range selection deferred unless it can be added without complicating the initial UX.
+- Download subtitles: off by default; subtitle language codes are entered per download
+  and start at `en`. Choosing from the source's subtitle tracks and automatic
+  subtitles are deferred.
+- Playlist downloads: explicit per-entry selection; range selection is deferred.
 - Output filename template: configurable in Settings with a safe default.
 
 ### Downloads
@@ -99,7 +107,8 @@ The user should be able to complete a normal download without visiting Settings.
 - Progress, speed, ETA when available, status, and destination.
 - Cancel task.
 - Retry failed task.
-- Open destination directory where supported by the platform.
+- Open completed output from History where supported by the platform; Downloads shows the
+  saved path.
 - Do not promise pause/resume unless the underlying process and yt-dlp behavior can support it reliably. Initial release may offer cancel and retry only.
 
 ### History
@@ -113,8 +122,8 @@ The user should be able to complete a normal download without visiting Settings.
 - Default download directory.
 - Default video quality and container preference.
 - Default audio format.
-- Embed metadata and thumbnail defaults.
-- Subtitle defaults.
+- Embed metadata and thumbnail defaults via `[metadata]` in TOML; the current Settings
+  screen does not edit them, but the download form prefills them.
 - Maximum concurrent downloads.
 - Filename template with a visual builder.
 - Existing-file policy: skip (default) or explicit overwrite.
@@ -123,10 +132,12 @@ The user should be able to complete a normal download without visiting Settings.
   `solarized-dark`, `solarized-light`, `catppuccin-mocha`, `tokyo-night`, `monokai`.
 - Cookies from a file or a browser; the sources are mutually exclusive.
 - yt-dlp and ffmpeg executable paths (auto-detect by default).
-- Reset settings with confirmation.
 
 Settings are edited in-app and saved atomically to TOML. Language changes apply after
 restart; theme changes apply immediately.
+
+Deferred: reset-settings action, subtitle-language defaults in Settings, and
+metadata toggles in the Settings screen.
 
 ### Playlists
 - Show title, duration, and channel for every available entry.
@@ -212,7 +223,8 @@ Using the executable keeps Fetchy's download engine isolated, makes it easier to
 
 ## 8. Architecture
 
-Recommended package layout:
+Implemented package layout at v1.0.3 (see
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for responsibilities and flows):
 
 ```text
 fetchy/
@@ -222,7 +234,20 @@ fetchy/
 ├── PROJECT.md
 ├── ROADMAP.md
 ├── docs/
-│   └── SPECIFICATION.md
+│   ├── INDEX.md
+│   ├── SPECIFICATION.md
+│   ├── ARCHITECTURE.md
+│   ├── DATA_MODEL.md
+│   ├── DEVELOPMENT.md
+│   ├── TESTING.md
+│   ├── INSTALLER.md
+│   ├── RELEASING.md
+│   ├── SECURITY.md
+│   ├── DECISIONS.md
+│   ├── CONFIGURATION.md
+│   ├── TROUBLESHOOTING.md
+│   ├── CHANGELOG.md
+│   └── RELEASE_NOTES.md
 ├── src/
 │   └── fetchy/
 │       ├── __init__.py
@@ -233,9 +258,11 @@ fetchy/
 │       │   ├── enums.py
 │       │   └── errors.py
 │       ├── core/
+│       │   ├── urls.py
 │       │   ├── url_inspector.py
 │       │   ├── options.py
 │       │   ├── command_builder.py
+│       │   ├── process_runner.py
 │       │   ├── downloader.py
 │       │   ├── task_manager.py
 │       │   └── progress_parser.py
@@ -247,6 +274,9 @@ fetchy/
 │       │   └── history_repository.py
 │       ├── services/
 │       │   ├── dependencies.py
+│       │   ├── debug_log.py
+│       │   ├── redaction.py
+│       │   ├── clipboard.py
 │       │   ├── i18n.py
 │       │   ├── updater.py
 │       │   └── platform.py
@@ -254,13 +284,17 @@ fetchy/
 │           ├── screens/
 │           ├── widgets/
 │           ├── themes.py
+│           ├── bindings.py
+│           ├── formatting.py
 │           └── styles/
+├── scripts/
+│   ├── fetchy.sh
+│   └── build_installer.py
+├── release/
 └── tests/
     ├── unit/
     └── integration/
 ```
-
-This is a target structure, not a requirement to create every empty file immediately. Introduce modules when their milestone begins.
 
 ### Layer responsibilities
 
@@ -277,7 +311,7 @@ This is a target structure, not a requirement to create every empty file immedia
 Create typed models for at least:
 
 - `MediaInfo`: original URL, canonical webpage URL if available, title, uploader, duration, thumbnail URL if available, content kind, playlist metadata, and available formats with codec, FPS, size, and language details.
-- `DownloadOptions`: media mode, quality preset, output container/format, destination, metadata/thumbnail/subtitle choices, playlist mode, filename template, existing-file policy, cookie source, exact format ID, and audio-language preference.
+- `DownloadOptions`: media mode, quality preset, output container/format, destination, metadata/thumbnail/subtitle choices, filename template, existing-file policy, cookie source, exact format ID, audio-language preference, and detected JS runtime/EJS choices.
 - `DownloadTask`: stable ID, URL, title, options snapshot, state, progress values, timestamps, output path, duration, uploader, and safe error summary with original detail.
 - `DependencyStatus`: executable path, availability, version, and diagnostic detail.
 - `AppSettings`: validated user preferences.
@@ -286,22 +320,23 @@ Use enums for task state, media mode, content kind, and quality presets. Avoid p
 
 ## 10. Task lifecycle
 
-Suggested states:
+Implemented states:
 
-`PENDING → INSPECTING → READY → QUEUED → DOWNLOADING → COMPLETED`
+`QUEUED → DOWNLOADING → COMPLETED`
 
 Failure/cancellation paths:
 
-- Any active stage may transition to `FAILED` with a recorded error.
-- Queued or active tasks may transition to `CANCELLED`.
-- `FAILED` and `CANCELLED` may be retried by creating a new attempt or resetting a task according to a clearly defined policy.
-- Invalid transitions must be rejected or logged, not silently accepted.
+- `DOWNLOADING` may transition to `FAILED` with a recorded safe summary, suggestion, and
+  original detail.
+- `QUEUED` or `DOWNLOADING` may transition to `CANCELLED`.
+- Only `FAILED` and `CANCELLED` tasks may be retried; retry creates a new task with a
+  new stable ID and the same request snapshot. The previous attempt remains.
+- Only terminal tasks may be removed. Invalid transitions are rejected with a
+  user-facing `DownloadError`.
 
-Fetchy retries by creating a new task with a new stable ID and the same request
-options. The previous attempt remains in the task list, which keeps retry history
-unambiguous for the later SQLite history milestone.
-
-Progress fields should be optional. Unknown values remain unknown; never show fake zero speed or fabricated ETA.
+Progress fields are optional. Unknown values remain unknown; never show fake zero
+speed or fabricated ETA. In-memory tasks are not restored after restart; SQLite history
+is the durable record.
 
 ## 11. Configuration and filesystem locations
 

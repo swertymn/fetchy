@@ -1,0 +1,329 @@
+# Fetchy — Installer and Distribution
+
+**Source file:** `scripts/fetchy.sh`
+**Release builder:** `scripts/build_installer.py`
+**Current artifacts:** `release/fetchy-1.0.3.sh`,
+`release/fetchy-1.0.3-linux.zip`
+
+The installer is a POSIX `sh` script with two roles:
+
+1. A user-facing install/update/uninstall/status hub.
+2. A self-contained release archive with the Fetchy wheel appended as base64.
+
+## 1. Commands and options
+
+```text
+fetchy-<version>.sh [install|update|uninstall|remove|status|help]
+                    [--yes] [--dry-run] [--purge]
+                    [--os-release FILE] [--source DIR]
+```
+
+| Option | Effect |
+|---|---|
+| `--yes` | Install missing system packages without prompting |
+| `--dry-run` | Print actions without creating files or running package managers |
+| `--purge` | With uninstall, also remove configuration, history, and cache |
+| `--os-release FILE` | Read distribution data from a synthetic/test file |
+| `--source DIR` | Install from a checkout instead of the embedded wheel |
+| `-h`, `--help` | Show usage |
+
+With no command and a TTY, the script opens an interactive menu. With no command and no
+TTY, it prints usage and exits with status 2.
+
+## 2. Supported distributions
+
+Detection reads `ID` and `ID_LIKE` from `/etc/os-release`:
+
+| Family | Matching IDs/examples | Package manager |
+|---|---|---|
+| Arch | `arch`, Arch derivatives | `pacman` |
+| Debian | `debian`, `ubuntu`, `linuxmint` | `apt-get` |
+| Fedora | `fedora` | `dnf` |
+| openSUSE | `opensuse`, `suse` | `zypper` |
+| Alpine | `alpine` | `apk` |
+
+Unsupported distributions exit with a clear message before changing anything.
+
+## 3. Installation flow
+
+```text
+install
+  → detect_family()
+  → install_dependencies()
+       python3 >= 3.12?
+       ensurepip available?          (python3-venv)
+       yt-dlp on PATH?
+       ffmpeg on PATH?
+       ask before installing missing system packages
+  → warn_js_runtime()                (never installs JS automatically)
+  → verify Python 3.12+
+  → resolve XDG paths
+  → mkdir data/bin/applications
+  → prepare_venv()
+  → pip install --upgrade pip
+  → install embedded wheel (or source checkout)
+  → symlink ~/.local/bin/fetchy
+  → write desktop entry
+  → add ~/.local/bin to shell PATHs
+  → print paths and next step
+```
+
+The installer does not require root for the application itself. `sudo` is used only
+for system packages and only after consent (`--yes` counts as consent).
+
+### Dependency checks
+
+`missing_dependencies()` checks:
+
+- `python3` version 3.12 or newer;
+- `python3 -c 'import ensurepip'` success (Python venv support);
+- `yt-dlp` on `PATH`;
+- `ffmpeg` on `PATH`.
+
+The JavaScript runtime is **not** a hard installation dependency. `warn_js_runtime()`
+checks for `deno`, `node`, `qjs`, `quickjs`, or `bun` and prints distribution-specific
+Deno guidance when none is found. It does not version-check the runtime; Fetchy does
+that at startup.
+
+### Debian-family venv handling
+
+On Debian, Ubuntu, and Linux Mint:
+
+1. If Python 3.12+ is available, the installer derives
+   `python3.<minor>-venv` (for example `python3.12-venv`).
+2. It runs `apt-get update` and installs the versioned package.
+3. If that package is unavailable, it falls back to `python3-venv`.
+4. It also installs `python3`, `python3-pip`, `yt-dlp`, and `ffmpeg` as needed.
+
+This addresses the common `No module named pip` failure where `venv` was created
+without `ensurepip`. Linux Mint 21 ships Python 3.10 and cannot run Fetchy 1.0.3; Mint
+22 or a separate Python 3.12+ is required.
+
+### Virtual-environment repair
+
+`prepare_venv()` runs on both install and update:
+
+1. If `$VENV/bin/python -m pip --version` works, nothing is removed.
+2. Otherwise, if the venv exists, it is removed and recreated with
+   `python3 -m venv`.
+3. If `pip` is still missing, it runs the venv's
+   `python -m ensurepip --upgrade`.
+4. If pip remains unavailable, it stops with an actionable error naming
+   `python3-venv` and the venv path.
+
+The venv contains only Fetchy and its Python dependencies. Removing it does not touch
+configuration, history, cache, or downloaded media.
+
+## 4. Installed paths
+
+| Purpose | Path |
+|---|---|
+| Virtual environment | `$XDG_DATA_HOME/fetchy/venv` (default `~/.local/share/fetchy/venv`) |
+| Launcher | `~/.local/bin/fetchy` |
+| Desktop entry | `$XDG_DATA_HOME/applications/fetchy.desktop` |
+| Configuration | `$XDG_CONFIG_HOME/fetchy/config.toml` |
+| History | `$XDG_DATA_HOME/fetchy/history.sqlite3` |
+| Cache/logs | `$XDG_CACHE_HOME/fetchy/` |
+
+The launcher is a symlink to `$VENV/bin/fetchy`. The desktop entry uses
+`Terminal=true` and `Exec=<launcher>`.
+
+### PATH setup
+
+The installer appends an idempotent block delimited by:
+
+```sh
+# >>> fetchy >>>
+# <<< fetchy <<<
+```
+
+Files touched:
+
+- `~/.profile`
+- `~/.bashrc` (when bash exists)
+- `~/.bash_profile` (when present)
+- `~/.zshrc` (when zsh exists)
+- `~/.config/fish/conf.d/fetchy.fish` (when fish exists)
+
+The block adds `~/.local/bin` only once. Uninstall removes the block from all of these
+files.
+
+## 5. Update, status, uninstall
+
+### Update
+
+- If Fetchy is not installed, `update` performs a normal install.
+- Otherwise it re-runs dependency checks, repairs the venv if needed, installs the
+  embedded wheel with `--force-reinstall`, refreshes the launcher, desktop entry, and
+  PATH block.
+- Configuration, history, cache, and media are preserved.
+
+### Status
+
+Reports:
+
+- installed version (by importing `fetchy` inside the venv) or `no`;
+- installer version and embedded Fetchy version;
+- JavaScript runtime availability;
+- whether `~/.local/bin` is in the current `PATH`;
+- config, history, cache, and launcher paths.
+
+### Uninstall
+
+Default uninstall removes:
+
+- the launcher symlink;
+- the desktop entry;
+- the virtual environment;
+- Fetchy PATH blocks.
+
+`--purge` additionally removes:
+
+- `$XDG_CONFIG_HOME/fetchy`;
+- `$XDG_DATA_HOME/fetchy`;
+- `$XDG_CACHE_HOME/fetchy`.
+
+Downloaded and partial media files are **never** touched. The script always prints this
+guarantee.
+
+## 6. Self-contained payload format
+
+The generated release file is:
+
+```text
+<installer shell script>
+__FETCHY_PAYLOAD_BELOW__
+<base64-encoded wheel>
+```
+
+Generated variables in the script header:
+
+```sh
+FETCHY_VERSION="1.0.3"
+FETCHY_EMBEDDED_VERSION="1.0.3"
+FETCHY_PAYLOAD_SHA256="<sha256 of the wheel bytes>"
+```
+
+At install time:
+
+1. `extract_payload()` finds the marker.
+2. It decodes the base64 tail to a temporary wheel.
+3. It verifies the wheel SHA-256.
+4. It installs the wheel with the venv's pip.
+5. The temporary directory is removed by an exit trap.
+
+If the checksum fails or the payload is missing, installation stops.
+
+### Build
+
+```bash
+uv run python scripts/build_installer.py
+```
+
+The builder:
+
+1. Reads `__version__` from `src/fetchy/__init__.py`.
+2. Runs `uv build --wheel`.
+3. Finds the matching wheel in `dist/`.
+4. Computes its SHA-256.
+5. Substitutes the embedded version and checksum into `scripts/fetchy.sh`.
+6. Appends the base64 wheel.
+7. Writes and chmods `release/fetchy-<version>.sh`.
+
+Do not edit generated release scripts by hand.
+
+## 7. Release ZIP
+
+The Linux archive contains only:
+
+```text
+fetchy-1.0.3.sh
+README.txt
+```
+
+Create it with:
+
+```bash
+zip -j release/fetchy-1.0.3-linux.zip \
+    release/fetchy-1.0.3.sh release/README.txt
+```
+
+Current checksums:
+
+```text
+installer: 95ae85676cedf7e3a852dd720395963786c3721d3d8a653bb6544c7095e85dfd
+zip:       531f23827598e7fcaaf0099347d6cb9e43e85b3812cec560e0761b4195cc3538
+```
+
+`release/README.txt` is the Russian quick-start and must contain the installer's
+SHA-256. Update it whenever the installer is rebuilt.
+
+## 8. Safety properties
+
+- `--dry-run` executes no package manager, creates no directories, writes no files, and
+  does not modify PATH blocks.
+- No `eval`, no `shell=True`, no interpolation into a shell command. Package names and
+  paths are passed as individual arguments.
+- The embedded wheel checksum is verified before installation.
+- The uninstaller never deletes media.
+- Existing user shell files are appended to, not replaced.
+- Unsupported systems stop before changes.
+- The installer prints the exact Deno guidance instead of installing a JS runtime
+  silently.
+
+Known limitations:
+
+- Clean-system behavior is covered by dry-run tests and manual smoke tests, not by a
+  container matrix in CI.
+- Deno is not installed automatically, and on Debian/Ubuntu the apt package may be too
+  old.
+- Python 3.10 distributions need an external Python 3.12+ or a newer release.
+
+## 9. Tests
+
+`tests/integration/test_installer_scripts.py` verifies:
+
+- dry-run package-manager commands for Arch, Debian, Fedora, openSUSE, Alpine;
+- real `os-release` variants (`ubuntu` with `ID_LIKE=debian`, openSUSE Tumbleweed);
+- unsupported-distribution rejection;
+- missing `ensurepip` detection and versioned `python3-venv` installation;
+- PATH block messages for available shells;
+- purge output and the media guarantee;
+- help text;
+- embedded wheel version, checksum, metadata, and executable bit.
+
+The tests run the real shell script with a fake `PATH`, but always in dry-run mode, so
+they do not touch the host.
+
+## 10. Manual verification
+
+Use an isolated home:
+
+```bash
+rm -rf /tmp/fetchy-install-test
+mkdir -p /tmp/fetchy-install-test
+
+HOME=/tmp/fetchy-install-test \
+XDG_DATA_HOME=/tmp/fetchy-install-test/data \
+XDG_CACHE_HOME=/tmp/fetchy-install-test/cache \
+XDG_CONFIG_HOME=/tmp/fetchy-install-test/config \
+sh release/fetchy-1.0.3.sh install --yes
+
+# Check the installed version
+/tmp/fetchy-install-test/data/fetchy/venv/bin/python \
+  -c 'import fetchy; print(fetchy.installed_version())'
+
+# Exercise the pip-repair path
+rm -rf /tmp/fetchy-install-test/data/fetchy/venv
+python3 -m venv --without-pip /tmp/fetchy-install-test/data/fetchy/venv
+# Re-run install and confirm "Repairing the Fetchy Python environment"
+
+# Uninstall
+HOME=/tmp/fetchy-install-test \
+XDG_DATA_HOME=/tmp/fetchy-install-test/data \
+XDG_CACHE_HOME=/tmp/fetchy-install-test/cache \
+XDG_CONFIG_HOME=/tmp/fetchy-install-test/config \
+sh release/fetchy-1.0.3.sh uninstall --purge --yes
+```
+
+See [`RELEASING.md`](RELEASING.md) for the full release checklist.

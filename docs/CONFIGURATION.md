@@ -17,9 +17,14 @@ On Linux, Fetchy follows the XDG Base Directory specification:
 | Cache and logs | `$XDG_CACHE_HOME/fetchy/` (default `~/.cache/fetchy/`) |
 
 Custom executable paths and all user preferences come from the same configuration file.
-The Settings screen edits these values and saves them atomically; the file can also be
-edited by hand. Theme changes apply immediately, while language changes apply after
-restart.
+The Settings screen edits interface, download, filename, cookie, and tool settings and
+saves them atomically; the file can also be edited by hand. Metadata defaults
+(`[metadata]`) are currently TOML-only and prefill the download form. Theme changes
+apply immediately, while language changes apply after restart.
+
+`metadata.download_subtitles` controls the download-form default. Subtitle language
+codes are entered per download and start at `en`; there is no subtitle-language key in
+the configuration schema.
 
 ## Example
 
@@ -86,6 +91,20 @@ history, or logs.
 
 Invalid values are replaced individually with their defaults, and a warning is shown in
 the application. Unknown keys are ignored when loading.
+
+### Settings screen coverage
+
+The current Settings screen edits:
+
+- `[interface]` language and theme;
+- destination, concurrency, quality, container, audio format, and existing-file policy;
+- filename template;
+- cookies file/browser;
+- yt-dlp and ffmpeg paths.
+
+It does **not** edit the `[metadata]` booleans. Those can be changed in `config.toml` and
+are used as download-form defaults. Subtitle languages and the per-task audio language
+are chosen in the download form.
 
 ## Saving behavior
 

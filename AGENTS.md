@@ -10,11 +10,22 @@ The product is a focused YouTube downloader, not a general-purpose media suite. 
 
 Before making changes:
 1. Read `PROJECT.md` for product goals, scope, UX principles, architecture, and technical decisions.
-2. Read `ROADMAP.md` and identify the current milestone.
-3. Read relevant code and tests before editing.
-4. If a decision is not specified, choose the simplest option consistent with these documents and record consequential decisions in `PROJECT.md`.
+2. Read `docs/INDEX.md` for the documentation map and current limitations.
+3. Read `ROADMAP.md` and identify the current milestone.
+4. Read `docs/ARCHITECTURE.md` and `docs/DATA_MODEL.md` before changing flows, models, storage, or yt-dlp commands.
+5. Read relevant code and tests before editing.
+6. If a decision is not specified, choose the simplest option consistent with these documents and record consequential decisions in `PROJECT.md` and `docs/DECISIONS.md`.
 
 Do not silently change product scope, architecture, configuration formats, or user-facing behavior.
+
+## Documentation
+
+- Keep `docs/ARCHITECTURE.md`, `docs/DATA_MODEL.md`, and `docs/CONFIGURATION.md` synchronized with behavior.
+- Update `docs/TESTING.md` when the test strategy or coverage changes.
+- Update `docs/INSTALLER.md` and `docs/RELEASING.md` for distribution changes.
+- Record new architectural trade-offs in `docs/DECISIONS.md`.
+- Update `docs/CHANGELOG.md` and `docs/RELEASE_NOTES.md` for releases.
+- Do not let documentation claim unimplemented behavior; mark deferred items explicitly.
 
 ## Working method
 

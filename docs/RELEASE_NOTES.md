@@ -7,8 +7,8 @@ Linux Mint and includes the Russian playlist translations from 1.0.2.
 ## Highlights
 
 - **Settings:** in-app editor for language, theme, downloads, filename template,
-  quality, audio format, metadata, cookies, and tool paths. Changes are saved
-  atomically to TOML.
+  quality, audio format, cookies, and tool paths. Changes are saved atomically to TOML.
+  Metadata defaults remain TOML-only and prefill the download form.
 - **Personalization:** English and Russian interfaces with system-locale detection,
   plus ten themes: Fetchy Dark/Light, Nord, Dracula, Gruvbox, Solarized Dark/Light,
   Catppuccin Mocha, Tokyo Night, and Monokai.
@@ -52,6 +52,12 @@ the installed yt-dlp supports them.
 
 - Playlist range selection is not implemented; individual entries can be selected.
 - There is no pause/resume.
+- Subtitle language codes are entered per download and default to `en`; there is no
+  subtitle-language setting, and automatic subtitles are deferred.
+- Embed-metadata and embed-thumbnail defaults are edited in `[metadata]` in
+  `config.toml`, not on the Settings screen.
+- Video and audio codec selection is not exposed; Fetchy selects streams and shows
+  resolutions, FPS, container, and audio language.
 - YouTube may require an updated yt-dlp and working JavaScript runtime support. Fetchy
   enables remote EJS scripts automatically when supported but does not bypass YouTube
   checks.

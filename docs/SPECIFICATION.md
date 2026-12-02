@@ -1,10 +1,18 @@
 # Fetchy — Product and Technical Specification
 
-**Document status:** Initial implementation specification  
-**Product:** Fetchy  
-**Platform priority:** Linux  
-**Interface:** Modern terminal UI  
+**Document status:** Original implementation specification. It is a design target, not
+a claim that every item shipped. The implemented state at v1.0.3 is documented in
+[`README.md`](../README.md), [`ARCHITECTURE.md`](ARCHITECTURE.md),
+[`DATA_MODEL.md`](DATA_MODEL.md), and [`INDEX.md`](INDEX.md).
+**Product:** Fetchy
+**Platform priority:** Linux
+**Interface:** Modern terminal UI
 **Engine:** yt-dlp
+
+> Deferred items from this specification include automatic subtitles, subtitle-language
+> defaults in Settings, metadata toggles in Settings, playlist range selection, a
+> recent-activity panel, an open-destination action on Downloads, and in-app
+> authentication. They remain design goals, not current behavior.
 
 ## 1. Overview
 

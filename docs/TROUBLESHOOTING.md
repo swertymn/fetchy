@@ -95,10 +95,10 @@ the terminal paste shortcut, usually `Ctrl+Shift+V`.
 ## Playlists
 
 Playlist URLs show a searchable list of available entries. Nothing is selected by
-default; toggle items, use **Select all** or **Clear**, then choose **Download selected**.
-Each selected entry becomes a separate queued task. If entries cannot be loaded,
-inspect the playlist again or open a direct video link. Fetchy never starts a whole
-playlist automatically. Playlist range selection is not implemented yet.
+default; toggle items, use **Select all** or **Clear selection**, then choose
+**Download selected**. Each selected entry becomes a separate queued task. If entries
+cannot be loaded, inspect the playlist again or open a direct video link. Fetchy never
+starts a whole playlist automatically. Playlist range selection is not implemented yet.
 
 ## History
 
@@ -131,7 +131,8 @@ python3 --version
 
 The installer now detects this case and installs the versioned package
 (`python3.12-venv`, `python3.13-venv`, and so on) automatically. It also repairs an
-existing environment that has no `pip` by recreating it.
+existing environment that has no `pip` by recreating it. See
+[`INSTALLER.md`](INSTALLER.md) for the implementation details.
 
 If you prefer to repair manually:
 

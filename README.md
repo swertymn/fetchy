@@ -14,8 +14,10 @@ playlist item selection, richer download/history cards, an active-download bar,
 yt-dlp update checking, and a self-contained Linux installer.
 
 See [ROADMAP.md](ROADMAP.md) for the implementation sequence,
+[docs/INDEX.md](docs/INDEX.md) for the full documentation map,
 [docs/SPECIFICATION.md](docs/SPECIFICATION.md) for the product and technical
-specification, [docs/CONFIGURATION.md](docs/CONFIGURATION.md) for the settings schema,
+specification, [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the implemented
+architecture, [docs/CONFIGURATION.md](docs/CONFIGURATION.md) for the settings schema,
 and [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md) for release notes.
 
 ## Requirements
@@ -197,7 +199,7 @@ metadata/thumbnail embedding fail with a clear message when ffmpeg is unavailabl
 
 ## Settings
 
-The Settings tab edits the same values as the TOML file and saves them atomically:
+The Settings tab edits the most-used runtime values and saves them atomically:
 
 - **Interface:** language (`auto`, English, Russian) and one of ten themes:
   Fetchy Dark, Fetchy Light, Nord, Dracula, Gruvbox, Solarized Dark,
@@ -209,7 +211,9 @@ The Settings tab edits the same values as the TOML file and saves them atomicall
 - **Filename builder:** a list of available fields above an editable template input.
   Click a field to append it, then adjust the template manually with a live preview.
 - **Video and audio:** default quality, container, and audio format.
-- **Metadata:** embed metadata and thumbnail, download subtitles, subtitle languages.
+- **Metadata:** embed metadata and thumbnail defaults live in `[metadata]` in
+  `config.toml`; they prefill the download form. The current Settings screen does not
+  edit them. Subtitle languages are entered per download and start at `en`.
 - **Cookies:** a cookies file or browser cookies. The two sources are mutually
   exclusive; a selected file must exist. Cookie contents are never logged or stored
   by Fetchy.
@@ -231,11 +235,12 @@ Fetchy reads an optional TOML file at `$XDG_CONFIG_HOME/fetchy/config.toml`
 (usually `~/.config/fetchy/config.toml`). When it is missing, built-in defaults are
 used. Invalid values fall back safely and are reported in the app.
 
-The About screen shows detected `yt-dlp` and `ffmpeg` versions, executable paths,
-configuration path, data/cache directories, and the log location. It also checks for
-yt-dlp updates and runs a manual update after confirmation. The Dashboard shows
-a compact dependency summary. See [docs/CONFIGURATION.md](docs/CONFIGURATION.md) for
-the schema and validation rules.
+The About screen shows detected `yt-dlp`, `ffmpeg`, and JavaScript-runtime versions,
+executable paths, configuration path, data/cache directories, and the log location. It
+also checks for yt-dlp updates and runs a manual update after confirmation. The
+Dashboard shows a compact dependency summary. See
+[docs/CONFIGURATION.md](docs/CONFIGURATION.md) for the schema and validation rules and
+[docs/DATA_MODEL.md](docs/DATA_MODEL.md) for stored data and limits.
 
 ## History
 
@@ -310,6 +315,9 @@ uv run mypy                # type check
 
 Apply formatting with `uv run ruff format .`.
 
+See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for the full workflow and
+[docs/TESTING.md](docs/TESTING.md) for the test strategy and suite inventory.
+
 ## Project layout
 
 ```text
@@ -328,8 +336,10 @@ scripts/           installer template and release builder
 release/           self-contained Fetchy installer
 tests/unit/        offline unit tests
 tests/integration/ controlled subprocess tests
-docs/              product, technical, configuration, and troubleshooting documentation
+docs/              product, architecture, data model, development, testing,
+                   installer, security, decisions, configuration, and troubleshooting
 ```
 
 UI, application orchestration, download execution, configuration, and persistence
-are kept in separate layers as described in [PROJECT.md](PROJECT.md).
+are kept in separate layers as described in [PROJECT.md](PROJECT.md) and
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

@@ -1,0 +1,140 @@
+# Fetchy — Changelog
+
+All notable changes are recorded here. Version dates are the commit dates of the
+release tags. Detailed upgrade notes are in [`RELEASE_NOTES.md`](RELEASE_NOTES.md).
+
+## Unreleased — documentation
+
+### Documentation
+
+- Added a complete project documentation set: index, architecture, data model,
+  development guide, testing guide, installer guide, release process, security
+  boundaries, decision records, changelog, and implementation-accurate limitations.
+- Corrected older documents that described metadata/subtitle settings, codec selection,
+  and clean-system verification as implemented when they are not.
+
+## 1.0.3 — 2026-11-29
+
+### Fixed
+
+- Installer detects missing `ensurepip`/`pip` support on Debian, Ubuntu, and Linux Mint.
+- Debian-family installer installs the versioned `python3.X-venv` package and falls
+  back to `python3-venv` when necessary.
+- Install/update recreates a Fetchy virtual environment that has no `pip`, then retries
+  `ensurepip` before failing with guidance.
+- Clearer Python-version error message.
+
+### Documentation
+
+- Updated installation and troubleshooting guidance for `No module named pip` and
+  Mint 21/Python 3.10.
+
+### Verification
+
+- 239 tests passing at the release commit.
+- Release artifacts rebuilt: `fetchy-1.0.3.sh`, `fetchy-1.0.3-linux.zip`.
+
+## 1.0.2 — 2026-11-28
+
+### Fixed
+
+- Russian translations in the playlist selector: search placeholder, Select all, Clear
+  selection, Download selected, selected count, and validation messages.
+- Added an in-app UI test for the translated playlist controls.
+
+### Verification
+
+- 238 tests passing at the release commit.
+- Release artifacts rebuilt: `fetchy-1.0.2.sh`, `fetchy-1.0.2-linux.zip`.
+
+## 1.0.1 — 2026-11-28
+
+### Added
+
+- Optional JavaScript-runtime detection for Deno, Node, QuickJS, and Bun.
+- Minimum runtime checks: Deno 2.3+, Node 22+.
+- `--remote-components ejs:github` for yt-dlp 2025.11.12+ when a supported runtime is
+  available.
+- `--js-runtimes <name>` for non-Deno runtimes.
+- JS runtime name/version on Dashboard and About.
+- JS/EJS choices persisted in the task option snapshot and history (options JSON v4).
+- Installer warning with distribution-specific Deno guidance.
+
+### Changed
+
+- Fetchy still starts without a JS runtime and reports a diagnostic instead.
+- Retry and History retry re-prepare JS/EJS options.
+- n-challenge error guidance mentions Deno 2.3+ and automatic EJS.
+
+### Documentation
+
+- README, troubleshooting, release notes, and project/specification updates for JS/EJS.
+
+### Verification
+
+- 236 tests passing at the release commit.
+- Release artifacts rebuilt: `fetchy-1.0.1.sh`, `fetchy-1.0.1-linux.zip`.
+
+## 1.0.0 — 2026-11-26
+
+### Added
+
+- Post-MVP milestones M9–M15:
+  - ten themes and English/Russian interface localization;
+  - filename builder with field tokens and live preview;
+  - quality choices built from the source's real formats, including FPS suffixes;
+  - audio-language preference when tracks are reported;
+  - searchable playlist selection with explicit per-entry tasks;
+  - richer Download/History details and an active-download bar;
+  - yt-dlp update check and confirmed manual update;
+  - single-file Linux installer with install/update/uninstall/status hub.
+- Installer support for Arch, Debian/Ubuntu/Mint, Fedora, openSUSE, and Alpine.
+- PATH setup for POSIX shells, bash, zsh, and fish.
+- Desktop entry and `~/.local/bin/fetchy` launcher.
+- Self-contained release archive with the wheel embedded and checksummed.
+- Dry-run installer mode and installer tests.
+
+### Changed
+
+- Quality and filename controls simplified after initial post-MVP implementation.
+- Russian footer hotkeys localized; reversed button text on focus removed.
+- History schema version 2 with richer card fields.
+
+### Verification
+
+- Release candidate history: 0.1.0rc1 (2026-11-25) preceded 1.0.0.
+
+## 0.1.0rc1 — 2026-11-25
+
+### Added
+
+- M0–M8: repository scaffold, Textual shell and navigation, configuration and
+  dependency diagnostics, URL inspection, download options, task manager, SQLite
+  history, UX/resilience work, and release-candidate packaging.
+- Cancel/retry lifecycle and “Cancel all” action.
+- Explicit playlist downloads, log redaction, and failure handling polish.
+
+## Pre-release milestones
+
+The repository history records the implementation sequence:
+
+| Milestone | Scope |
+|---|---|
+| M0 | Project scaffold, pyproject, minimal Textual app |
+| M1 | UI shell and navigation |
+| M2 | Configuration and dependency diagnostics |
+| M3 | URL inspection |
+| M4 | Download options and first successful download |
+| M5 | Task manager and bounded queue |
+| M6 | SQLite history |
+| M7 | UX refinement and resilience |
+| M8 | Release candidate 0.1.0rc1 |
+| M9 | Settings and personalization |
+| M10 | Filename builder |
+| M11 | Format selector |
+| M12 | Playlist manager |
+| M13 | Download and history improvements |
+| M14 | yt-dlp maintenance |
+| M15 | Distribution and installation |
+
+See [`ROADMAP.md`](../ROADMAP.md) for the detailed milestone acceptance notes.

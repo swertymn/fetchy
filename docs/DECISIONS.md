@@ -1,0 +1,211 @@
+# Fetchy — Architecture Decisions
+
+This is a lightweight decision log. It records choices that are expensive to reverse or
+that explain visible product behavior. Implementation details live in
+[`ARCHITECTURE.md`](ARCHITECTURE.md) and [`DATA_MODEL.md`](DATA_MODEL.md).
+
+## ADR-001 — Python 3.12+ and Textual
+
+**Context:** Fetchy needs a keyboard-first TUI with responsive layouts, themes, and
+asynchronous workers.
+
+**Decision:** Implement in Python 3.12+ with Textual 8.2–<9.
+
+**Consequences:**
+
+- Textual provides screens, widgets, CSS, bindings, workers, and test pilots.
+- Python 3.12 is a hard requirement; older Mint/Debian releases cannot run Fetchy 1.0.3.
+- The UI is not a web or native desktop app.
+
+## ADR-002 — Invoke yt-dlp as an external process
+
+**Context:** yt-dlp is the download engine. Linking to its Python API would couple
+Fetchy to its internals and to a specific installed version.
+
+**Decision:** Run the user's installed `yt-dlp` executable with
+`asyncio.create_subprocess_exec`.
+
+**Consequences:**
+
+- Users control their yt-dlp version and update it independently.
+- Fetchy must parse machine-readable output and translate errors.
+- Missing tools are diagnosed instead of bundled.
+- No `shell=True`, no command strings, no fragile human-output parsing where a template
+  can be used.
+
+## ADR-003 — One command builder
+
+**Context:** yt-dlp has a large, easy-to-misuse option surface, and UI code should not
+know flags.
+
+**Decision:** `core/command_builder.py` is the only module that constructs yt-dlp
+arguments. It receives typed options.
+
+**Consequences:**
+
+- Argument behavior is testable offline.
+- Adding a flag requires touching one module and its tests.
+- UI changes cannot silently alter download semantics.
+- `--ignore-config` is always passed so user yt-dlp config cannot change Fetchy behavior.
+
+## ADR-004 — Immutable option snapshots per task
+
+**Context:** Settings can change while tasks are queued, running, or historical.
+
+**Decision:** Each `DownloadTask` stores a frozen `DownloadOptions` snapshot.
+
+**Consequences:**
+
+- A queued task is unaffected by later Settings edits.
+- History can retry with the original options.
+- Storage must version the options JSON; v4 is current.
+- Changing an option requires updating serialization and tests.
+
+## ADR-005 — Retry creates a new task
+
+**Context:** Reusing a failed task ID would overwrite history and make concurrent
+attempts ambiguous.
+
+**Decision:** Retry creates a new `DownloadTask` with a new UUID, copying the original
+request. Only `FAILED` and `CANCELLED` tasks are retryable.
+
+**Consequences:**
+
+- Every attempt has an unambiguous history record.
+- The task list can contain multiple attempts of the same URL.
+- The old task remains available for inspection until deleted.
+
+## ADR-006 — Playlists are explicit and per-entry
+
+**Context:** Automatically downloading a channel or playlist is dangerous and
+surprising; yt-dlp playlist behavior is easy to trigger accidentally.
+
+**Decision:** A playlist URL shows a searchable, unselected entry list. The user must
+select entries and confirm. Each selected entry becomes a separate single-video task
+with `--no-playlist`.
+
+**Consequences:**
+
+- No silent whole-playlist download.
+- Per-entry progress, cancellation, retry, and history work naturally.
+- Range selection, “select all across pages,” and channel workflows are deferred.
+- A playlist itself is never a task.
+
+## ADR-007 — SQLite history for terminal tasks only
+
+**Context:** Users need durable history without a database that becomes a second task
+queue on restart.
+
+**Decision:** Persist only completed, failed, and cancelled tasks. Active and queued
+tasks remain in memory. History uses SQLite with schema/version migrations and a
+repository boundary.
+
+**Consequences:**
+
+- Restarting the app does not resume downloads.
+- History is a record, not a scheduler.
+- Clearing history or deleting a record never deletes media.
+- Databases from newer Fetchy versions are rejected, not modified.
+
+## ADR-008 — TOML configuration with safe atomic saves
+
+**Context:** Users need a readable, hand-editable configuration; partial writes can
+corrupt it.
+
+**Decision:** Use TOML at `$XDG_CONFIG_HOME/fetchy/config.toml`, validate each value
+independently, fall back to defaults with warnings, and save atomically via a temporary
+file and replace.
+
+**Consequences:**
+
+- Missing keys use defaults; invalid values do not prevent startup.
+- Unknown keys are ignored and are not preserved on save.
+- The schema is versioned (`config_version = 1`); newer versions are rejected.
+- Metadata defaults are available in TOML even though the current Settings screen does
+  not expose every one of them.
+
+## ADR-009 — English-keyed translations
+
+**Context:** The UI must support English and Russian without a heavy i18n framework.
+
+**Decision:** Use English phrases as keys and a Python dictionary for Russian. `auto`
+detects `ru*` from the locale and falls back to English.
+
+**Consequences:**
+
+- New text is readable in code but requires discipline to add keys.
+- Missing translations fall back to English safely.
+- Large text changes touch `services/i18n.py`.
+- Non-English layout lengths must be checked in narrow terminals.
+
+## ADR-010 — Bundled themes with predictable focus styling
+
+**Context:** Users requested themes and the default Textual focus behavior reverses
+button text, which looked like a selection.
+
+**Decision:** Register ten built-in themes and set
+`button-focus-text-style = none` for each.
+
+**Consequences:**
+
+- Theme changes apply immediately.
+- No user theme files or plugin system.
+- New themes must be added to `THEMES`, config validation, and UI labels.
+
+## ADR-011 — JS runtime is optional; EJS is gated
+
+**Context:** YouTube increasingly requires JavaScript challenge solving. yt-dlp supports
+external runtimes and remote EJS components, but not every system has a suitable
+runtime and old yt-dlp versions do not understand the flags.
+
+**Decision:**
+
+- Detect Deno, Node, QuickJS, and Bun, with minimum Deno 2.3 and Node 22.
+- Treat JS as optional so Fetchy still starts and reports a diagnostic.
+- Enable `--remote-components ejs:github` only with a supported runtime and
+  yt-dlp 2025.11.12+.
+- Add `--js-runtimes` only for non-Deno runtimes.
+- Snapshot these choices in `DownloadOptions`.
+
+**Consequences:**
+
+- YouTube support improves automatically when the user installs a runtime and a recent
+  yt-dlp.
+- Fetchy depends on GitHub access for the remote EJS path.
+- The installer warns but does not install a JS runtime.
+- Tests must cover version gating and flag placement.
+
+## ADR-012 — Embedded-wheel installer, system packages by consent
+
+**Context:** Distributing a Python TUI to users who may not have a development
+environment needs a simple artifact, but silently changing system packages is unsafe.
+
+**Decision:** Ship a single POSIX shell installer with a base64 wheel and checksum. It
+detects the distro, installs missing system packages only after consent, creates a
+user-local venv, and writes a launcher/desktop entry.
+
+**Consequences:**
+
+- One file installs Fetchy without PyPI access for Fetchy itself; Python dependencies
+  still require network access during install.
+- The release file embeds the application and must be rebuilt for every version.
+- System package installation is explicit and auditable with `--dry-run`.
+- The installer is not a replacement for distro packaging.
+
+## ADR-013 — Repair broken pip environments
+
+**Context:** On Debian/Ubuntu/Mint, a venv can be created without `pip` when
+`python3-venv`/`ensurepip` is missing. This produced `No module named pip` during
+installation.
+
+**Decision:** Detect `ensurepip`, install the versioned `python3.X-venv` package on
+Debian-family systems, and have install/update recreate a venv whose `pip` is missing.
+Fall back to `ensurepip --upgrade` before failing with guidance.
+
+**Consequences:**
+
+- Existing broken installations can be repaired by re-running the installer.
+- The installer may remove and recreate only the Fetchy venv.
+- Linux Mint 21 (Python 3.10) still cannot run Fetchy; version 3.12+ remains mandatory.
+- The repair path has integration coverage in the installer tests and needs manual
+  clean-system verification.
