@@ -634,6 +634,13 @@ async def test_format_analysis_and_audio_language_are_shown_when_available(
         assert options.format_id is None
         assert options.audio_language == "de"
 
+        # Regression: the audio-language row used to expand to 1fr and push the
+        # Start download button below the viewport.
+        start = app.screen.query_one("#start-button", Button)
+        content = app.screen.query_one("#content")
+        assert start.display
+        assert start.region.bottom <= content.region.bottom
+
 
 async def test_download_form_uses_current_settings_as_editable_defaults(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path

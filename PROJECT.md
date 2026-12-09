@@ -8,7 +8,7 @@ Its purpose is to make the common download workflow approachable: paste a URL, i
 
 Fetchy is an interface and task manager around yt-dlp, not a replacement downloader engine.
 
-The implemented system at v1.0.3 is documented in [`docs/INDEX.md`](docs/INDEX.md).
+The implemented system at v1.1.0 is documented in [`docs/INDEX.md`](docs/INDEX.md).
 This file remains the product and scope source of truth; architecture and data details
 live in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and
 [`docs/DATA_MODEL.md`](docs/DATA_MODEL.md).
@@ -262,8 +262,8 @@ Using the executable keeps Fetchy's download engine isolated, makes it easier to
 
 ## 8. Architecture
 
-Implemented package layout in the 1.0.3 line (the working tree adds the FFmpeg tools;
-see [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for responsibilities and flows):
+Implemented package layout in the 1.1.0 line (including the FFmpeg tools; see
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for responsibilities and flows):
 
 ```text
 fetchy/

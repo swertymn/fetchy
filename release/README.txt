@@ -1,8 +1,8 @@
-Fetchy 1.0.3 — установка на Linux
+Fetchy 1.1.0 — установка на Linux
 =================================
 
 В архиве:
-  fetchy-1.0.3.sh  — единый установщик со встроенной программой Fetchy
+  fetchy-1.1.0.sh  — единый установщик со встроенной программой Fetchy
   README.txt       — эта инструкция
 
 Поддерживаются Arch Linux, Debian/Ubuntu/Linux Mint, Fedora, openSUSE и Alpine.
@@ -17,12 +17,12 @@ JavaScript-рантайм (рекомендуется Deno 2.3+). Установ
 
 1. Распакуйте архив:
 
-       unzip fetchy-1.0.3-linux.zip
+       unzip fetchy-1.1.0-linux.zip
 
 2. Сделайте установщик исполняемым и запустите меню:
 
-       chmod +x fetchy-1.0.3.sh
-       ./fetchy-1.0.3.sh
+       chmod +x fetchy-1.1.0.sh
+       ./fetchy-1.1.0.sh
 
 3. Выберите «Install». После завершения откройте новый терминал и запустите:
 
@@ -32,7 +32,7 @@ JavaScript-рантайм (рекомендуется Deno 2.3+). Установ
 Установка одной командой
 ------------------------
 
-       ./fetchy-1.0.3.sh install --yes
+       ./fetchy-1.1.0.sh install --yes
 
 Флаг --yes разрешает установку недостающих системных пакетов без вопроса.
 
@@ -40,11 +40,11 @@ JavaScript-рантайм (рекомендуется Deno 2.3+). Установ
 Другие команды
 --------------
 
-       ./fetchy-1.0.3.sh update
-       ./fetchy-1.0.3.sh status
-       ./fetchy-1.0.3.sh uninstall
-       ./fetchy-1.0.3.sh uninstall --purge
-       ./fetchy-1.0.3.sh --dry-run install --yes
+       ./fetchy-1.1.0.sh update
+       ./fetchy-1.1.0.sh status
+       ./fetchy-1.1.0.sh uninstall
+       ./fetchy-1.1.0.sh uninstall --purge
+       ./fetchy-1.1.0.sh --dry-run install --yes
 
 --dry-run показывает действия без изменений в системе.
 --purge при удалении также очищает настройки, историю и кэш.
@@ -95,7 +95,7 @@ EJS-скрипты для решения JS-задач YouTube. Для этог�
 вручную, удалите окружение и запустите установку снова:
 
        rm -rf ~/.local/share/fetchy/venv
-       ./fetchy-1.0.3.sh install
+       ./fetchy-1.1.0.sh install
 
 Нужен Python 3.12+. В Linux Mint 21 стоит Python 3.10 — используйте Mint 22.
 Проверить версию: python3 --version
@@ -116,4 +116,4 @@ EJS-скрипты для решения JS-задач YouTube. Для этог�
 SHA-256 установщика
 -------------------
 
-95ae85676cedf7e3a852dd720395963786c3721d3d8a653bb6544c7095e85dfd
+7147995a842f7939bff441abfa90ab21f3b624e8aa6473d61f5eb355a1c2a40b

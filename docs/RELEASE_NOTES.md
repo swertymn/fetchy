@@ -1,50 +1,52 @@
-# Fetchy 1.0.3 — Release Notes
-
-> The working tree also adds unreleased FFmpeg tools (conversion, compression, audio
-> conversion, trimming, file picker and batches) and workflow polish (queue reordering,
-> history search/stats/CSV export, clipboard actions, metadata Settings, reset, help).
-> They are not part of the 1.0.3 release artifacts.
+# Fetchy 1.1.0 — Release Notes
 
 Fetchy is a keyboard-first terminal UI for YouTube downloads through the installed
-`yt-dlp` and `ffmpeg` executables. Version 1.0.3 repairs Python virtual-environment setup on Debian, Ubuntu, and
-Linux Mint and includes the Russian playlist translations from 1.0.2.
+`yt-dlp` and `ffmpeg` executables. Version 1.1.0 adds a dedicated **FFmpeg** tab for
+local media processing, optional download trimming, and workflow polish across
+Downloads, History, and Settings.
 
 ## Highlights
 
-- **Settings:** in-app editor for language, theme, downloads, filename template,
-  quality, audio format, cookies, and tool paths. Changes are saved atomically to TOML.
-  Metadata defaults remain TOML-only and prefill the download form.
-- **Personalization:** English and Russian interfaces with system-locale detection,
-  plus ten themes: Fetchy Dark/Light, Nord, Dracula, Gruvbox, Solarized Dark/Light,
-  Catppuccin Mocha, Tokyo Night, and Monokai.
-- **Filename builder:** a list of available fields above an editable template input;
-  click a field to append it, with a live preview.
-- **Formats:** quality choices built from the real formats and resolutions reported by
-  yt-dlp, such as `1080p60`, `720p`, or `480p`, plus audio-language preference.
-- **Playlists:** searchable entry list, per-item selection, select all/clear, selected
-  count, and download of only chosen entries as separate tasks.
-- **Downloads and history:** cards with quality, duration, size, format, uploader, and
-  state; a bottom bar with the current download on every other tab; short errors with
-  the original error line and full detail in logs.
-- **yt-dlp maintenance:** installed version, update check, and explicit manual update
-  from About.
-- **Installation:** one self-contained `fetchy-1.0.3.sh` file with an interactive
-  install/update/uninstall/status hub. It supports Arch, Debian/Ubuntu/Mint, Fedora,
-  openSUSE, and Alpine, checks dependencies, creates an isolated virtual environment,
-  installs a launcher, adds `~/.local/bin` to bash/zsh/fish/POSIX shell paths, and
-  never removes downloaded media. On Debian-family systems it detects missing
-  `ensurepip`/`pip` support, installs the versioned `python3.X-venv` package, and
-  repairs an existing virtual environment that has no `pip`.
+- **FFmpeg tools:** a new **FFmpeg** tab (`7`) with separate sub-tabs for local media:
+  convert MP4, MKV, MOV, WebM, AVI, or MPEG-TS containers by stream copy or
+  compatibility re-encoding; compress video into MP4, MKV, MOV, or WebM; and convert
+  audio to MP3, M4A, AAC, OGG, Opus, FLAC, or WAV.
+- **Batches and preview:** choose multiple files through a file picker with extension
+  filters, multi-selection, recursive folder scanning, and “Add all matching”. The live
+  preview shows the output path or batch pattern, container, codecs, quality, scale,
+  trim range, source size, and collision state before starting.
+- **Local trim:** optional start/end times for every FFmpeg operation. Copy mode cuts
+  near keyframes; re-encoding is more precise.
+- **Download trimming:** optional start/end times passed to yt-dlp as
+  `--download-sections`, stored in the option snapshot and history.
+- **Local job queue:** progress, cancellation, retry, clear-finished actions, and
+  final output size. Existing outputs are never overwritten unless overwrite is
+  explicitly selected, and source files are never modified.
+- **Downloads workflow:** open completed output, copy the output path or source URL,
+  and reorder queued downloads.
+- **History workflow:** search and state filtering, summary statistics, CSV export, and
+  clipboard actions.
+- **Settings:** metadata, thumbnail, subtitle, and default subtitle-language controls,
+  plus a confirmed reset to built-in defaults.
+- **Keyboard help:** a `?` reference for global and screen-specific shortcuts.
+- **Audio mode fix:** the audio-language selector now stays compact instead of pushing
+  the **Start download** button out of reach.
 
-Existing features also include asynchronous queueing with configurable concurrency,
-truthful progress, cancellation/retry, SQLite history, Debug logs with credential
-redaction, clipboard paste, and XDG configuration.
+Existing features include in-app Settings, English and Russian interfaces with ten
+themes, a filename-template builder, real format and audio-language selection,
+searchable playlist item selection, asynchronous queueing with configurable
+concurrency, truthful progress, cancellation/retry, SQLite history, Debug logs with
+credential redaction, clipboard paste, XDG configuration, yt-dlp update checking, and
+the self-contained Linux installer.
 
 ## Requirements
 
 - Python 3.12+
 - `yt-dlp` **2025.11.12+** for YouTube (or configured in `config.toml`)
-- `ffmpeg` for merging, conversion, and metadata/thumbnail embedding
+- `ffmpeg` for merging, local conversion, compression, audio extraction, trimming, and
+  metadata/thumbnail embedding
+- `ffprobe` (usually installed with ffmpeg) is optional; it enables percentage and
+  duration display for local FFmpeg jobs
 - **Deno 2.3+** (recommended), Node 22+, QuickJS, or Bun for YouTube JS challenges
 - A terminal of at least 50 x 12 for the normal layout
 
@@ -57,12 +59,15 @@ the installed yt-dlp supports them.
 
 - Playlist range selection is not implemented; individual entries can be selected.
 - There is no pause/resume.
-- Subtitle language codes are entered per download and default to `en`; there is no
-  subtitle-language setting, and automatic subtitles are deferred.
-- Embed-metadata and embed-thumbnail defaults are edited in `[metadata]` in
-  `config.toml`, not on the Settings screen.
+- Subtitle language codes can be changed per download and default to the value from
+  Settings; automatic subtitles are deferred.
 - Video and audio codec selection is not exposed; Fetchy selects streams and shows
   resolutions, FPS, container, and audio language.
+- The preferred audio language is not saved in Settings; it is chosen per download.
+- The FFmpeg tab is not a video editor: it has no filters, subtitle editing, or codec
+  workbench. It runs one local job at a time and keeps job history in memory for the
+  session.
+- Trimming in copy mode cuts near keyframes; re-encoding gives a more precise cut.
 - YouTube may require an updated yt-dlp and working JavaScript runtime support. Fetchy
   enables remote EJS scripts automatically when supported but does not bypass YouTube
   checks.
@@ -75,10 +80,13 @@ the installed yt-dlp supports them.
 
 ## Upgrade notes
 
+- Update with `./fetchy-1.1.0.sh update` (or install normally). Existing settings,
+  history, and downloaded media are preserved.
+- Existing TOML configuration remains version 1. Metadata, thumbnail, subtitle, and
+  subtitle-language defaults are now also editable on the Settings screen.
+- History databases at schema version 1 are migrated automatically to version 2.
+- New history option snapshots use JSON version 5 and include the trim section.
+  Snapshots at versions 1–4 still decode with no trim.
 - If a previous installer created `~/.local/share/fetchy/venv` without `pip`, run the
-  1.0.3 installer again. It detects the broken environment and recreates it.
-- Existing TOML configuration remains version 1. New optional sections are
-  `[interface]` and `[cookies]`; missing keys use defaults.
-- History databases at schema version 1 are migrated automatically to version 2, which
-  adds error detail, duration, and uploader fields.
+  1.1.0 installer again. It detects the broken environment and recreates it.
 - Language defaults to `auto`; set `interface.language` to `en` or `ru` to override.

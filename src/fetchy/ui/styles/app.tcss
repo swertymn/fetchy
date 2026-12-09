@@ -227,6 +227,7 @@ EmptyState {
 }
 
 #video-primary-row,
+#audio-language-row,
 #extras-row {
     height: auto;
 }

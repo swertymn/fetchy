@@ -1,6 +1,6 @@
 # Fetchy — Architecture
 
-**Status:** implemented architecture in the 1.0.3 line, plus the unreleased FFmpeg tools
+**Status:** implemented architecture at v1.1.0, including the FFmpeg tools
 **Scope:** how the running application is composed, how data moves between layers, and
 where future changes belong. Product intent lives in [`PROJECT.md`](../PROJECT.md);
 models and persistence are detailed in [`DATA_MODEL.md`](DATA_MODEL.md).

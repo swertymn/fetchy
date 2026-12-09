@@ -14,7 +14,7 @@ asynchronous workers.
 **Consequences:**
 
 - Textual provides screens, widgets, CSS, bindings, workers, and test pilots.
-- Python 3.12 is a hard requirement; older Mint/Debian releases cannot run Fetchy 1.0.3.
+- Python 3.12 is a hard requirement; older Mint/Debian releases cannot run Fetchy 1.x.
 - The UI is not a web or native desktop app.
 
 ## ADR-002 — Invoke yt-dlp as an external process

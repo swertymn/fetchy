@@ -3,7 +3,7 @@
 All notable changes are recorded here. Version dates are the commit dates of the
 release tags. Detailed upgrade notes are in [`RELEASE_NOTES.md`](RELEASE_NOTES.md).
 
-## Unreleased — FFmpeg tools and trimming
+## 1.1.0 — 2026-12-09
 
 ### Added
 
@@ -37,6 +37,11 @@ release tags. Detailed upgrade notes are in [`RELEASE_NOTES.md`](RELEASE_NOTES.m
 - History options JSON version 5 with the trim section; versions 1–4 decode with no
   trim.
 
+### Fixed
+
+- Audio mode no longer stretches the audio-language selector to the full viewport,
+  which pushed the **Start download** button out of reach.
+
 ### Changed
 
 - Local ffmpeg argument construction is centralized in `core/ffmpeg_command_builder.py`.
@@ -55,8 +60,9 @@ release tags. Detailed upgrade notes are in [`RELEASE_NOTES.md`](RELEASE_NOTES.m
 
 ### Verification
 
-- 344 tests passing in the working tree.
+- 344 tests passing at the release commit.
 - `ruff format --check`, `ruff check`, and strict `mypy` pass.
+- Release artifacts rebuilt: `fetchy-1.1.0.sh`, `fetchy-1.1.0-linux.zip`.
 
 ## 1.0.3 — 2026-11-29
 

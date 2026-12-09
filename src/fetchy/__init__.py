@@ -2,7 +2,7 @@
 
 from importlib.metadata import PackageNotFoundError, version
 
-__version__ = "1.0.3"
+__version__ = "1.1.0"
 
 
 def installed_version() -> str:

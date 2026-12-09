@@ -8,16 +8,13 @@ Fetchy is an interface and task manager around yt-dlp; it does not download medi
 
 ## Status
 
-Fetchy is at **1.0.3**. It includes the complete MVP plus the post-MVP milestones
-**M9–M15**: interface language and themes, filename builder, real format selection,
+Fetchy is at **1.1.0**. It includes the complete MVP plus the post-MVP milestones
+**M9–M17**: interface language and themes, filename builder, real format selection,
 playlist item selection, richer download/history cards, an active-download bar,
-yt-dlp update checking, and a self-contained Linux installer.
-
-The current working tree adds an **FFmpeg** tab for local conversion, compression,
-audio conversion, trimming and batch jobs, plus workflow polish: queue reordering,
-history search/stats/CSV export, clipboard actions, metadata Settings, reset-to-defaults,
-and a keyboard help dialog. These features are not part of the 1.0.3 release artifacts
-yet.
+yt-dlp update checking, a self-contained Linux installer, an **FFmpeg** tab for local
+conversion, compression, audio conversion, trimming and batch jobs, plus workflow
+polish: queue reordering, history search/stats/CSV export, clipboard actions, metadata
+Settings, reset-to-defaults, and a keyboard help dialog.
 
 See [ROADMAP.md](ROADMAP.md) for the implementation sequence,
 [docs/INDEX.md](docs/INDEX.md) for the full documentation map,
@@ -52,12 +49,12 @@ Fetchy, and adds a launcher and desktop entry. If no JS runtime is found, it pri
 correct Deno install command for your distribution.
 
 ```bash
-./release/fetchy-1.0.3.sh                 # interactive menu
-./release/fetchy-1.0.3.sh install --yes   # install dependencies without prompting
-./release/fetchy-1.0.3.sh update          # update Fetchy to this embedded version
-./release/fetchy-1.0.3.sh status          # show installed version and paths
-./release/fetchy-1.0.3.sh uninstall       # remove the app, launcher, and desktop entry
-./release/fetchy-1.0.3.sh uninstall --purge  # also remove settings, history, cache
+./release/fetchy-1.1.0.sh                 # interactive menu
+./release/fetchy-1.1.0.sh install --yes   # install dependencies without prompting
+./release/fetchy-1.1.0.sh update          # update Fetchy to this embedded version
+./release/fetchy-1.1.0.sh status          # show installed version and paths
+./release/fetchy-1.1.0.sh uninstall       # remove the app, launcher, and desktop entry
+./release/fetchy-1.1.0.sh uninstall --purge  # also remove settings, history, cache
 ```
 
 The launcher is written to `~/.local/bin/fetchy`. The installer adds that directory to

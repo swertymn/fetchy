@@ -1,6 +1,6 @@
 # Fetchy — Security and Privacy
 
-**Scope:** security boundaries and privacy behavior implemented at v1.0.3. This is not a
+**Scope:** security boundaries and privacy behavior implemented at v1.1.0. This is not a
 formal audit or a sandbox guarantee. Fetchy is a local desktop TUI that orchestrates
 external tools with the user's privileges.
 
