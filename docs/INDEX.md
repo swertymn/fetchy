@@ -12,7 +12,10 @@ The application does not download media itself and does not bundle external tool
 - **TUI:** Textual 8.2–<9
 - **Storage:** TOML configuration and SQLite history
 - **Platform priority:** Linux; XDG paths are used by default
-- **Tests:** 344 collected tests (239 at v1.0.3), offline by default
+- **Tests:** 345 collected tests in the working tree (344 at v1.1.0, 239 at v1.0.3),
+  offline by default
+- **Unreleased:** bounded download network retries and clearer connection errors when
+  the YouTube video CDN is unreachable
 - **Release artifacts:** `release/fetchy-1.1.0.sh` and
   `release/fetchy-1.1.0-linux.zip`
 

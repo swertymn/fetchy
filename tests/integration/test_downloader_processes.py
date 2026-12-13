@@ -147,6 +147,11 @@ async def test_cancelled_download_terminates_the_process(tmp_path: Path) -> None
         ("ERROR: Permission denied", "write"),
         ("ERROR: Requested format is not available", "quality"),
         ("ERROR: Unable to download webpage", "connect"),
+        (
+            "ERROR: [download] Got error: The handshake operation timed out. "
+            "Giving up after 2 retries",
+            "video servers",
+        ),
     ],
 )
 def test_download_failure_categories(stderr: str, expected: str) -> None:

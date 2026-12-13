@@ -3,6 +3,14 @@
 All notable changes are recorded here. Version dates are the commit dates of the
 release tags. Detailed upgrade notes are in [`RELEASE_NOTES.md`](RELEASE_NOTES.md).
 
+## Unreleased
+
+### Fixed
+
+- Downloads that cannot reach YouTube's video CDN now stop after bounded network
+  retries and show an actionable connection error instead of waiting through yt-dlp's
+  long default retry loop.
+
 ## 1.1.0 — 2026-12-09
 
 ### Added

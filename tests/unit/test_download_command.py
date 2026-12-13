@@ -48,6 +48,10 @@ def test_video_download_arguments() -> None:
     assert arguments[0] == "/usr/bin/yt-dlp"
     assert "--ignore-config" in arguments
     assert "--no-playlist" in arguments
+    assert "--socket-timeout" in arguments
+    assert arguments[arguments.index("--socket-timeout") + 1] == "10"
+    assert arguments[arguments.index("--retries") + 1] == "2"
+    assert arguments[arguments.index("--fragment-retries") + 1] == "2"
     assert "--no-overwrites" in arguments
     assert "--newline" in arguments
     assert "--progress" in arguments

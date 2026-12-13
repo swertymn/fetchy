@@ -183,12 +183,24 @@ def download_failure(stderr: str, returncode: int) -> DownloadError:
     if any(
         phrase in lowered
         for phrase in (
+            "handshake operation timed out",
+            "connection timed out",
+            "timed out",
+        )
+    ):
+        return DownloadError(
+            "Could not connect to YouTube's video servers.",
+            suggestion="Check your internet connection or VPN, then try again.",
+            detail=detail,
+        )
+    if any(
+        phrase in lowered
+        for phrase in (
             "unable to download webpage",
             "getaddrinfo",
             "failed to resolve",
             "connection refused",
             "connection reset",
-            "timed out",
         )
     ):
         return DownloadError(
