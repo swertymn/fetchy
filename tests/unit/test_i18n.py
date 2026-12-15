@@ -28,6 +28,20 @@ def test_formatted_translation() -> None:
     assert translator.t("{count} saved records.", count=3) == "Сохранённых записей: 3."
 
 
+def test_language_menu_labels_are_translated() -> None:
+    translator = Translator("ru")
+
+    assert translator.t("Subtitles") == "Субтитры"
+    assert translator.t("Off") == "Выкл"
+    assert translator.t("English (en, auto)") == "English (en, auto)"
+    assert translator.t("{name} ({code}, auto)", name="English", code="en") == (
+        "English (en, авто)"
+    )
+    assert translator.t("No subtitles available for this video.") == (
+        "У этого видео нет доступных субтитров."  # noqa: RUF001
+    )
+
+
 def test_playlist_controls_are_translated() -> None:
     translator = Translator("ru")
 

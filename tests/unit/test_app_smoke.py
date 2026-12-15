@@ -51,6 +51,7 @@ from fetchy.domain.models import (
     FFmpegOptions,
     MediaFormat,
     MediaInfo,
+    MediaLanguage,
     MediaProgress,
     PlaylistEntry,
     PlaylistInfo,
@@ -153,6 +154,15 @@ FAKE_MEDIA_WITH_FORMATS = replace(
             acodec="opus",
             language="de",
         ),
+    ),
+    audio_languages=(
+        MediaLanguage(code="en", name="English"),
+        MediaLanguage(code="de", name="German"),
+    ),
+    subtitle_languages=(
+        MediaLanguage(code="en", name="English"),
+        MediaLanguage(code="de", name="German"),
+        MediaLanguage(code="en", name="English", automatic=True),
     ),
 )
 
@@ -565,6 +575,10 @@ async def test_successful_inspection_opens_media_summary(
         assert not app.screen.query("#specific-format")
         assert not app.screen.query("#specific-audio-format")
         assert not app.screen.query_one("#audio-language-row").display
+        assert app.screen.query_one("#subtitles-select", Select).disabled
+        assert "No subtitles" in str(
+            app.screen.query_one("#subtitle-availability", Static).render()
+        )
         assert str(app.screen.query_one("#media-formats", Static).render()) == (
             "No format details reported"
         )
@@ -619,20 +633,38 @@ async def test_format_analysis_and_audio_language_are_shown_when_available(
         quality_select.value = "format:299"
         language_select = app.screen.query_one("#audio-language", Select)
         assert app.screen.query_one("#audio-language-row").display
+        assert [str(label) for label, _ in language_select._options] == [
+            "Automatic",
+            "English (en)",
+            "German (de)",
+        ]
         language_select.value = "de"
         assert language_select.value == "de"
+        subtitles_select = app.screen.query_one("#subtitles-select", Select)
+        assert [str(label) for label, _ in subtitles_select._options] == [
+            "Off",
+            "English (en)",
+            "English (en, auto)",
+            "German (de)",
+        ]
+        subtitles_select.value = "auto:en"
 
         setup = app.screen.query_one(DownloadSetup)
         options = setup.build_options()
         assert options.format_id == "299"
         assert options.format_has_audio is False
         assert options.video_quality.value == "1080p"
+        assert options.audio_language == "de"
+        assert options.download_auto_subtitles is True
+        assert options.download_subtitles is False
+        assert options.subtitle_languages == "en"
 
         await pilot.click("#mode-audio")
         await pilot.pause()
         options = setup.build_options()
         assert options.format_id is None
         assert options.audio_language == "de"
+        assert options.download_auto_subtitles is True
 
         # Regression: the audio-language row used to expand to 1fr and push the
         # Start download button below the viewport.
@@ -657,6 +689,8 @@ async def test_download_form_uses_current_settings_as_editable_defaults(
             default_settings(),
             filename_template="from-settings.%(ext)s",
             video_quality="720p",
+            download_subtitles=True,
+            subtitle_language="de,en",
         ),
     )
     monkeypatch.setattr("fetchy.app.inspect_url", fake_inspection)
@@ -677,6 +711,7 @@ async def test_download_form_uses_current_settings_as_editable_defaults(
         assert filename_input.value == "custom-for-this-download.%(ext)s"
         quality_select = app.screen.query_one("#video-quality", Select)
         assert quality_select.value == "format:298"
+        assert app.screen.query_one("#subtitles-select", Select).value == "manual:de"
 
 
 async def test_dashboard_summary_survives_tab_switch(

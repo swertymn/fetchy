@@ -216,8 +216,7 @@ EmptyState {
 }
 
 #destination-input,
-#filename-input,
-#subtitle-languages {
+#filename-input {
     width: 100%;
 }
 
@@ -228,8 +227,14 @@ EmptyState {
 
 #video-primary-row,
 #audio-language-row,
+#subtitle-row,
 #extras-row {
     height: auto;
+}
+
+#subtitle-availability {
+    height: auto;
+    padding-top: 1;
 }
 
 .field-column {

@@ -192,6 +192,67 @@ async def test_formats_are_parsed() -> None:
     assert not audio_format.has_video
 
 
+def test_audio_languages_and_subtitles_are_parsed() -> None:
+    payload = {
+        "_type": "video",
+        "formats": [
+            {
+                "format_id": "140",
+                "ext": "m4a",
+                "vcodec": "none",
+                "acodec": "mp4a.40.2",
+                "language": "ru",
+                "format_note": "Russian, medium",
+            },
+            {
+                "format_id": "233-8",
+                "ext": "mp4",
+                "vcodec": "none",
+                "language": "ru",
+                "format_note": "Русский - dubbed",
+            },
+            {
+                "format_id": "140-12",
+                "ext": "m4a",
+                "vcodec": "none",
+                "acodec": "mp4a.40.2",
+                "language": "en",
+                "format_note": "English original (default), medium",
+            },
+            {
+                "format_id": "137",
+                "ext": "mp4",
+                "height": 1080,
+                "vcodec": "avc1.640028",
+                "acodec": "none",
+            },
+        ],
+        "subtitles": {
+            "en": [{"name": "English"}],
+            "ru": [{"name": "Russian"}],
+        },
+        "automatic_captions": {
+            "en": [{"name": "English"}],
+            "en-orig": [{"name": "English (Original)"}],
+            "ru": [],
+        },
+    }
+
+    media = parse_media_info(payload, url=URL)
+
+    assert [(item.code, item.name) for item in media.audio_languages] == [
+        ("en", "English"),
+        ("ru", "Русский"),
+    ]
+    assert [(item.code, item.name, item.automatic) for item in media.subtitle_languages] == [
+        ("en", "English", False),
+        ("ru", "Russian", False),
+        ("en", "English", True),
+        ("en-orig", "English (Original)", True),
+        ("ru", None, True),
+    ]
+
+
 def test_thumbnail_falls_back_to_the_largest_thumbnail() -> None:
     payload = {
         "thumbnails": [

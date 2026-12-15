@@ -17,7 +17,13 @@ from fetchy.domain.enums import (
     VideoQuality,
 )
 from fetchy.domain.errors import DownloadError
-from fetchy.domain.models import AppSettings, DownloadOptions, MediaFormat, MediaInfo
+from fetchy.domain.models import (
+    AppSettings,
+    DownloadOptions,
+    MediaFormat,
+    MediaInfo,
+    MediaLanguage,
+)
 from fetchy.services.i18n import Translator
 
 _CONTAINER_OPTIONS = [
@@ -103,15 +109,16 @@ class DownloadSetup(Vertical):
                 id="audio-format",
                 compact=True,
             )
-            with Vertical(id="audio-language-row"):
-                yield Static(t("Audio language"), classes="field-label")
-                yield Select(
-                    [(t("Automatic"), "")],
-                    allow_blank=False,
-                    value="",
-                    id="audio-language",
-                    compact=True,
-                )
+
+        with Vertical(id="audio-language-row"):
+            yield Static(t("Audio language"), classes="field-label")
+            yield Select(
+                [(t("Automatic"), "")],
+                allow_blank=False,
+                value="",
+                id="audio-language",
+                compact=True,
+            )
 
         yield Static(t("Save to"), classes="field-label")
         yield Input(
@@ -139,16 +146,21 @@ class DownloadSetup(Vertical):
                 value=self.settings.embed_thumbnail,
                 id="embed-thumbnail",
             )
-            yield Checkbox(
-                t("Download subtitles"),
-                value=self.settings.download_subtitles,
-                id="subtitles",
+
+        with Vertical(id="subtitle-row"):
+            yield Static(t("Subtitles"), classes="field-label")
+            yield Select(
+                [(t("Off"), "")],
+                allow_blank=False,
+                value="",
+                id="subtitles-select",
+                compact=True,
             )
-        yield Input(
-            value=self.settings.subtitle_language,
-            placeholder=t("Subtitle languages, e.g. en,de"),
-            id="subtitle-languages",
-            compact=True,
+        yield Static(
+            "",
+            id="subtitle-availability",
+            classes="muted",
+            markup=False,
         )
 
         yield Static(t("Trim (optional)"), classes="field-label")
@@ -181,8 +193,6 @@ class DownloadSetup(Vertical):
     def on_mount(self) -> None:
         self.query_one("#audio-options").display = False
         self.query_one("#audio-language-row").display = False
-        subtitles = self.query_one("#subtitles", Checkbox).value
-        self.query_one("#subtitle-languages", Input).disabled = not subtitles
 
     def apply_settings(self, settings: AppSettings) -> None:
         """Refresh form defaults from the current application settings."""
@@ -193,24 +203,14 @@ class DownloadSetup(Vertical):
         self.query_one("#audio-format", Select).value = settings.audio_format
         self.query_one("#embed-metadata", Checkbox).value = settings.embed_metadata
         self.query_one("#embed-thumbnail", Checkbox).value = settings.embed_thumbnail
-        self.query_one("#subtitles", Checkbox).value = settings.download_subtitles
-        self.query_one("#subtitle-languages", Input).value = settings.subtitle_language
 
     def set_media(self, media: MediaInfo) -> None:
-        """Populate quality choices from the source and prepare the form."""
+        """Populate quality and language choices from the source."""
         self._populate_quality(media)
+        self._populate_audio_languages(media.audio_languages)
+        self._populate_subtitles(media)
         playlist = media.content_kind is ContentKind.PLAYLIST
         start = self.query_one("#start-button", Button)
-        languages = {
-            format.language for format in media.formats if format.language and format.has_audio
-        }
-        language_row = self.query_one("#audio-language-row")
-        language_select = self.query_one("#audio-language", Select)
-        language_select.set_options(
-            [(self._translator.t("Automatic"), "")]
-            + [(language, language) for language in sorted(languages)]
-        )
-        language_row.display = bool(languages)
 
         if not playlist:
             start.display = True
@@ -239,10 +239,6 @@ class DownloadSetup(Vertical):
         self.query_one("#video-options").display = is_video
         self.query_one("#audio-options").display = not is_video
 
-    def on_checkbox_changed(self, event: Checkbox.Changed) -> None:
-        if event.checkbox.id == "subtitles":
-            self.query_one("#subtitle-languages", Input).disabled = not event.value
-
     def build_options(self) -> DownloadOptions:
         """Validate the form and return typed options."""
         mode = (
@@ -251,7 +247,6 @@ class DownloadSetup(Vertical):
         quality = self._select_value("#video-quality")
         container = self._select_value("#video-container")
         audio_format = self._select_value("#audio-format")
-        subtitles = self.query_one("#subtitles", Checkbox).value
         format_id: str | None = None
         format_has_audio = True
         if quality.startswith("format:"):
@@ -263,6 +258,14 @@ class DownloadSetup(Vertical):
             quality = _QUALITY_BY_HEIGHT.get(media_format.height or 0, VideoQuality.BEST).value
         audio_language_value = self.query_one("#audio-language", Select).value
         audio_language = audio_language_value if isinstance(audio_language_value, str) else ""
+        download_subtitles = False
+        download_auto_subtitles = False
+        subtitle_languages = "en"
+        subtitle_value = self.query_one("#subtitles-select", Select).value
+        if isinstance(subtitle_value, str) and ":" in subtitle_value:
+            source, subtitle_languages = subtitle_value.split(":", 1)
+            download_subtitles = source == "manual"
+            download_auto_subtitles = source == "auto"
 
         return build_download_options(
             mode=mode.value,
@@ -273,14 +276,15 @@ class DownloadSetup(Vertical):
             audio_format=audio_format,
             embed_metadata=self.query_one("#embed-metadata", Checkbox).value,
             embed_thumbnail=self.query_one("#embed-thumbnail", Checkbox).value,
-            download_subtitles=subtitles,
-            subtitle_languages=self.query_one("#subtitle-languages", Input).value,
+            download_subtitles=download_subtitles,
+            subtitle_languages=subtitle_languages,
+            download_auto_subtitles=download_auto_subtitles,
             existing_file_policy=self.settings.existing_file_policy.value,
             cookies_file=self.settings.cookies_file or "",
             cookies_browser=self.settings.cookies_browser or "",
             format_id=(format_id or "") if mode is MediaMode.VIDEO else "",
             format_has_audio=format_has_audio,
-            audio_language=audio_language if mode is MediaMode.AUDIO else "",
+            audio_language=audio_language,
             trim_start=self.query_one("#trim-start", Input).value,
             trim_end=self.query_one("#trim-end", Input).value,
         )
@@ -298,6 +302,99 @@ class DownloadSetup(Vertical):
         status = self.query_one("#download-setup-status", Static)
         status.update("")
         status.set_class(False, "inspect-error")
+
+    def _populate_audio_languages(self, languages: tuple[MediaLanguage, ...]) -> None:
+        t = self._translator.t
+        ordered = sorted(
+            _unique_languages(languages),
+            key=lambda item: ((item.name or item.code).casefold(), item.code),
+        )
+        select = self.query_one("#audio-language", Select)
+        select.set_options(
+            [(t("Automatic"), "")]
+            + [(self._language_label(track), track.code) for track in ordered]
+        )
+        select.value = ""
+        self.query_one("#audio-language-row").display = bool(ordered)
+
+    def _populate_subtitles(self, media: MediaInfo) -> None:
+        t = self._translator.t
+        select = self.query_one("#subtitles-select", Select)
+        availability = self.query_one("#subtitle-availability", Static)
+        tracks = _unique_languages(media.subtitle_languages)
+        if tracks:
+            ordered = sorted(
+                tracks,
+                key=lambda item: (
+                    (item.name or item.code).casefold(),
+                    item.code,
+                    item.automatic,
+                ),
+            )
+            options = [(t("Off"), "")] + [
+                (self._language_label(track), _subtitle_option_value(track)) for track in ordered
+            ]
+            select.set_options(options)
+            select.disabled = False
+            select.value = self._default_subtitle_value(tuple(ordered))
+            availability.update("")
+            availability.display = False
+            return
+
+        if media.content_kind is ContentKind.PLAYLIST:
+            languages = self.settings.subtitle_language
+            select.set_options(
+                [
+                    (t("Off"), ""),
+                    (
+                        t("Use Settings default ({languages})", languages=languages),
+                        f"manual:{languages}",
+                    ),
+                    (
+                        t("Auto captions from Settings ({languages})", languages=languages),
+                        f"auto:{languages}",
+                    ),
+                ]
+            )
+            select.disabled = False
+            select.value = f"manual:{languages}" if self.settings.download_subtitles else ""
+            availability.update(
+                t("Subtitle availability is checked for each playlist item when downloading.")
+            )
+            availability.display = True
+            return
+
+        select.set_options([(t("Off"), "")])
+        select.value = ""
+        select.disabled = True
+        availability.update(t("No subtitles available for this video."))
+        availability.display = True
+
+    def _default_subtitle_value(self, tracks: tuple[MediaLanguage, ...]) -> str:
+        if not self.settings.download_subtitles:
+            return ""
+        preferred = [
+            part.strip() for part in self.settings.subtitle_language.split(",") if part.strip()
+        ]
+        for code in preferred:
+            for automatic in (False, True):
+                for track in tracks:
+                    if track.code == code and track.automatic is automatic:
+                        return _subtitle_option_value(track)
+        for automatic in (False, True):
+            for track in tracks:
+                if track.automatic is automatic:
+                    return _subtitle_option_value(track)
+        return ""
+
+    def _language_label(self, track: MediaLanguage) -> str:
+        t = self._translator.t
+        name = track.name or track.code
+        if name.casefold() == track.code.casefold():
+            return t("{code} (auto)", code=track.code) if track.automatic else track.code
+        if track.automatic:
+            return t("{name} ({code}, auto)", name=name, code=track.code)
+        return t("{name} ({code})", name=name, code=track.code)
 
     def _select_value(self, selector: str) -> str:
         value = self.query_one(selector, Select).value
@@ -351,6 +448,20 @@ class DownloadSetup(Vertical):
         fps = media_format.fps
         suffix = f"{fps:g}" if fps is not None and fps > 30 else ""
         return f"{height}p{suffix}"
+
+
+def _subtitle_option_value(track: MediaLanguage) -> str:
+    return f"{'auto' if track.automatic else 'manual'}:{track.code}"
+
+
+def _unique_languages(languages: tuple[MediaLanguage, ...]) -> tuple[MediaLanguage, ...]:
+    unique: dict[tuple[str, bool], MediaLanguage] = {}
+    for track in languages:
+        key = (track.code, track.automatic)
+        current = unique.get(key)
+        if current is None or (current.name is None and track.name is not None):
+            unique[key] = track
+    return tuple(unique.values())
 
 
 def _format_rank(media_format: MediaFormat) -> tuple[float, int, int]:

@@ -105,6 +105,7 @@ def build_download_options(
     embed_thumbnail: bool,
     download_subtitles: bool,
     subtitle_languages: str = "en",
+    download_auto_subtitles: bool = False,
     existing_file_policy: str = ExistingFilePolicy.SKIP.value,
     cookies_file: str = "",
     cookies_browser: str = "",
@@ -128,7 +129,8 @@ def build_download_options(
             detail=str(exc),
         ) from exc
 
-    languages = validate_subtitle_languages(subtitle_languages) if download_subtitles else "en"
+    subtitles_enabled = download_subtitles or download_auto_subtitles
+    languages = validate_subtitle_languages(subtitle_languages) if subtitles_enabled else "en"
     cookies_path = _validated_cookies_file(cookies_file)
     browser = cookies_browser.strip() or None
     if browser is not None and browser not in _SUPPORTED_COOKIE_BROWSERS:
@@ -159,6 +161,7 @@ def build_download_options(
         embed_thumbnail=embed_thumbnail,
         download_subtitles=download_subtitles,
         subtitle_languages=languages,
+        download_auto_subtitles=download_auto_subtitles,
         existing_file_policy=file_policy,
         cookies_file=cookies_path,
         cookies_browser=browser,

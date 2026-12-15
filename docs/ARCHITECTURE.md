@@ -183,12 +183,20 @@ Dashboard input
 
 Inspection never downloads media. It uses `--dump-single-json --flat-playlist
 --skip-download` and keeps only the fields Fetchy displays. Missing metadata is allowed.
+For single videos, `parse_media_info` also extracts the available audio-language tracks
+from format metadata and the manual (`subtitles`) and automatic (`automatic_captions`)
+subtitle language maps. `DownloadSetup` turns those typed lists into menus: the audio
+language choice becomes a yt-dlp format filter such as `ba[language=ru]`, and a manual
+or automatic subtitle choice becomes `--write-subs` or `--write-auto-subs` with
+`--sub-langs`. Unavailable controls are hidden or disabled instead of accepting free
+text. Flat playlist inspection does not load per-item tracks, so playlist subtitle
+selection falls back to the Settings language default.
 
 ### 5.3 Single download
 
 ```text
 DownloadSetup.build_options()
-  → validate_destination/template/subtitles/cookies
+  → validate_destination/template/subtitles/cookies/auto-subtitles
   → DownloadOptions
   → FetchyApp.prepare_download_options()   # snapshot JS choices
   → TaskManager.add_task()
@@ -235,7 +243,7 @@ The download form accepts optional start and end times (`mm:ss` or `hh:mm:ss`). 
 validated and normalized into a section such as `00:00:30-00:01:45`, then passed to
 yt-dlp as `--download-sections *<start>-<end>`. An empty end becomes `inf`. Trimming sets
 `requires_ffmpeg`, so the task fails before starting when ffmpeg is unavailable. The
-section is part of the option snapshot and is stored in history (options JSON v5).
+section is part of the option snapshot and is stored in history (options JSON v6).
 
 ### 5.6 Local ffmpeg jobs
 

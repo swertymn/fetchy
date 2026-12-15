@@ -89,6 +89,18 @@ def test_subtitle_language_spaces_are_removed() -> None:
     assert options.subtitle_languages == "en,de,fr"
 
 
+def test_auto_subtitles_validate_selected_languages() -> None:
+    options = _build(
+        download_subtitles=False,
+        download_auto_subtitles=True,
+        subtitle_languages="en, de",
+    )
+
+    assert options.download_subtitles is False
+    assert options.download_auto_subtitles is True
+    assert options.subtitle_languages == "en,de"
+
+
 def test_trim_times_are_normalized() -> None:
     options = _build(trim_start="00:30", trim_end="1:02:03")
 
@@ -159,6 +171,11 @@ def test_cookie_file_and_browser_are_mutually_exclusive(tmp_path: Path) -> None:
         {"filename_template": "subdir/%(title)s.%(ext)s"},
         {"filename_template": ""},
         {"download_subtitles": True, "subtitle_languages": "en; rm -rf /"},
+        {
+            "download_subtitles": False,
+            "download_auto_subtitles": True,
+            "subtitle_languages": "en; rm -rf /",
+        },
         {"mode": "unknown"},
     ],
 )

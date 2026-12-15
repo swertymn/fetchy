@@ -147,6 +147,17 @@ def test_subtitle_arguments() -> None:
     )
 
     assert "--write-subs" in arguments
+    assert "--write-auto-subs" not in arguments
+    assert arguments[arguments.index("--sub-langs") + 1] == "en,de"
+
+
+def test_auto_subtitle_arguments() -> None:
+    options = replace(_options(), download_subtitles=False, download_auto_subtitles=True)
+
+    arguments = build_download_command("yt-dlp", "https://www.youtube.com/watch?v=abc", options)
+
+    assert "--write-auto-subs" in arguments
+    assert "--write-subs" not in arguments
     assert arguments[arguments.index("--sub-langs") + 1] == "en,de"
 
 
@@ -198,8 +209,28 @@ def test_audio_language_arguments() -> None:
 
     arguments = build_download_command("yt-dlp", "https://www.youtube.com/watch?v=abc", options)
 
-    assert "-S" in arguments
-    assert arguments[arguments.index("-S") + 1] == "lang:de,abr"
+    assert arguments[arguments.index("-f") + 1] == "ba[language=de]/ba/b"
+    assert "-S" not in arguments
+
+
+def test_audio_language_prefers_requested_track_in_video_mode() -> None:
+    options = replace(_options(quality=VideoQuality.BEST), audio_language="de")
+
+    arguments = build_download_command("yt-dlp", "https://www.youtube.com/watch?v=abc", options)
+
+    assert arguments[arguments.index("-f") + 1] == "bv*+ba[language=de]/bv*+ba/b"
+
+
+def test_audio_language_applies_to_specific_video_and_height_formats() -> None:
+    specific = replace(_options(), format_id="137", format_has_audio=False, audio_language="de")
+    arguments = build_download_command("yt-dlp", "https://www.youtube.com/watch?v=abc", specific)
+
+    assert arguments[arguments.index("-f") + 1] == "137+ba[language=de]/137+ba/137"
+
+    limited = replace(_options(), video_quality=VideoQuality.FHD_1080, audio_language="de")
+    arguments = build_download_command("yt-dlp", "https://www.youtube.com/watch?v=abc", limited)
+
+    assert "height<=1080]+ba[language=de]/" in arguments[arguments.index("-f") + 1]
 
 
 def test_specific_audio_format_arguments() -> None:

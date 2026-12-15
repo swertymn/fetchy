@@ -109,7 +109,11 @@ def build_download_command(executable: str, url: str, options: DownloadOptions) 
     if options.embed_thumbnail:
         arguments.append("--embed-thumbnail")
     if options.download_subtitles:
-        arguments.extend(["--write-subs", "--sub-langs", options.subtitle_languages])
+        arguments.append("--write-subs")
+    if options.download_auto_subtitles:
+        arguments.append("--write-auto-subs")
+    if options.download_subtitles or options.download_auto_subtitles:
+        arguments.extend(["--sub-langs", options.subtitle_languages])
 
     arguments.append(url)
     return arguments
@@ -117,19 +121,31 @@ def build_download_command(executable: str, url: str, options: DownloadOptions) 
 
 def _video_arguments(options: DownloadOptions) -> list[str]:
     quality = options.video_quality
+    language = options.audio_language
     if options.format_id is not None:
-        selector = (
-            options.format_id
-            if options.format_has_audio
-            else f"{options.format_id}+ba/{options.format_id}"
-        )
+        if options.format_has_audio:
+            selector = options.format_id
+        elif language is not None:
+            selector = (
+                f"{options.format_id}+ba[language={language}]/"
+                f"{options.format_id}+ba/{options.format_id}"
+            )
+        else:
+            selector = f"{options.format_id}+ba/{options.format_id}"
     elif quality is VideoQuality.BEST:
-        selector = "bv*+ba/b"
+        selector = f"bv*+ba[language={language}]/bv*+ba/b" if language is not None else "bv*+ba/b"
     elif quality is VideoQuality.LOWEST:
-        selector = "w"
+        selector = f"w[language={language}]/w" if language is not None else "w"
     else:
         height = _VIDEO_HEIGHTS[quality]
-        selector = f"bv*[height<={height}]+ba/b[height<={height}]/b[height<={height}]"
+        video = f"bv*[height<={height}]"
+        if language is not None:
+            selector = (
+                f"{video}+ba[language={language}]/{video}+ba/b[height<={height}]/"
+                f"b[height<={height}]"
+            )
+        else:
+            selector = f"{video}+ba/b[height<={height}]/b[height<={height}]"
 
     sort = "res,fps"
     arguments = ["-f", selector, "-S", sort]
@@ -142,10 +158,15 @@ def _video_arguments(options: DownloadOptions) -> list[str]:
 
 
 def _audio_arguments(options: DownloadOptions) -> list[str]:
-    selector = options.format_id or "ba/b"
+    if options.format_id is not None:
+        selector = options.format_id
+        if options.audio_language is not None:
+            selector = f"{selector}[language={options.audio_language}]/{selector}"
+    elif options.audio_language is not None:
+        selector = f"ba[language={options.audio_language}]/ba/b"
+    else:
+        selector = "ba/b"
     arguments = ["-f", selector]
-    if options.audio_language is not None:
-        arguments.extend(["-S", f"lang:{options.audio_language},abr"])
     if options.audio_format is not AudioFormat.BEST:
         arguments.extend(
             [

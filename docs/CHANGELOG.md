@@ -5,8 +5,24 @@ release tags. Detailed upgrade notes are in [`RELEASE_NOTES.md`](RELEASE_NOTES.m
 
 ## Unreleased
 
+### Added
+
+- Source-driven language menus in the download form: Fetchy reads audio languages and
+  manual/automatic subtitle tracks from inspected metadata and presents them as
+  selectable lists.
+- The audio-language menu is available in both Video and Audio modes and uses
+  readable language names from metadata when provided.
+- The Subtitles menu lists manual and auto-generated tracks separately, marks
+  automatic tracks, and disables itself with a note when the source reports no
+  subtitles.
+- Automatic subtitle downloads via `--write-auto-subs`, stored as options JSON v6;
+  versions 1–5 decode with automatic subtitles disabled.
+
 ### Fixed
 
+- Audio-language selection now actually changes the chosen track in both video and
+  audio downloads by filtering yt-dlp format selection instead of relying on the
+  ineffective language sort field.
 - Downloads that cannot reach YouTube's video CDN now stop after bounded network
   retries and show an actionable connection error instead of waiting through yt-dlp's
   long default retry loop.

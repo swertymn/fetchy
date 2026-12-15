@@ -97,9 +97,10 @@ The user should be able to complete a normal download without visiting Settings.
 ### Optional metadata and extras
 - Embed thumbnail/cover where supported.
 - Embed metadata where supported.
-- Download subtitles: off by default; subtitle language codes are entered per download
-  and start at `en`. Choosing from the source's subtitle tracks and automatic
-  subtitles are deferred.
+- Download subtitles: off by default. Inspection reports available manual and
+  automatic caption tracks; the download form presents them in a menu and disables it
+  when no subtitles are reported. Settings still provides the default language
+  preference.
 - Download-time trimming: optional start and end times are passed to yt-dlp as a
   download section. Trimming requires ffmpeg.
 - Playlist downloads: explicit per-entry selection; range selection is deferred.
@@ -160,7 +161,8 @@ restart; theme changes apply immediately.
 - Collapse variants to one concise option per resolution, with an FPS suffix such as
   `1080p60`.
 - Do not show resolutions the source does not offer.
-- Offer an audio-language preference when the source exposes audio tracks.
+- Offer an audio-language menu in both video and audio modes when the source exposes
+  audio tracks, with names reported by yt-dlp when available.
 - Keep **Best available** and **Lowest available** as simple defaults.
 
 ### Downloads and history details
@@ -356,8 +358,8 @@ fetchy/
 
 Create typed models for at least:
 
-- `MediaInfo`: original URL, canonical webpage URL if available, title, uploader, duration, thumbnail URL if available, content kind, playlist metadata, and available formats with codec, FPS, size, and language details.
-- `DownloadOptions`: media mode, quality preset, output container/format, destination, metadata/thumbnail/subtitle choices, filename template, existing-file policy, cookie source, exact format ID, audio-language preference, detected JS runtime/EJS choices, and an optional download section for trimming.
+- `MediaInfo`: original URL, canonical webpage URL if available, title, uploader, duration, thumbnail URL if available, content kind, playlist metadata, available formats with codec, FPS, size, and language details, plus detected audio-language and manual/automatic subtitle tracks.
+- `DownloadOptions`: media mode, quality preset, output container/format, destination, metadata/thumbnail/subtitle choices including manual versus automatic subtitles, filename template, existing-file policy, cookie source, exact format ID, audio-language preference, detected JS runtime/EJS choices, and an optional download section for trimming.
 - `DownloadTask`: stable ID, URL, title, options snapshot, state, progress values, timestamps, output path, duration, uploader, and safe error summary with original detail.
 - `FFmpegOptions`: local operation, input file, output directory/name, target format, compression level, and overwrite choice.
 - `FFmpegJob`: stable ID, options snapshot, state, media progress, output path, timestamps, and safe error fields. FFmpeg jobs are in-memory and are not stored in History.

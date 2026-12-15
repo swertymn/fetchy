@@ -34,6 +34,7 @@ def _options(destination: Path) -> DownloadOptions:
         embed_thumbnail=False,
         download_subtitles=True,
         subtitle_languages="en,de",
+        download_auto_subtitles=True,
         js_runtime="node",
         remote_components=True,
         download_sections="00:00:30-00:01:00",
@@ -282,6 +283,7 @@ def test_version_four_options_decode_without_download_sections(tmp_path: Path) -
 
     assert len(loaded) == 1
     assert loaded[0].options.download_sections is None
+    assert loaded[0].options.download_auto_subtitles is False
 
 
 def test_failed_task_error_details_round_trip(tmp_path: Path) -> None:

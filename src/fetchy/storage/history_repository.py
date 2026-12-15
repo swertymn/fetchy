@@ -24,8 +24,8 @@ from fetchy.domain.models import (
 )
 from fetchy.storage.database import Database
 
-_OPTIONS_VERSION = 5
-_SUPPORTED_OPTIONS_VERSIONS = {1, 2, 3, 4, 5}
+_OPTIONS_VERSION = 6
+_SUPPORTED_OPTIONS_VERSIONS = {1, 2, 3, 4, 5, 6}
 _TERMINAL_STATES = {
     TaskState.COMPLETED,
     TaskState.FAILED,
@@ -148,6 +148,7 @@ def _encode_options(options: DownloadOptions) -> str:
         "embed_thumbnail": options.embed_thumbnail,
         "download_subtitles": options.download_subtitles,
         "subtitle_languages": options.subtitle_languages,
+        "download_auto_subtitles": options.download_auto_subtitles,
         "existing_file_policy": options.existing_file_policy.value,
         "cookies_file": str(options.cookies_file) if options.cookies_file else "",
         "cookies_browser": options.cookies_browser or "",
@@ -181,6 +182,7 @@ def _decode_options(raw: str) -> DownloadOptions | None:
             embed_thumbnail=bool(payload["embed_thumbnail"]),
             download_subtitles=bool(payload["download_subtitles"]),
             subtitle_languages=str(payload["subtitle_languages"]),
+            download_auto_subtitles=bool(payload.get("download_auto_subtitles", False)),
             existing_file_policy=ExistingFilePolicy(
                 payload.get("existing_file_policy", ExistingFilePolicy.SKIP.value)
             ),

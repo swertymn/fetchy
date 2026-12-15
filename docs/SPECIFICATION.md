@@ -9,10 +9,9 @@ a claim that every item shipped. The implemented state at v1.1.0 is documented i
 **Interface:** Modern terminal UI
 **Engine:** yt-dlp
 
-> Deferred items from this specification include automatic subtitles, subtitle-language
-> defaults in Settings, metadata toggles in Settings, playlist range selection, a
-> recent-activity panel, an open-destination action on Downloads, and in-app
-> authentication. They remain design goals, not current behavior.
+> Deferred items from this specification include playlist range selection, a
+> recent-activity panel, per-download codec selection, and in-app authentication. They
+> remain design goals, not current behavior.
 
 ## 1. Overview
 

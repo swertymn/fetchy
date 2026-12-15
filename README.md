@@ -169,12 +169,17 @@ After inspection, the Dashboard shows a download setup form:
   **Lowest available** are always offered. Container preference is MP4, MKV, or
   automatic.
 - **Audio:** best available without re-encoding, or MP3, M4A, Opus, FLAC, WAV.
-- **Audio language:** when the source exposes multiple audio languages, choose a
-  preferred track or leave it to yt-dlp.
+- **Audio language:** Fetchy reads the audio languages reported by the source and
+  shows them in a menu for both Video and Audio modes. Choose **Automatic** or a
+  specific language; the menu is hidden when no audio-language tracks are reported.
 - **Save to** and **filename template** (flat filenames only; subfolders are not
   allowed in the template). The filename field is prefilled from Settings and can be
   changed for this download.
-- **Extras:** embed metadata, embed thumbnail, subtitles with language codes.
+- **Extras:** embed metadata and embed thumbnail. The **Subtitles** menu lists the
+  manual and auto-generated caption tracks reported for the source, with **Off** to
+  disable subtitles. It is disabled with a short note when the source reports no
+  subtitles; playlists fall back to the Settings default because flat playlist
+  inspection does not load per-item tracks.
 - **Trim:** optional start and end times (`mm:ss` or `hh:mm:ss`) passed to yt-dlp as a
   download section. Leave a field empty for the beginning or end. Trimming requires
   ffmpeg.
@@ -287,7 +292,9 @@ The Settings tab edits the most-used runtime values and saves them atomically:
   Click a field to append it, then adjust the template manually with a live preview.
 - **Video and audio:** default quality, container, and audio format.
 - **Metadata:** embed metadata, embed thumbnail, and download subtitles toggles, plus
-  the default subtitle language list. These values prefill the download form.
+  the default subtitle language preference. These values prefill the download form;
+  when the form lists available subtitle tracks, the first matching language is
+  preselected.
 - **Cookies:** a cookies file or browser cookies. The two sources are mutually
   exclusive; a selected file must exist. Cookie contents are never logged or stored
   by Fetchy.

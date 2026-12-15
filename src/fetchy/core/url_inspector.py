@@ -20,7 +20,13 @@ from fetchy.core.process_runner import ProcessResult, run_process
 from fetchy.core.urls import validate_url
 from fetchy.domain.enums import ContentKind
 from fetchy.domain.errors import InspectionError
-from fetchy.domain.models import MediaFormat, MediaInfo, PlaylistEntry, PlaylistInfo
+from fetchy.domain.models import (
+    MediaFormat,
+    MediaInfo,
+    MediaLanguage,
+    PlaylistEntry,
+    PlaylistInfo,
+)
 
 _ANSI_ESCAPE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
 _YTDLP_SUGGESTION = "Install yt-dlp or set tools.yt_dlp_path in config.toml."
@@ -185,6 +191,7 @@ def parse_media_info(payload: Mapping[str, Any], *, url: str) -> MediaInfo:
             ),
         )
 
+    formats = _formats(payload.get("formats"))
     return MediaInfo(
         url=url,
         content_kind=ContentKind.VIDEO,
@@ -194,7 +201,9 @@ def parse_media_info(payload: Mapping[str, Any], *, url: str) -> MediaInfo:
         duration_seconds=_duration(payload.get("duration")),
         upload_date=_upload_date(payload.get("upload_date")),
         thumbnail_url=thumbnail_url,
-        formats=_formats(payload.get("formats")),
+        formats=formats,
+        audio_languages=_audio_languages(formats),
+        subtitle_languages=_subtitle_languages(payload),
     )
 
 
@@ -369,3 +378,66 @@ def _formats(value: Any) -> tuple[MediaFormat, ...]:
             )
         )
     return tuple(formats)
+
+
+def _audio_languages(formats: tuple[MediaFormat, ...]) -> tuple[MediaLanguage, ...]:
+    names: dict[str, tuple[int, str]] = {}
+    for media_format in formats:
+        language = media_format.language
+        if language is None or not (media_format.has_audio or not media_format.has_video):
+            continue
+        note = media_format.format_note
+        candidate = _language_name_from_note(note, language)
+        if candidate is None:
+            continue
+        if candidate.casefold() == language.casefold():
+            priority = 2
+        elif note is not None and " - " in note:
+            priority = 0
+        else:
+            priority = 1
+        current = names.get(language)
+        if current is None or priority < current[0]:
+            names[language] = (priority, candidate)
+    return tuple(
+        MediaLanguage(code=code, name=name if name.casefold() != code.casefold() else None)
+        for code, (_, name) in sorted(names.items(), key=lambda item: item[0].casefold())
+    )
+
+
+def _language_name_from_note(note: str | None, language: str) -> str | None:
+    if note is None:
+        return language
+    text = note.strip()
+    text = text.split(" - ", 1)[0].strip() if " - " in text else text.split(",", 1)[0].strip()
+    text = re.sub(r"\s*\([^)]*\)", "", text).strip()
+    text = re.sub(r"\s+original$", "", text, flags=re.IGNORECASE).strip()
+    if not text or text.casefold() == language.casefold():
+        return language
+    return text
+
+
+def _subtitle_languages(payload: Mapping[str, Any]) -> tuple[MediaLanguage, ...]:
+    tracks: list[MediaLanguage] = []
+    for automatic, key in ((False, "subtitles"), (True, "automatic_captions")):
+        mapping = payload.get(key)
+        if not isinstance(mapping, dict):
+            continue
+        for code_value, entries in mapping.items():
+            code = _text(code_value)
+            if code is None:
+                continue
+            name = _subtitle_name(entries)
+            tracks.append(MediaLanguage(code=code, name=name, automatic=automatic))
+    return tuple(tracks)
+
+
+def _subtitle_name(entries: Any) -> str | None:
+    if not isinstance(entries, list):
+        return None
+    for entry in entries:
+        if isinstance(entry, dict):
+            name = _text(entry.get("name"))
+            if name is not None:
+                return name
+    return None

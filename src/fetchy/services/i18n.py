@@ -48,7 +48,17 @@ _RU: dict[str, str] = {
     "Embed metadata": "Встроить метаданные",
     "Embed thumbnail": "Встроить обложку",
     "Download subtitles": "Скачать субтитры",
+    "Subtitles": "Субтитры",
+    "Off": "Выкл",
     "Subtitle languages, e.g. en,de": "Языки субтитров, например en,de",
+    "{code} (auto)": "{code} (авто)",
+    "{name} ({code}, auto)": "{name} ({code}, авто)",
+    "No subtitles available for this video.": "У этого видео нет доступных субтитров.",
+    "Use Settings default ({languages})": "По умолчанию из настроек ({languages})",
+    "Auto captions from Settings ({languages})": "Автосубтитры из настроек ({languages})",
+    "Subtitle availability is checked for each playlist item when downloading.": (
+        "Доступность субтитров проверяется для каждого видео плейлиста при загрузке."
+    ),
     "Available fields": "Доступные поля",
     "Select a field to add it to the template.": ("Выберите поле, чтобы добавить его в шаблон."),
     "Audio language": "Язык аудио",

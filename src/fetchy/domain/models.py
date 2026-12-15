@@ -38,6 +38,7 @@ class DownloadOptions:
     embed_thumbnail: bool
     download_subtitles: bool
     subtitle_languages: str = "en"
+    download_auto_subtitles: bool = False
     existing_file_policy: ExistingFilePolicy = ExistingFilePolicy.SKIP
     cookies_file: Path | None = None
     cookies_browser: str | None = None
@@ -208,6 +209,15 @@ class MediaFormat:
 
 
 @dataclass(frozen=True, slots=True)
+class MediaLanguage:
+    """Audio or subtitle language track reported by yt-dlp."""
+
+    code: str
+    name: str | None = None
+    automatic: bool = False
+
+
+@dataclass(frozen=True, slots=True)
 class MediaInfo:
     """Metadata fetched for a URL without downloading media."""
 
@@ -221,6 +231,8 @@ class MediaInfo:
     thumbnail_url: str | None = None
     playlist: PlaylistInfo | None = None
     formats: tuple[MediaFormat, ...] = ()
+    audio_languages: tuple[MediaLanguage, ...] = ()
+    subtitle_languages: tuple[MediaLanguage, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

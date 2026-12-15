@@ -12,10 +12,11 @@ The application does not download media itself and does not bundle external tool
 - **TUI:** Textual 8.2–<9
 - **Storage:** TOML configuration and SQLite history
 - **Platform priority:** Linux; XDG paths are used by default
-- **Tests:** 345 collected tests in the working tree (344 at v1.1.0, 239 at v1.0.3),
+- **Tests:** 352 collected tests in the working tree (344 at v1.1.0, 239 at v1.0.3),
   offline by default
-- **Unreleased:** bounded download network retries and clearer connection errors when
-  the YouTube video CDN is unreachable
+- **Unreleased:** source-driven audio-language and subtitle menus (including
+  auto-generated captions), plus bounded download network retries and clearer
+  connection errors when the YouTube video CDN is unreachable
 - **Release artifacts:** `release/fetchy-1.1.0.sh` and
   `release/fetchy-1.1.0-linux.zip`
 
@@ -58,7 +59,7 @@ When documents disagree, use this order:
 | [`docs/TROUBLESHOOTING.md`](TROUBLESHOOTING.md) | User-facing recovery steps for common failures |
 | [`docs/RELEASE_NOTES.md`](RELEASE_NOTES.md) | What changed in the current release |
 | [`docs/CHANGELOG.md`](CHANGELOG.md) | Version-by-version history |
-| [`ROADMAP.md`](../ROADMAP.md) | M0–M17 implementation record and deferred ideas |
+| [`ROADMAP.md`](../ROADMAP.md) | M0–M18 implementation record and deferred ideas |
 | [`docs/UPDATE.md`](UPDATE.md) | Post-MVP roadmap in Russian |
 | [`AGENTS.md`](../AGENTS.md) | Working rules for coding agents |
 
@@ -85,8 +86,12 @@ These are intentional limits of 1.1.0, not accidental omissions:
 - There is no pause/resume. Cancel and retry are the supported lifecycle actions.
 - Authentication is not implemented inside Fetchy. Optional cookies can be handed to
   `yt-dlp`, but Fetchy never manages accounts.
-- Subtitle languages are prefilled from the Settings default and can be changed per
-  download; automatic subtitles are still deferred.
+- The download form lists available manual and auto-generated subtitle tracks reported
+  by inspection and disables the menu when none are reported. Playlist inspection is
+  flat, so playlist downloads use the Settings subtitle default instead of per-item
+  track lists.
+- The audio-language menu appears when the inspected source reports language metadata;
+  playlists and sources without language metadata hide it and use yt-dlp's default.
 - Metadata, thumbnail, subtitle, and subtitle-language defaults are edited on the
   Settings screen and stored in `[metadata]` TOML.
 - Video/audio codec selection is not exposed. Fetchy chooses sensible streams and

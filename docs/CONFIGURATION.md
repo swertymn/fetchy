@@ -21,9 +21,11 @@ The Settings screen edits interface, download, metadata, filename, cookie, and t
 settings and saves them atomically; the file can also be edited by hand. Theme changes
 apply immediately, while language changes apply after restart.
 
-`metadata.download_subtitles` controls the download-form default.
-`metadata.subtitle_language` seeds the per-download language field and can be edited
-there without changing the saved default.
+`metadata.download_subtitles` controls whether the download form preselects a subtitle
+track by default. `metadata.subtitle_language` is the preferred subtitle language list;
+when inspection reports available subtitle tracks, the form preselects the first
+matching track without changing the saved default. Per-download subtitle and audio
+language choices are made from menus built from the inspected source.
 
 ## Example
 
@@ -106,8 +108,11 @@ The current Settings screen edits:
 - yt-dlp and ffmpeg paths.
 
 Subtitle languages are prefilled in the download form from
-`metadata.subtitle_language` and can still be changed per download. Per-task audio
-language is chosen in the download form.
+`metadata.subtitle_language` and matched against the available tracks reported by
+inspection. Per-task audio language is chosen from detected audio tracks in Video and
+Audio modes. If the inspected source reports no subtitle tracks, the download form
+disables the subtitle menu; playlists fall back to the Settings default because flat
+playlist inspection does not load per-item tracks.
 
 The FFmpeg tab has no persistent settings of its own. Its output folder starts from
 `general.download_directory` and the output name, format, compression level, and

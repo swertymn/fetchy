@@ -61,8 +61,9 @@ Validated choices for one download.
 | `audio_format` | `AudioFormat` | required | Used in audio mode |
 | `embed_metadata` | `bool` | required | `--embed-metadata` |
 | `embed_thumbnail` | `bool` | required | `--embed-thumbnail` |
-| `download_subtitles` | `bool` | required | `--write-subs --sub-langs ...` |
-| `subtitle_languages` | `str` | `"en"` | Comma-separated language patterns |
+| `download_subtitles` | `bool` | required | `--write-subs` with `--sub-langs` |
+| `subtitle_languages` | `str` | `"en"` | Comma-separated language patterns; validated when manual or auto subtitles are enabled |
+| `download_auto_subtitles` | `bool` | `False` | `--write-auto-subs` with `--sub-langs` |
 | `existing_file_policy` | `ExistingFilePolicy` | `skip` | Safe default |
 | `cookies_file` | `Path \| None` | `None` | Absolute path if used |
 | `cookies_browser` | `str \| None` | `None` | Browser name if used |
@@ -191,6 +192,8 @@ Result of metadata inspection.
 | `thumbnail_url` | `str \| None` | HTTP(S) only |
 | `playlist` | `PlaylistInfo \| None` | Playlist metadata and entries |
 | `formats` | `tuple[MediaFormat, ...]` | Empty when not reported |
+| `audio_languages` | `tuple[MediaLanguage, ...]` | Detected audio languages with optional names from format notes |
+| `subtitle_languages` | `tuple[MediaLanguage, ...]` | Manual (`automatic=False`) and automatic (`automatic=True`) caption tracks; empty on flat playlists |
 
 ### `MediaFormat`
 
@@ -206,6 +209,21 @@ Result of metadata inspection.
 | `language` | `str \| None` | Audio language when reported |
 
 `has_video` and `has_audio` treat `None` and `"none"` as absent.
+
+### `MediaLanguage`
+
+One language track reported by inspection.
+
+| Field | Type | Notes |
+|---|---|---|
+| `code` | `str` | yt-dlp language code such as `en`, `ru`, `zh-Hans`, or `en-orig` |
+| `name` | `str \| None` | Human-readable name from metadata when available |
+| `automatic` | `bool` | `True` for `automatic_captions`; always `False` for audio languages |
+
+Audio language names are derived from format notes when possible, preferring
+localized or dubbed names over quality suffixes. Subtitle tracks are collected from both
+`subtitles` and `automatic_captions`; automatic tracks keep the same language code but
+have `automatic=True`.
 
 ### Playlist types
 
@@ -230,7 +248,8 @@ the TOML mapping. Notable points:
 - Metadata defaults are `embed_metadata`, `embed_thumbnail`, `download_subtitles`, and
   `subtitle_language`. They are loaded from `[metadata]` TOML, edited on the Settings
   screen, and used to prefill the download form.
-- `subtitle_language` defaults to `en`; per-download codes can still override it.
+- `subtitle_language` defaults to `en`; per-download choices from the subtitle menu
+  match the available tracks against this preference.
 
 ### `SettingsLoadResult`
 
@@ -270,13 +289,13 @@ can be cleared from the session list. They are never persisted.
 ## 5. Download-option JSON
 
 History stores an option snapshot in `download_history.options_json`. The current
-serialization version is **5**. Supported decode versions are 1–5.
+serialization version is **6**. Supported decode versions are 1–6.
 
-Current v5 payload:
+Current v6 payload:
 
 ```json
 {
-  "version": 5,
+  "version": 6,
   "mode": "video",
   "destination": "/home/user/Downloads/Fetchy",
   "filename_template": "%(title)s [%(id)s].%(ext)s",
@@ -287,6 +306,7 @@ Current v5 payload:
   "embed_thumbnail": true,
   "download_subtitles": false,
   "subtitle_languages": "en",
+  "download_auto_subtitles": false,
   "existing_file_policy": "skip",
   "cookies_file": "",
   "cookies_browser": "",
@@ -309,6 +329,7 @@ Decoding rules:
 - `version` 4 added `js_runtime` and `remote_components`; older versions decode with
   defaults when the remaining keys exist.
 - `version` 5 added `download_sections`; versions 1–4 decode it as `None`.
+- `version` 6 added `download_auto_subtitles`; versions 1–5 decode it as `False`.
 - The options snapshot includes cookie paths/browser names, never cookie contents.
 
 ## 6. SQLite schema

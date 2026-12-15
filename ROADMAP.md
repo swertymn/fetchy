@@ -161,7 +161,8 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` complete
 - [x] Show only formats reported for the inspected source.
 - [x] Build concise quality options from available resolutions, with an FPS suffix
   such as `1080p60`; omit resolutions the source does not offer.
-- [x] Add audio-language selection and persist the preferred language.
+- [x] Add audio-language selection from detected tracks; store the chosen language in
+  each task snapshot and history.
 - [x] Build yt-dlp arguments centrally for selected formats and audio languages.
 - [x] Keep best-quality and audio-only paths as simple defaults.
 
@@ -262,6 +263,25 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` complete
 
 **Exit criteria:** common follow-up actions, history lookup, and configuration changes are available without editing files or leaving the keyboard.
 **Status:** complete; shipped in v1.1.0.
+
+## M18 — Source language menus (unreleased)
+
+- [x] Parse available audio languages and manual/automatic subtitle tracks from
+  yt-dlp metadata.
+- [x] Show the audio-language menu in both video and audio modes when tracks are
+  reported, using readable language names where provided.
+- [x] Replace the free-text subtitle field with a menu of available manual and
+  auto-generated tracks, and disable it with a note when subtitles are unavailable.
+- [x] Apply the selected audio language through yt-dlp format filters in video and
+  audio modes.
+- [x] Support `--write-auto-subs` and store the automatic-subtitle choice in options
+  JSON v6 while decoding older versions.
+- [x] Cover parsing, command construction, validation, history compatibility, and UI
+  menus with offline tests.
+
+**Exit criteria:** users can see and choose available audio and subtitle languages
+without knowing yt-dlp language codes.
+**Status:** complete in the working tree; not part of the v1.1.0 release artifacts.
 
 ## Deferred ideas
 
