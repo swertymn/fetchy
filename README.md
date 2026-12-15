@@ -1,53 +1,98 @@
+<div align="center">
+
 # Fetchy
 
-Fetchy is a keyboard-first terminal UI for downloading YouTube videos and audio with
-[yt-dlp](https://github.com/yt-dlp/yt-dlp). It aims to make everyday downloads
-understandable without requiring knowledge of yt-dlp command-line flags.
+**YouTube downloads in your terminal — without memorizing yt-dlp flags.**
+
+[![Release](https://img.shields.io/github/v/release/swertymn/fetchy?style=flat-square&label=release&color=7c5cff)](https://github.com/swertymn/fetchy/releases)
+[![CI](https://github.com/swertymn/fetchy/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/swertymn/fetchy/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/python-3.12%2B-3776ab?style=flat-square)
+![Tests](https://img.shields.io/badge/tests-352%20passing-2ea043?style=flat-square)
+![Platform](https://img.shields.io/badge/platform-Linux-6e7681?style=flat-square)
+
+<img src="docs/assets/dashboard.png" alt="Fetchy media details and download setup with audio-language and subtitle menus" width="860">
+
+</div>
+
+Fetchy is a keyboard-first terminal UI around the installed
+[yt-dlp](https://github.com/yt-dlp/yt-dlp) and `ffmpeg` executables. It makes everyday
+YouTube downloads understandable: inspect a link, pick a real quality preset, choose
+audio language and subtitles from what the video actually has, and follow progress
+without typing command-line flags.
 
 Fetchy is an interface and task manager around yt-dlp; it does not download media itself.
 
-## Status
+## Why Fetchy
 
-Fetchy is at **1.1.1**. It includes the complete MVP plus the post-MVP milestones
-**M9–M18**: interface language and themes, filename builder, real format selection,
-source-driven audio and subtitle language menus (including automatic captions),
-playlist item selection, richer download/history cards, an active-download bar,
-yt-dlp update checking, a self-contained Linux installer, an **FFmpeg** tab for local
-conversion, compression, audio conversion, trimming and batch jobs, plus workflow
-polish: queue reordering, history search/stats/CSV export, clipboard actions, metadata
-Settings, reset-to-defaults, and a keyboard help dialog.
+- **Real format choices** — quality presets come from the formats yt-dlp reports for
+  the video, with concise labels like `1080p60` or `720p`.
+- **Audio and subtitle menus** — detected audio languages, manual subtitles, and
+  automatic captions appear as selectable lists with readable names. No guessing codes.
+- **Playlists done safely** — search, select only the items you want, and queue each as
+  a separate task. Fetchy never downloads a whole playlist implicitly.
+- **Local FFmpeg tools** — convert containers, compress video, extract audio, trim, and
+  process batches with a live output preview and collision protection.
+- **A proper download manager** — queue, concurrency limit, cancel/retry, reorder,
+  truthful progress, history search, CSV export, and clipboard actions.
+- **Yours to configure** — English and Russian interface, ten themes, filename builder,
+  cookies, custom tool paths, and XDG-compliant config/history.
 
-See [ROADMAP.md](ROADMAP.md) for the implementation sequence,
-[docs/INDEX.md](docs/INDEX.md) for the full documentation map,
-[docs/SPECIFICATION.md](docs/SPECIFICATION.md) for the product and technical
-specification, [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the implemented
-architecture, [docs/CONFIGURATION.md](docs/CONFIGURATION.md) for the settings schema,
-and [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md) for release notes.
+## Screenshots
 
-## Requirements
+| Audio language menu | Downloads |
+|---|---|
+| <img src="docs/assets/languages.png" alt="Audio language menu" width="420"> | <img src="docs/assets/downloads.png" alt="Downloads screen" width="420"> |
 
-- Python 3.12 or newer
-- [uv](https://docs.astral.sh/uv/) for development
-- `yt-dlp` and `ffmpeg` on `PATH` (or configured in `config.toml`) for downloads.
-- `ffprobe` (usually installed with ffmpeg) is optional; it enables percentage and
-  duration display for local FFmpeg jobs.
-- For YouTube, `yt-dlp` **2025.11.12 or newer** and a JavaScript runtime:
-  **Deno 2.3+** (recommended), Node 22+, QuickJS, or Bun. Fetchy detects the runtime
-  and enables yt-dlp's remote EJS challenge scripts when that yt-dlp version supports
-  them.
+<img src="docs/assets/ffmpeg.png" alt="FFmpeg tools screen" width="860">
 
-Fetchy detects missing tools and reports them; it does not bundle `yt-dlp`, `ffmpeg`,
-or the JavaScript runtime.
+## Install
 
-## Installation
+The release installer is a single self-contained shell script with Fetchy embedded
+inside it. It supports **Arch Linux, Debian/Ubuntu/Linux Mint, Fedora, openSUSE, and
+Alpine Linux**, detects the distribution and package manager, checks Python 3.12+,
+`yt-dlp`, `ffmpeg`, and a JavaScript runtime, and asks before installing missing system
+packages. It creates an isolated virtual environment under `$XDG_DATA_HOME/fetchy/venv`,
+installs Fetchy, and adds a launcher and desktop entry. If no JS runtime is found, it
+prints the right Deno install command for your distribution.
 
-The release installer is a single shell script with Fetchy embedded inside it. It
-supports Arch Linux, Debian/Ubuntu/Linux Mint, Fedora, openSUSE, and Alpine Linux. It
-detects the distribution and package manager, checks Python 3.12+, `yt-dlp`,
-`ffmpeg`, and a JavaScript runtime, asks before installing missing system packages,
-creates an isolated virtual environment under `$XDG_DATA_HOME/fetchy/venv`, installs
-Fetchy, and adds a launcher and desktop entry. If no JS runtime is found, it prints the
-correct Deno install command for your distribution.
+### Quick install (latest release)
+
+```bash
+curl -fsSL https://github.com/swertymn/fetchy/releases/latest/download/fetchy.sh -o /tmp/fetchy.sh
+sh /tmp/fetchy.sh install --yes
+```
+
+`--yes` lets the installer install missing system packages without asking. Without it,
+the installer asks first. After installation, open a new terminal and run:
+
+```bash
+fetchy
+```
+
+The launcher is written to `~/.local/bin/fetchy`, and the installer adds that directory
+to `PATH` for POSIX shells, bash, zsh, and fish.
+
+### Update, status, and uninstall
+
+The same release script is the maintenance hub — run it without a command for the
+interactive menu, or use a direct command:
+
+```bash
+curl -fsSL https://github.com/swertymn/fetchy/releases/latest/download/fetchy.sh -o /tmp/fetchy.sh
+
+sh /tmp/fetchy.sh update --yes       # update Fetchy from this embedded release
+sh /tmp/fetchy.sh status             # show installed version, tools, and paths
+sh /tmp/fetchy.sh uninstall          # remove app, launcher, and desktop entry
+sh /tmp/fetchy.sh uninstall --purge  # also remove config, history, and cache
+```
+
+Downloaded media files are never removed by the uninstaller. `--purge` only clears
+Fetchy's config, history, and cache.
+
+### From a local release file
+
+If you downloaded the release archive or cloned the repository, run the versioned
+script directly:
 
 ```bash
 ./release/fetchy-1.1.1.sh                 # interactive menu
@@ -58,23 +103,42 @@ correct Deno install command for your distribution.
 ./release/fetchy-1.1.1.sh uninstall --purge  # also remove settings, history, cache
 ```
 
-The launcher is written to `~/.local/bin/fetchy`. The installer adds that directory to
-`PATH` for POSIX shells, bash, zsh, and fish, so after opening a new terminal Fetchy
-starts from any directory with:
-
-```bash
-fetchy
-```
-
-Use `--dry-run` with any command to preview changes. Downloaded media files are never
-removed by the uninstaller.
-
-For development from a source checkout, the same hub works without an embedded
-payload:
+Use `--dry-run` with any command to preview changes. For development from a source
+checkout, the same hub works without an embedded payload:
 
 ```bash
 ./scripts/fetchy.sh install --source .
 ```
+
+## Requirements
+
+- Python 3.12 or newer
+- [uv](https://docs.astral.sh/uv/) for development
+- `yt-dlp` and `ffmpeg` on `PATH` (or configured in `config.toml`) for downloads
+- `ffprobe` (usually installed with ffmpeg) is optional; it enables percentage and
+  duration display for local FFmpeg jobs
+- For YouTube, `yt-dlp` **2025.11.12 or newer** and a JavaScript runtime:
+  **Deno 2.3+** (recommended), Node 22+, QuickJS, or Bun. Fetchy detects the runtime
+  and enables yt-dlp's remote EJS challenge scripts when that yt-dlp version supports
+  them
+
+Fetchy detects missing tools and reports them; it does not bundle `yt-dlp`, `ffmpeg`,
+or the JavaScript runtime.
+
+## Status
+
+Fetchy is at **1.1.1**, with the complete MVP plus milestones **M9–M18**: interface
+language and themes, filename builder, real format selection, source-driven audio and
+subtitle language menus (including automatic captions), playlist item selection,
+richer download/history cards, an active-download bar, yt-dlp update checking, the
+self-contained Linux installer, local FFmpeg tools, trimming, and workflow polish.
+
+See [ROADMAP.md](ROADMAP.md) for the implementation sequence,
+[docs/INDEX.md](docs/INDEX.md) for the full documentation map,
+[docs/SPECIFICATION.md](docs/SPECIFICATION.md) for the product and technical
+specification, [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the implemented
+architecture, [docs/CONFIGURATION.md](docs/CONFIGURATION.md) for the settings schema,
+and [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md) for release notes.
 
 ## Setup for development
 

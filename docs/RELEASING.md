@@ -160,6 +160,26 @@ git status --short
 Do not rewrite existing tags or force-push. If a release is wrong, publish a new patch
 release and document the correction.
 
+### Publish the GitHub release
+
+Push the release commit and tag, then create the GitHub release with the versioned
+installer, Linux archive, and a stable `fetchy.sh` alias used by the README quick-install
+command:
+
+```bash
+git push origin main
+git push origin v<version>
+gh release create "v<version>" \
+    "release/fetchy-<version>.sh" \
+    "release/fetchy-<version>-linux.zip" \
+    --title "Fetchy <version>" \
+    --notes-file docs/RELEASE_NOTES.md
+cp "release/fetchy-<version>.sh" /tmp/fetchy.sh
+gh release upload "v<version>" /tmp/fetchy.sh#fetchy.sh
+```
+
+Verify the release page lists the script, archive, and `fetchy.sh` asset.
+
 ## 7. Current artifact checksums (v1.1.1)
 
 ```text
