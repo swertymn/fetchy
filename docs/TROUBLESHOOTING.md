@@ -1,9 +1,10 @@
 # Fetchy — Troubleshooting
 
 Fetchy never installs, updates, or replaces external tools silently. The guided
-installer can install missing system packages after your consent, and the About screen
-can run yt-dlp's own update command after confirmation. Other fixes involving `yt-dlp`,
-`ffmpeg`, or system packages must be applied by you.
+installer can install missing system packages, `yt-dlp` through **pipx**, and Deno after
+your consent. The About screen can update yt-dlp after confirmation — using `pipx
+upgrade yt-dlp` when pipx manages it, otherwise `yt-dlp --update`. Other fixes
+involving `ffmpeg` or system packages must be applied by you.
 
 ## Where to look first
 
@@ -51,8 +52,10 @@ sudo dnf install deno
 sudo apk add deno
 ```
 
-On Debian/Ubuntu install Deno from <https://deno.com/>; the apt package is usually
-too old. Node must be version 22 or newer.
+On Debian/Ubuntu the apt package may be unavailable or outdated; the Fetchy installer
+downloads the official Deno binary into `~/.local/bin/deno` when the distro package is
+not available. Manual installs can use <https://deno.com/>. Node must be version 22 or
+newer.
 
 ## ffmpeg is required
 
@@ -181,7 +184,7 @@ If you prefer to repair manually:
 
 ```bash
 rm -rf ~/.local/share/fetchy/venv
-./fetchy-1.1.1.sh install
+./fetchy-1.1.2.sh install
 ```
 
 Fetchy requires Python **3.12 or newer**. Linux Mint 21 ships Python 3.10 and is not

@@ -2,8 +2,8 @@
 
 **Source file:** `scripts/fetchy.sh`
 **Release builder:** `scripts/build_installer.py`
-**Current artifacts:** `release/fetchy-1.1.1.sh`,
-`release/fetchy-1.1.1-linux.zip`
+**Current artifacts:** `release/fetchy-1.1.2.sh`,
+`release/fetchy-1.1.2-linux.zip`
 
 The installer is a POSIX `sh` script with two roles:
 
@@ -52,10 +52,15 @@ install
   → install_dependencies()
        python3 >= 3.12?
        ensurepip available?          (python3-venv)
-       yt-dlp on PATH?
+       pipx on PATH?
        ffmpeg on PATH?
-       ask before installing missing system packages
-  → warn_js_runtime()                (never installs JS automatically)
+       yt-dlp installed through pipx?
+       JavaScript runtime available? (Deno/Node/QuickJS/Bun)
+       ask before installing missing dependencies
+       install system packages (Python, pipx, ffmpeg)
+       install or upgrade yt-dlp with pipx
+       install Deno if no runtime exists
+  → warn_js_runtime()                (fallback warning only)
   → verify Python 3.12+
   → resolve XDG paths
   → mkdir data/bin/applications
@@ -69,21 +74,31 @@ install
 ```
 
 The installer does not require root for the application itself. `sudo` is used only
-for system packages and only after consent (`--yes` counts as consent).
+for system packages and only after consent (`--yes` counts as consent). The script
+prepends `~/.local/bin` to its own `PATH` so pipx-installed `yt-dlp` and a
+user-installed Deno binary are immediately discoverable.
 
-### Dependency checks
+### Dependency checks and automatic installation
 
 `missing_dependencies()` checks:
 
 - `python3` version 3.12 or newer;
 - `python3 -c 'import ensurepip'` success (Python venv support);
-- `yt-dlp` on `PATH`;
-- `ffmpeg` on `PATH`.
+- `pipx` on `PATH`;
+- `ffmpeg` on `PATH`;
+- `yt-dlp` installed as a pipx application (`pipx list --short` or a pipx venv
+  directory);
+- a JavaScript runtime (`deno`, `node`, `qjs`, `quickjs`, or `bun`).
 
-The JavaScript runtime is **not** a hard installation dependency. `warn_js_runtime()`
-checks for `deno`, `node`, `qjs`, `quickjs`, or `bun` and prints distribution-specific
-Deno guidance when none is found. It does not version-check the runtime; Fetchy does
-that at startup.
+System packages no longer install a distro `yt-dlp`; `yt-dlp` is installed and upgraded
+through **pipx** (`pipx install yt-dlp` or `pipx upgrade yt-dlp`). On update, the
+installer keeps an existing pipx installation.
+
+When no JavaScript runtime is found, `install_js_runtime()` tries the distribution
+package for Deno first and falls back to downloading the official Deno binary from
+GitHub into `~/.local/bin/deno` (x86_64 and aarch64 Linux releases). If automatic
+installation still fails, `warn_js_runtime()` prints distribution-specific guidance;
+Fetchy still checks runtime versions at startup.
 
 ### Debian-family venv handling
 
@@ -93,10 +108,12 @@ On Debian, Ubuntu, and Linux Mint:
    `python3.<minor>-venv` (for example `python3.12-venv`).
 2. It runs `apt-get update` and installs the versioned package.
 3. If that package is unavailable, it falls back to `python3-venv`.
-4. It also installs `python3`, `python3-pip`, `yt-dlp`, and `ffmpeg` as needed.
+4. It also installs `python3`, `python3-pip`, `pipx`, and `ffmpeg` as needed.
+5. `yt-dlp` is then installed into its own pipx environment, and Deno is installed
+   automatically if no other JavaScript runtime is found.
 
 This addresses the common `No module named pip` failure where `venv` was created
-without `ensurepip`. Linux Mint 21 ships Python 3.10 and cannot run Fetchy 1.1.1; Mint
+without `ensurepip`. Linux Mint 21 ships Python 3.10 and cannot run Fetchy 1.1.2; Mint
 22 or a separate Python 3.12+ is required.
 
 ### Virtual-environment repair
@@ -120,6 +137,8 @@ configuration, history, cache, or downloaded media.
 |---|---|
 | Virtual environment | `$XDG_DATA_HOME/fetchy/venv` (default `~/.local/share/fetchy/venv`) |
 | Launcher | `~/.local/bin/fetchy` |
+| pipx `yt-dlp` launcher | `~/.local/bin/yt-dlp` (managed by pipx) |
+| Deno fallback binary | `~/.local/bin/deno` |
 | Desktop entry | `$XDG_DATA_HOME/applications/fetchy.desktop` |
 | Configuration | `$XDG_CONFIG_HOME/fetchy/config.toml` |
 | History | `$XDG_DATA_HOME/fetchy/history.sqlite3` |
@@ -153,10 +172,12 @@ files.
 ### Update
 
 - If Fetchy is not installed, `update` performs a normal install.
-- Otherwise it re-runs dependency checks, repairs the venv if needed, installs the
-  embedded wheel with `--force-reinstall`, refreshes the launcher, desktop entry, and
-  PATH block.
+- Otherwise it re-runs dependency checks (installing missing Python/pipx/ffmpeg/yt-dlp/
+  Deno dependencies when needed), repairs the venv if needed, installs the embedded
+  wheel with `--force-reinstall`, refreshes the launcher, desktop entry, and PATH block.
 - Configuration, history, cache, and media are preserved.
+- Updating `yt-dlp` itself from the About screen uses `pipx upgrade yt-dlp` when pipx
+  manages the executable.
 
 ### Status
 
@@ -199,8 +220,8 @@ __FETCHY_PAYLOAD_BELOW__
 Generated variables in the script header:
 
 ```sh
-FETCHY_VERSION="1.1.1"
-FETCHY_EMBEDDED_VERSION="1.1.1"
+FETCHY_VERSION="1.1.2"
+FETCHY_EMBEDDED_VERSION="1.1.2"
 FETCHY_PAYLOAD_SHA256="<sha256 of the wheel bytes>"
 ```
 
@@ -237,22 +258,22 @@ Do not edit generated release scripts by hand.
 The Linux archive contains only:
 
 ```text
-fetchy-1.1.1.sh
+fetchy-1.1.2.sh
 README.txt
 ```
 
 Create it with:
 
 ```bash
-zip -j release/fetchy-1.1.1-linux.zip \
-    release/fetchy-1.1.1.sh release/README.txt
+zip -j release/fetchy-1.1.2-linux.zip \
+    release/fetchy-1.1.2.sh release/README.txt
 ```
 
 Current checksums:
 
 ```text
-installer: 52fea468ab2c40d0a86244e620e961ee8d45c232e987f7d7c24b34842caf50d2
-zip:       2f044b810221590bc6c1d7e5582eee31fcab01f11725a8214edd79c83b1ea2e0
+installer: c04ea5d3120657864e529959382a62f4e39e19c0ef735a61a51231addd58107a
+zip:       992965fa31973ffad40790d08301e011e59ad8c713c128db64fa2ff35b2ee594
 ```
 
 `release/README.txt` is the Russian quick-start and must contain the installer's
@@ -307,7 +328,7 @@ HOME=/tmp/fetchy-install-test \
 XDG_DATA_HOME=/tmp/fetchy-install-test/data \
 XDG_CACHE_HOME=/tmp/fetchy-install-test/cache \
 XDG_CONFIG_HOME=/tmp/fetchy-install-test/config \
-sh release/fetchy-1.1.1.sh install --yes
+sh release/fetchy-1.1.2.sh install --yes
 
 # Check the installed version
 /tmp/fetchy-install-test/data/fetchy/venv/bin/python \
@@ -323,7 +344,7 @@ HOME=/tmp/fetchy-install-test \
 XDG_DATA_HOME=/tmp/fetchy-install-test/data \
 XDG_CACHE_HOME=/tmp/fetchy-install-test/cache \
 XDG_CONFIG_HOME=/tmp/fetchy-install-test/config \
-sh release/fetchy-1.1.1.sh uninstall --purge --yes
+sh release/fetchy-1.1.2.sh uninstall --purge --yes
 ```
 
 See [`RELEASING.md`](RELEASING.md) for the full release checklist.

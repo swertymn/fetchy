@@ -180,14 +180,14 @@ gh release upload "v<version>" /tmp/fetchy.sh#fetchy.sh
 
 Verify the release page lists the script, archive, and `fetchy.sh` asset.
 
-## 7. Current artifact checksums (v1.1.1)
+## 7. Current artifact checksums (v1.1.2)
 
 ```text
-release/fetchy-1.1.1.sh
-52fea468ab2c40d0a86244e620e961ee8d45c232e987f7d7c24b34842caf50d2
+release/fetchy-1.1.2.sh
+c04ea5d3120657864e529959382a62f4e39e19c0ef735a61a51231addd58107a
 
-release/fetchy-1.1.1-linux.zip
-2f044b810221590bc6c1d7e5582eee31fcab01f11725a8214edd79c83b1ea2e0
+release/fetchy-1.1.2-linux.zip
+992965fa31973ffad40790d08301e011e59ad8c713c128db64fa2ff35b2ee594
 ```
 
 Checksums change whenever the installer is rebuilt. Always recompute them; do not copy

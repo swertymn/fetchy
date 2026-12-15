@@ -21,7 +21,10 @@ from fetchy.services.updater import (
 from fetchy.ui.screens.base import FetchyScreen
 from fetchy.ui.screens.confirm import ConfirmScreen
 
-_UPDATE_MESSAGE = "Fetchy will run the yt-dlp update command. This modifies the external tool."
+_UPDATE_MESSAGE = (
+    "Fetchy will update yt-dlp using pipx when pipx manages it, otherwise with "
+    "yt-dlp's own update command. This modifies the external tool."
+)
 
 
 class AboutScreen(FetchyScreen):

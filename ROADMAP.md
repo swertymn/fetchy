@@ -283,6 +283,20 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` complete
 without knowing yt-dlp language codes.
 **Status:** complete; shipped in v1.1.1.
 
+## M19 — Tool installation and updates
+
+- [x] Install and update `yt-dlp` through pipx instead of a distro package.
+- [x] Update pipx-managed yt-dlp from About with `pipx upgrade yt-dlp`.
+- [x] Install Deno automatically when no JavaScript runtime is available, falling back
+  to the official Linux binary in `~/.local/bin`.
+- [x] Detect existing pipx installations and keep `~/.local/bin` available to the
+  installer and shells.
+- [x] Cover updater and installer behavior with offline tests.
+
+**Exit criteria:** a fresh supported Linux install gets working yt-dlp and Deno without
+manual commands, and yt-dlp updates work for pipx installations.
+**Status:** complete; shipped in v1.1.2.
+
 ## Deferred ideas
 
 - Non-YouTube sources.

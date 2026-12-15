@@ -3,6 +3,32 @@
 All notable changes are recorded here. Version dates are the commit dates of the
 release tags. Detailed upgrade notes are in [`RELEASE_NOTES.md`](RELEASE_NOTES.md).
 
+## 1.1.2 — 2026-12-16
+
+### Added
+
+- The installer installs `yt-dlp` through **pipx**, keeping it isolated and easy to
+  upgrade.
+- The installer automatically installs **Deno** when no supported JavaScript runtime is
+  available, trying the distribution package and falling back to the official Deno
+  binary in `~/.local/bin`.
+
+### Fixed
+
+- **Update yt-dlp** on the About screen now runs `pipx upgrade yt-dlp` when yt-dlp is
+  managed by pipx, instead of failing with yt-dlp's "installed with pip" error.
+- Opening a terminal after installation finds pipx-installed `yt-dlp` and the Deno
+  fallback binary immediately; the installer also prepends `~/.local/bin` to its
+  working `PATH`.
+- System package lists no longer install distro `yt-dlp`; existing pipx installations
+  are detected and preserved.
+
+### Verification
+
+- 357 tests passing at the release commit.
+- `ruff format --check`, `ruff check`, and strict `mypy` pass.
+- Release artifacts rebuilt: `fetchy-1.1.2.sh`, `fetchy-1.1.2-linux.zip`.
+
 ## 1.1.1 — 2026-12-15
 
 ### Added

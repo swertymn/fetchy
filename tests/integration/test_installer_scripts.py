@@ -145,6 +145,57 @@ def test_installer_handles_real_os_release_variants(
     assert expected in output
 
 
+def test_installer_dry_run_uses_pipx_for_ytdlp_and_installs_deno(tmp_path: Path) -> None:
+    result = _run(
+        _environment(tmp_path),
+        "install",
+        "--dry-run",
+        "--yes",
+        "--source",
+        str(ROOT),
+        "--os-release",
+        str(_os_release(tmp_path, "ubuntu", "debian")),
+    )
+
+    output = result.stdout + result.stderr
+    assert result.returncode == 0, output
+    assert "apt-get install -y python3 python3-pip pipx ffmpeg" in output
+    assert "install or upgrade yt-dlp with pipx" in output
+    assert "install Deno automatically" in output
+
+
+def test_installer_dry_run_skips_tools_already_present(tmp_path: Path) -> None:
+    env = _environment(tmp_path)
+    bin_dir = Path(env["PATH"])
+    pipx = bin_dir / "pipx"
+    pipx.write_text(
+        '#!/bin/sh\nif [ "$1" = "list" ]; then printf "yt-dlp 2026.12.12\\n"; fi\n',
+        encoding="utf-8",
+    )
+    pipx.chmod(0o755)
+    for name in ("yt-dlp", "ffmpeg", "deno"):
+        executable = bin_dir / name
+        executable.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        executable.chmod(0o755)
+
+    result = _run(
+        env,
+        "install",
+        "--dry-run",
+        "--yes",
+        "--source",
+        str(ROOT),
+        "--os-release",
+        str(_os_release(tmp_path, "ubuntu", "debian")),
+    )
+
+    output = result.stdout + result.stderr
+    assert result.returncode == 0, output
+    assert "Missing dependencies:" not in output
+    assert "install or upgrade yt-dlp with pipx" not in output
+    assert "install Deno automatically" not in output
+
+
 def test_installer_rejects_unsupported_distro(tmp_path: Path) -> None:
     result = _run(
         _environment(tmp_path),

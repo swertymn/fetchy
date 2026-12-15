@@ -2,7 +2,12 @@
 # Fetchy installer and maintenance hub.
 set -eu
 
-FETCHY_VERSION="1.1.1"
+if [ -n "${HOME:-}" ]; then
+    PATH="$HOME/.local/bin:$PATH"
+    export PATH
+fi
+
+FETCHY_VERSION="1.1.2"
 FETCHY_EMBEDDED_VERSION=""
 FETCHY_PAYLOAD_SHA256=""
 PAYLOAD_MARKER="__FETCHY_PAYLOAD_BELOW__"
@@ -167,19 +172,35 @@ warn_js_runtime() {
     esac
 }
 
-missing_dependencies() {
+pipx_ytdlp_installed() {
+    command -v pipx >/dev/null 2>&1 || return 1
+    if pipx list --short 2>/dev/null | awk '{print $1}' | grep -qx 'yt-dlp'; then
+        return 0
+    fi
+    [ -d "${PIPX_HOME:-$HOME/.local/share/pipx}/venvs/yt-dlp" ] ||
+        [ -d "$HOME/.local/pipx/venvs/yt-dlp" ]
+}
+
+system_dependencies_missing() {
     _missing=""
     python_ok || _missing="$_missing python>=3.12"
     venv_support_ok || _missing="$_missing python3-venv"
-    command -v yt-dlp >/dev/null 2>&1 || _missing="$_missing yt-dlp"
+    command -v pipx >/dev/null 2>&1 || _missing="$_missing pipx"
     command -v ffmpeg >/dev/null 2>&1 || _missing="$_missing ffmpeg"
+    printf '%s' "$_missing"
+}
+
+missing_dependencies() {
+    _missing=$(system_dependencies_missing)
+    pipx_ytdlp_installed || _missing="$_missing yt-dlp"
+    js_runtime_ok || _missing="$_missing deno"
     printf '%s' "$_missing"
 }
 
 install_system_packages() {
     case "$FAMILY" in
         arch)
-            run_sudo pacman -S --needed --noconfirm python yt-dlp ffmpeg
+            run_sudo pacman -S --needed --noconfirm python python-pipx ffmpeg
             ;;
         debian)
             _pyvenv="python3-venv"
@@ -194,18 +215,143 @@ install_system_packages() {
                 log "Package $_pyvenv is unavailable; trying python3-venv instead."
                 run_sudo apt-get install -y python3-venv
             fi
-            run_sudo apt-get install -y python3 python3-pip yt-dlp ffmpeg
+            run_sudo apt-get install -y python3 python3-pip pipx ffmpeg
             ;;
         fedora)
-            run_sudo dnf install -y python3 python3-pip yt-dlp ffmpeg
+            run_sudo dnf install -y python3 python3-pip pipx ffmpeg
             ;;
         opensuse)
-            run_sudo zypper --non-interactive install python3 python3-venv python3-pip yt-dlp ffmpeg
+            run_sudo zypper --non-interactive install python3 python3-venv python3-pip python3-pipx ffmpeg
             ;;
         alpine)
-            run_sudo apk add python3 py3-pip yt-dlp ffmpeg
+            run_sudo apk add python3 py3-pip pipx ffmpeg
             ;;
     esac
+}
+
+install_ytdlp() {
+    if [ "$DRY_RUN" -eq 1 ]; then
+        log "[dry-run] install or upgrade yt-dlp with pipx"
+        return 0
+    fi
+    command -v pipx >/dev/null 2>&1 || die "pipx is required to install yt-dlp; install pipx and run the installer again."
+    if pipx_ytdlp_installed; then
+        run pipx upgrade yt-dlp
+    else
+        run pipx install yt-dlp
+    fi
+    hash -r 2>/dev/null || true
+    command -v yt-dlp >/dev/null 2>&1 || die "yt-dlp was installed with pipx, but its launcher is not available on PATH."
+}
+
+download_file() {
+    _url=$1
+    _dest=$2
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsSL "$_url" -o "$_dest"
+    elif command -v wget >/dev/null 2>&1; then
+        wget -qO "$_dest" "$_url"
+    elif command -v python3 >/dev/null 2>&1; then
+        python3 - "$_url" "$_dest" <<'PY'
+import sys
+from urllib.request import urlretrieve
+
+urlretrieve(sys.argv[1], sys.argv[2])
+PY
+    else
+        return 1
+    fi
+}
+
+extract_deno_zip() {
+    _zip=$1
+    _dest=$2
+    mkdir -p "$(dirname "$_dest")"
+    if command -v unzip >/dev/null 2>&1; then
+        unzip -p "$_zip" deno > "$_dest"
+    else
+        python3 - "$_zip" "$_dest" <<'PY'
+import shutil
+import sys
+import zipfile
+from pathlib import Path
+
+with zipfile.ZipFile(sys.argv[1]) as archive:
+    dest = Path(sys.argv[2])
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with archive.open("deno") as source, dest.open("wb") as target:
+        shutil.copyfileobj(source, target)
+PY
+    fi
+    chmod +x "$_dest"
+}
+
+install_deno_binary() {
+    _machine=$(uname -m 2>/dev/null || printf 'unknown')
+    case "$_machine" in
+        x86_64|amd64) _deno_arch="x86_64-unknown-linux-gnu" ;;
+        aarch64|arm64) _deno_arch="aarch64-unknown-linux-gnu" ;;
+        *)
+            log "Automatic Deno install is not supported for architecture $_machine."
+            return 1
+            ;;
+    esac
+    _deno_work=""
+    if [ -n "$TMP_DIR" ] && [ -d "$TMP_DIR" ]; then
+        _deno_work="$TMP_DIR"
+    else
+        _deno_work=$(mktemp -d "${TMPDIR:-/tmp}/fetchy-deno.XXXXXX")
+    fi
+    _deno_zip="$_deno_work/deno.zip"
+    _deno_url="https://github.com/denoland/deno/releases/latest/download/deno-${_deno_arch}.zip"
+    _deno_dest="$HOME/.local/bin/deno"
+    log "Downloading Deno from GitHub..."
+    if ! download_file "$_deno_url" "$_deno_zip"; then
+        log "Could not download Deno."
+        [ "$_deno_work" = "$TMP_DIR" ] || rm -rf "$_deno_work"
+        return 1
+    fi
+    run mkdir -p "$(dirname "$_deno_dest")"
+    if ! extract_deno_zip "$_deno_zip" "$_deno_dest"; then
+        log "Could not extract the Deno binary."
+        [ "$_deno_work" = "$TMP_DIR" ] || rm -rf "$_deno_work"
+        return 1
+    fi
+    [ "$_deno_work" = "$TMP_DIR" ] || rm -rf "$_deno_work"
+    return 0
+}
+
+install_js_runtime() {
+    if js_runtime_ok; then
+        return 0
+    fi
+    if [ "$DRY_RUN" -eq 1 ]; then
+        case "$FAMILY" in
+            arch) log "[dry-run] sudo pacman -S --needed --noconfirm deno" ;;
+            debian) log "[dry-run] install Deno automatically via apt or the official binary" ;;
+            fedora) log "[dry-run] install Deno automatically via dnf or the official binary" ;;
+            opensuse) log "[dry-run] install Deno automatically via zypper or the official binary" ;;
+            alpine) log "[dry-run] sudo apk add deno" ;;
+        esac
+        return 0
+    fi
+    log "JavaScript runtime not found; installing Deno..."
+    case "$FAMILY" in
+        arch) run_sudo pacman -S --needed --noconfirm deno || true ;;
+        debian) run_sudo apt-get install -y deno || true ;;
+        fedora) run_sudo dnf install -y deno || true ;;
+        opensuse) run_sudo zypper --non-interactive install deno || true ;;
+        alpine) run_sudo apk add deno || true ;;
+    esac
+    if js_runtime_ok; then
+        return 0
+    fi
+    log "Installing the official Deno binary into $HOME/.local/bin..."
+    if install_deno_binary && js_runtime_ok; then
+        return 0
+    fi
+    log "Could not install Deno automatically. YouTube downloads may fail without it."
+    return 0
 }
 
 install_dependencies() {
@@ -218,7 +364,7 @@ install_dependencies() {
     if [ "$ASSUME_YES" -eq 1 ] || [ "$DRY_RUN" -eq 1 ]; then
         _install=1
     else
-        printf 'Install missing system packages now? [y/N] '
+        printf 'Install missing dependencies now (may use sudo and download tools)? [y/N] '
         read -r _answer || _answer=""
         case "$_answer" in
             y|Y|yes|YES) _install=1 ;;
@@ -227,7 +373,18 @@ install_dependencies() {
     if [ "$_install" -eq 0 ]; then
         die "install the missing tools manually and run the installer again"
     fi
-    install_system_packages
+    if [ -n "$(system_dependencies_missing)" ]; then
+        install_system_packages
+        hash -r 2>/dev/null || true
+    fi
+    if ! pipx_ytdlp_installed; then
+        install_ytdlp
+        hash -r 2>/dev/null || true
+    fi
+    if ! js_runtime_ok; then
+        install_js_runtime
+        hash -r 2>/dev/null || true
+    fi
 }
 
 data_paths() {
@@ -432,6 +589,9 @@ show_paths() {
 }
 
 install_fetchy() {
+    if [ "$DRY_RUN" -eq 0 ]; then
+        TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/fetchy-install.XXXXXX")
+    fi
     detect_family
     install_dependencies
     warn_js_runtime
@@ -439,9 +599,6 @@ install_fetchy() {
         die "Python 3.12 or newer is required (check with: python3 --version)"
     fi
     data_paths
-    if [ "$DRY_RUN" -eq 0 ]; then
-        TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/fetchy-install.XXXXXX")
-    fi
 
     run mkdir -p "$DATA_DIR" "$BIN_DIR" "$APPS_DIR"
     prepare_venv
@@ -466,12 +623,12 @@ update_fetchy() {
         install_fetchy
         return 0
     fi
-    detect_family
-    install_dependencies
-    warn_js_runtime
     if [ "$DRY_RUN" -eq 0 ]; then
         TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/fetchy-update.XXXXXX")
     fi
+    detect_family
+    install_dependencies
+    warn_js_runtime
     prepare_venv
     run "$VENV/bin/python" -m pip install --upgrade pip
     install_package

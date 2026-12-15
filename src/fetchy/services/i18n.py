@@ -213,8 +213,9 @@ _RU: dict[str, str] = {
     "Check for updates": "Проверить обновления",
     "Update yt-dlp": "Обновить yt-dlp",
     "Update yt-dlp?": "Обновить yt-dlp?",
-    "Fetchy will run the yt-dlp update command. This modifies the external tool.": (
-        "Fetchy выполнит команду обновления yt-dlp. Это изменит внешний инструмент."
+    "Fetchy will update yt-dlp using pipx when pipx manages it, otherwise with yt-dlp's own update command. This modifies the external tool.": (
+        "Fetchy обновит yt-dlp через pipx, если он установлен через pipx, иначе "
+        "собственной командой обновления yt-dlp. Это изменит внешний инструмент."
     ),
     "Current version: {version}": "Текущая версия: {version}",
     "Update available: {current} → {latest}": ("Доступно обновление: {current} → {latest}"),

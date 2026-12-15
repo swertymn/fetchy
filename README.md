@@ -52,10 +52,11 @@ Fetchy is an interface and task manager around yt-dlp; it does not download medi
 The release installer is a single self-contained shell script with Fetchy embedded
 inside it. It supports **Arch Linux, Debian/Ubuntu/Linux Mint, Fedora, openSUSE, and
 Alpine Linux**, detects the distribution and package manager, checks Python 3.12+,
-`yt-dlp`, `ffmpeg`, and a JavaScript runtime, and asks before installing missing system
-packages. It creates an isolated virtual environment under `$XDG_DATA_HOME/fetchy/venv`,
-installs Fetchy, and adds a launcher and desktop entry. If no JS runtime is found, it
-prints the right Deno install command for your distribution.
+`pipx`, `ffmpeg`, and a JavaScript runtime, and asks before installing missing
+dependencies. It installs and upgrades `yt-dlp` through **pipx**, installs **Deno**
+automatically when no JavaScript runtime is available (using the distro package or the
+official Deno binary in `~/.local/bin`), creates an isolated virtual environment under
+`$XDG_DATA_HOME/fetchy/venv`, installs Fetchy, and adds a launcher and desktop entry.
 
 ### Quick install (latest release)
 
@@ -97,12 +98,12 @@ If you downloaded the release archive or cloned the repository, run the versione
 script directly:
 
 ```bash
-./release/fetchy-1.1.1.sh                 # interactive menu
-./release/fetchy-1.1.1.sh install --yes   # install dependencies without prompting
-./release/fetchy-1.1.1.sh update          # update Fetchy to this embedded version
-./release/fetchy-1.1.1.sh status          # show installed version and paths
-./release/fetchy-1.1.1.sh uninstall       # remove the app, launcher, and desktop entry
-./release/fetchy-1.1.1.sh uninstall --purge  # also remove settings, history, cache
+./release/fetchy-1.1.2.sh                 # interactive menu
+./release/fetchy-1.1.2.sh install --yes   # install dependencies without prompting
+./release/fetchy-1.1.2.sh update          # update Fetchy to this embedded version
+./release/fetchy-1.1.2.sh status          # show installed version and paths
+./release/fetchy-1.1.2.sh uninstall       # remove the app, launcher, and desktop entry
+./release/fetchy-1.1.2.sh uninstall --purge  # also remove settings, history, cache
 ```
 
 Use `--dry-run` with any command to preview changes. For development from a source
@@ -129,7 +130,7 @@ or the JavaScript runtime.
 
 ## Status
 
-Fetchy is at **1.1.1**, with the complete MVP plus milestones **M9–M18**: interface
+Fetchy is at **1.1.2**, with the complete MVP plus milestones **M9–M19**: interface
 language and themes, filename builder, real format selection, source-driven audio and
 subtitle language menus (including automatic captions), playlist item selection,
 richer download/history cards, an active-download bar, yt-dlp update checking, the
@@ -377,8 +378,10 @@ Press `?` on any screen for the full keyboard shortcut reference.
 
 The About screen shows the installed yt-dlp version and offers **Check for updates**
 against the latest GitHub release. When a newer version is available, **Update yt-dlp**
-runs yt-dlp's own update command after confirmation. Fetchy never updates yt-dlp or
-ffmpeg automatically, and update errors are shown in the screen and Debug log.
+runs after confirmation: if yt-dlp is managed by **pipx**, Fetchy runs
+`pipx upgrade yt-dlp`; otherwise it runs yt-dlp's own update command. Fetchy never
+updates yt-dlp or ffmpeg automatically, and update errors are shown in the screen and
+Debug log.
 
 ## Configuration and diagnostics
 

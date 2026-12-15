@@ -1,6 +1,6 @@
 # Fetchy — Architecture
 
-**Status:** implemented architecture at v1.1.1, including the FFmpeg tools and language menus
+**Status:** implemented architecture at v1.1.2, including the FFmpeg tools and language menus
 **Scope:** how the running application is composed, how data moves between layers, and
 where future changes belong. Product intent lives in [`PROJECT.md`](../PROJECT.md);
 models and persistence are detailed in [`DATA_MODEL.md`](DATA_MODEL.md).
@@ -336,8 +336,10 @@ touched.
 ### 5.10 yt-dlp maintenance
 
 About runs an optional GitHub `releases/latest` check when requested. If a newer tag is
-reported, the user must confirm before `yt-dlp --update` runs. After the update, the
-dependency report is refreshed. Fetchy never updates yt-dlp or ffmpeg silently.
+reported, the user must confirm before the update runs. When the resolved yt-dlp
+executable lives in a pipx virtual environment, Fetchy runs `pipx upgrade yt-dlp`;
+otherwise it runs `yt-dlp --update`. After the update, the dependency report is
+refreshed. Fetchy never updates yt-dlp or ffmpeg silently.
 
 ### 5.11 Shutdown
 
