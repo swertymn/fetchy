@@ -4,6 +4,8 @@
 
 **YouTube downloads in your terminal — without memorizing yt-dlp flags.**
 
+[English](README.md) · [Русский](README.ru.md)
+
 [![Release](https://img.shields.io/github/v/release/swertymn/fetchy?style=flat-square&label=release&color=7c5cff)](https://github.com/swertymn/fetchy/releases)
 [![CI](https://github.com/swertymn/fetchy/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/swertymn/fetchy/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.12%2B-3776ab?style=flat-square)
@@ -22,19 +24,19 @@ without typing command-line flags.
 
 Fetchy is an interface and task manager around yt-dlp; it does not download media itself.
 
-## Why Fetchy
+## Features
 
-- **Real format choices** — quality presets come from the formats yt-dlp reports for
-  the video, with concise labels like `1080p60` or `720p`.
+- **Format choices from the source** — quality presets come from the formats yt-dlp
+  reports for the video, with concise labels like `1080p60` or `720p`.
 - **Audio and subtitle menus** — detected audio languages, manual subtitles, and
-  automatic captions appear as selectable lists with readable names. No guessing codes.
-- **Playlists done safely** — search, select only the items you want, and queue each as
-  a separate task. Fetchy never downloads a whole playlist implicitly.
+  automatic captions appear as selectable lists with readable names.
+- **Playlists** — search, select only the items you want, and queue each as a separate
+  task. Fetchy never downloads a whole playlist implicitly.
 - **Local FFmpeg tools** — convert containers, compress video, extract audio, trim, and
   process batches with a live output preview and collision protection.
-- **A proper download manager** — queue, concurrency limit, cancel/retry, reorder,
-  truthful progress, history search, CSV export, and clipboard actions.
-- **Yours to configure** — English and Russian interface, ten themes, filename builder,
+- **Download queue** — concurrency limit, cancel/retry, reorder, truthful progress,
+  history search, CSV export, and clipboard actions.
+- **Configuration** — English and Russian interface, ten themes, filename builder,
   cookies, custom tool paths, and XDG-compliant config/history.
 
 ## Screenshots

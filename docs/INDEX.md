@@ -40,7 +40,8 @@ When documents disagree, use this order:
 
 | Document | Purpose |
 |---|---|
-| [`README.md`](../README.md) | Install, run, navigate, download, configure, and troubleshoot |
+| [`README.md`](../README.md) | Install, run, navigate, download, configure, and troubleshoot (English) |
+| [`README.ru.md`](../README.ru.md) | Russian translation of the README |
 | [`PROJECT.md`](../PROJECT.md) | Product definition, goals, scope, UX rules, technical decisions |
 | [`docs/SPECIFICATION.md`](SPECIFICATION.md) | Original screens, workflows, presets, and acceptance criteria |
 | [`docs/ARCHITECTURE.md`](ARCHITECTURE.md) | Layers, modules, runtime flows, concurrency, state machine, extension points |
