@@ -6,19 +6,15 @@ The application does not download media itself and does not bundle external tool
 
 ## Current snapshot
 
-- **Version:** 1.1.0
-- **Tag:** `v1.1.0`
+- **Version:** 1.1.1
+- **Tag:** `v1.1.1`
 - **Python:** 3.12 or newer
 - **TUI:** Textual 8.2–<9
 - **Storage:** TOML configuration and SQLite history
 - **Platform priority:** Linux; XDG paths are used by default
-- **Tests:** 352 collected tests in the working tree (344 at v1.1.0, 239 at v1.0.3),
-  offline by default
-- **Unreleased:** source-driven audio-language and subtitle menus (including
-  auto-generated captions), plus bounded download network retries and clearer
-  connection errors when the YouTube video CDN is unreachable
-- **Release artifacts:** `release/fetchy-1.1.0.sh` and
-  `release/fetchy-1.1.0-linux.zip`
+- **Tests:** 352 collected tests (344 at v1.1.0, 239 at v1.0.3), offline by default
+- **Release artifacts:** `release/fetchy-1.1.1.sh` and
+  `release/fetchy-1.1.1-linux.zip`
 
 ## Source-of-truth order
 
@@ -78,7 +74,7 @@ uv run python scripts/build_installer.py # rebuild the release installer
 
 ## Current limitations
 
-These are intentional limits of 1.1.0, not accidental omissions:
+These are intentional limits of 1.1.1, not accidental omissions:
 
 - The product is focused on YouTube, although URL validation accepts any HTTP(S) URL
   and `yt-dlp` decides whether it is supported.

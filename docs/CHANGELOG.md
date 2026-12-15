@@ -3,7 +3,7 @@
 All notable changes are recorded here. Version dates are the commit dates of the
 release tags. Detailed upgrade notes are in [`RELEASE_NOTES.md`](RELEASE_NOTES.md).
 
-## Unreleased
+## 1.1.1 — 2026-12-15
 
 ### Added
 
@@ -26,6 +26,12 @@ release tags. Detailed upgrade notes are in [`RELEASE_NOTES.md`](RELEASE_NOTES.m
 - Downloads that cannot reach YouTube's video CDN now stop after bounded network
   retries and show an actionable connection error instead of waiting through yt-dlp's
   long default retry loop.
+
+### Verification
+
+- 352 tests passing at the release commit.
+- `ruff format --check`, `ruff check`, and strict `mypy` pass.
+- Release artifacts rebuilt: `fetchy-1.1.1.sh`, `fetchy-1.1.1-linux.zip`.
 
 ## 1.1.0 — 2026-12-09
 

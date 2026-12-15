@@ -160,14 +160,14 @@ git status --short
 Do not rewrite existing tags or force-push. If a release is wrong, publish a new patch
 release and document the correction.
 
-## 7. Current artifact checksums (v1.1.0)
+## 7. Current artifact checksums (v1.1.1)
 
 ```text
-release/fetchy-1.1.0.sh
-7147995a842f7939bff441abfa90ab21f3b624e8aa6473d61f5eb355a1c2a40b
+release/fetchy-1.1.1.sh
+52fea468ab2c40d0a86244e620e961ee8d45c232e987f7d7c24b34842caf50d2
 
-release/fetchy-1.1.0-linux.zip
-6bbe8ad80893b2eb7ad45b80dbc40970f14154900d4b58914ca6bb528b4d7099
+release/fetchy-1.1.1-linux.zip
+2f044b810221590bc6c1d7e5582eee31fcab01f11725a8214edd79c83b1ea2e0
 ```
 
 Checksums change whenever the installer is rebuilt. Always recompute them; do not copy

@@ -264,7 +264,7 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` complete
 **Exit criteria:** common follow-up actions, history lookup, and configuration changes are available without editing files or leaving the keyboard.
 **Status:** complete; shipped in v1.1.0.
 
-## M18 — Source language menus (unreleased)
+## M18 — Source language menus
 
 - [x] Parse available audio languages and manual/automatic subtitle tracks from
   yt-dlp metadata.
@@ -281,7 +281,7 @@ Status legend: `[ ]` not started · `[~]` in progress · `[x]` complete
 
 **Exit criteria:** users can see and choose available audio and subtitle languages
 without knowing yt-dlp language codes.
-**Status:** complete in the working tree; not part of the v1.1.0 release artifacts.
+**Status:** complete; shipped in v1.1.1.
 
 ## Deferred ideas
 
