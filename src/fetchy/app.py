@@ -44,6 +44,14 @@ from fetchy.services.debug_log import DebugLog
 from fetchy.services.dependencies import detect_dependencies, ytdlp_supports_ejs
 from fetchy.services.i18n import Translator
 from fetchy.services.platform import AppPaths
+from fetchy.services.updater import (
+    StartupUpdateStatus,
+    UpdateCheck,
+    UpdateResult,
+    check_latest_versions,
+    is_newer_version,
+    update_ytdlp,
+)
 from fetchy.storage.database import Database
 from fetchy.storage.history_repository import HistoryRepository
 from fetchy.ui.bindings import localize_bindings
@@ -110,6 +118,10 @@ class FetchyApp(App[None]):
             self.debug_log.fetchy.warning("configuration: %s", warning)
         self.dependency_report: DependencyReport | None = None
         self._dependency_lock = asyncio.Lock()
+        self.latest_versions: UpdateCheck | None = None
+        self.update_status = StartupUpdateStatus()
+        self.fetchy_update_state: str | None = None
+        self.fetchy_updated_version: str | None = None
         self.history_repository = HistoryRepository(Database(self.paths.history_db))
         self.task_manager = TaskManager(
             max_concurrent=self.settings.max_concurrent_downloads,
@@ -129,6 +141,91 @@ class FetchyApp(App[None]):
         self.push_screen("dashboard")
         self.run_worker(
             self.ensure_dependency_report(), group="dependency-check", exit_on_error=False
+        )
+        self.run_worker(self._startup_updates(), group="startup-updates", exit_on_error=False)
+
+    def _set_update_status(
+        self,
+        status: StartupUpdateStatus,
+        *,
+        report: DependencyReport | None = None,
+    ) -> None:
+        self.update_status = status
+        for screen in self.screen_stack:
+            if isinstance(screen, DashboardScreen):
+                screen.show_update_status(status, report=report)
+
+    def _notify_latest_versions(self, check: UpdateCheck, report: DependencyReport) -> None:
+        self.latest_versions = check
+        for screen in self.screen_stack:
+            if isinstance(screen, AboutScreen):
+                screen.apply_update_check(check, report)
+
+    async def _startup_updates(self) -> None:
+        """Check tool/app updates and fetch a newer yt-dlp at startup."""
+        report = await self.ensure_dependency_report()
+        current = report.yt_dlp.version if report.yt_dlp.available else None
+        self._set_update_status(
+            StartupUpdateStatus(phase="checking", yt_dlp_current=current, yt_dlp_previous=current)
+        )
+        try:
+            check = await check_latest_versions(yt_dlp_available=report.yt_dlp.available)
+        except Exception as exc:
+            self.debug_log.fetchy.warning("startup update check failed: %s", exc)
+            check = UpdateCheck(fetchy_error=str(exc), yt_dlp_error=str(exc))
+        if check.fetchy_error:
+            self.debug_log.fetchy.warning("Fetchy update check failed: %s", check.fetchy_error)
+        if check.yt_dlp_error:
+            self.debug_log.yt_dlp.warning("yt-dlp update check failed: %s", check.yt_dlp_error)
+
+        update_available = (
+            report.yt_dlp.available
+            and report.yt_dlp.path is not None
+            and current is not None
+            and check.yt_dlp_latest is not None
+            and is_newer_version(check.yt_dlp_latest, current)
+        )
+        if not update_available:
+            self._notify_latest_versions(check, report)
+            self._set_update_status(
+                StartupUpdateStatus(
+                    phase="done",
+                    check=check,
+                    yt_dlp_current=current,
+                    yt_dlp_previous=current,
+                ),
+                report=report,
+            )
+            return
+
+        self._set_update_status(
+            StartupUpdateStatus(
+                phase="updating",
+                check=check,
+                yt_dlp_current=current,
+                yt_dlp_previous=current,
+            ),
+            report=report,
+        )
+        self.debug_log.fetchy.info("updating yt-dlp %s -> %s", current, check.yt_dlp_latest)
+        try:
+            result = await update_ytdlp(str(report.yt_dlp.path))
+        except Exception as exc:
+            result = UpdateResult(1, "yt-dlp could not be updated.", str(exc))
+        self.debug_log.yt_dlp.info(
+            "yt-dlp startup update result: %s | %s", result.summary, result.detail[-1000:]
+        )
+        refreshed = await self.refresh_dependency_report()
+        self._notify_latest_versions(check, refreshed)
+        self._set_update_status(
+            StartupUpdateStatus(
+                phase="done",
+                check=check,
+                yt_dlp_current=refreshed.yt_dlp.version,
+                yt_dlp_previous=current,
+                yt_dlp_result=result,
+            ),
+            report=refreshed,
         )
 
     async def ensure_dependency_report(self) -> DependencyReport:

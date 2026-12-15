@@ -3,12 +3,37 @@
 All notable changes are recorded here. Version dates are the commit dates of the
 release tags. Detailed upgrade notes are in [`RELEASE_NOTES.md`](RELEASE_NOTES.md).
 
-## Unreleased
+## 1.1.3 — 2026-12-16
+
+### Added
+
+- Fetchy checks for new Fetchy and yt-dlp releases in the background at startup and
+  shows the result on the Dashboard.
+- When a newer yt-dlp is available, Fetchy automatically fetches the update using
+  `pipx upgrade yt-dlp` for pipx-managed installations or `yt-dlp --update` otherwise,
+  refreshing the dependency report and showing the version change or error on the
+  Dashboard.
+- **Update Fetchy** on the About screen downloads the latest release installer from
+  GitHub after confirmation and runs its update command; a restart notice appears
+  afterwards.
+- About now checks both Fetchy and yt-dlp releases, with separate **Update Fetchy** and
+  **Update yt-dlp** actions.
+- Licensed Fetchy under the GNU General Public License v3.0 only (`GPL-3.0-only`) and
+  added the full `LICENSE` text and package metadata.
 
 ### Changed
 
-- Licensed Fetchy under the GNU General Public License v3.0 only (`GPL-3.0-only`) and
-  added the full `LICENSE` text and package metadata.
+- About displays Fetchy update availability and restarts guidance using the shared
+  startup check result instead of fetching only when the button is pressed.
+- Release artifacts now include the license in the package wheel metadata and files.
+- English and Russian UI strings cover update checks, startup update progress, and
+  self-update confirmations.
+
+### Verification
+
+- 364 tests passing at the release commit.
+- `ruff format --check`, `ruff check`, and strict `mypy` pass.
+- Release artifacts rebuilt: `fetchy-1.1.3.sh`, `fetchy-1.1.3-linux.zip`.
 
 ## 1.1.2 — 2026-12-16
 

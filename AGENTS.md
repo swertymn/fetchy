@@ -64,7 +64,7 @@ Do not silently change product scope, architecture, configuration formats, or us
 - Capture stdout and stderr without allowing unbounded memory growth. Preserve useful error details for the user and logs.
 - Handle cancellation, timeouts, missing executables, non-zero exit codes, and interrupted processes.
 - Never delete or overwrite existing user files without an explicit, understandable policy.
-- Do not automatically update yt-dlp or ffmpeg without user consent. Provide version detection and clear guidance instead.
+- Do not automatically update ffmpeg, system packages, or system JavaScript runtimes without user consent. At startup Fetchy may check releases and automatically fetch a newer yt-dlp as documented in `PROJECT.md`; Fetchy self-update requires explicit confirmation.
 
 ## Product and UX rules
 

@@ -105,6 +105,12 @@ EmptyState {
     color: $text-muted;
 }
 
+.update-notice {
+    height: auto;
+    padding-top: 1;
+    color: $text-muted;
+}
+
 #url-form {
     height: auto;
     width: 100%;

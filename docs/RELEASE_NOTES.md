@@ -1,34 +1,33 @@
-# Fetchy 1.1.2 — Release Notes
+# Fetchy 1.1.3 — Release Notes
 
 Fetchy is a keyboard-first terminal UI for YouTube downloads through the installed
-`yt-dlp` and `ffmpeg` executables. Version 1.1.2 fixes tool installation and updates so
-a fresh system works out of the box: `yt-dlp` is installed and updated through **pipx**,
-and **Deno** is installed automatically when no JavaScript runtime is present.
+`yt-dlp` and `ffmpeg` executables. Version 1.1.3 adds in-app updates and includes the
+GPL-3.0-only license in the application package.
 
 ## Highlights
 
-- **pipx-based yt-dlp:** the release installer installs `yt-dlp` into its own pipx
-  environment and detects existing pipx installations. It no longer installs a distro
-  `yt-dlp` package that cannot update itself.
-- **Working yt-dlp update:** on the About screen, **Update yt-dlp** runs
-  `pipx upgrade yt-dlp` when the resolved executable is managed by pipx, and falls
-  back to `yt-dlp --update` for other installations.
-- **Automatic Deno installation:** when no supported JavaScript runtime is found, the
-  installer tries the distribution package and, if needed, downloads the official Deno
-  binary for x86_64 or aarch64 Linux into `~/.local/bin/deno`. No manual Deno setup is
-  required for a normal install.
-- **Better PATH handling:** the installer prepends `~/.local/bin` for its own checks
-  and continues to add it to POSIX shells, bash, zsh, and fish, so pipx's `yt-dlp` and
-  the Deno fallback are available after installation.
+- **Startup update check and automatic yt-dlp update:** when Fetchy launches, it checks
+  the latest Fetchy and yt-dlp releases in the background. If a newer yt-dlp is
+  available, Fetchy fetches it automatically — with `pipx upgrade yt-dlp` for
+  pipx-managed installations or `yt-dlp --update` otherwise — and shows the progress,
+  version change, or error on the Dashboard.
+- **Fetchy self-update:** the About screen now has a **Fetchy maintenance** section with
+  **Update Fetchy**. After confirmation it downloads the latest release installer from
+  GitHub and runs its update command. Restart Fetchy after the update; the new version
+  is active on the next launch.
+- **Shared update checks on About:** **Check for updates** checks both Fetchy and
+  yt-dlp, and About shows the available versions and update buttons for each.
+- **GPL-3.0-only license:** the repository now contains the full `LICENSE` text, the
+  package metadata declares `GPL-3.0-only`, and the wheel includes the license file and
+  metadata.
 
-Also included from 1.1.1:
+Also included from 1.1.2:
 
-- Source-driven audio-language and subtitle menus, including automatic captions.
-- Fixed audio-language track selection for video and audio downloads.
-- Bounded network retries with an actionable connection error when YouTube's video
-  CDN is unreachable.
-- Per-download subtitle choices in history options JSON v6, with older snapshots
-  decoded safely.
+- `yt-dlp` is installed and upgraded through **pipx**; About uses `pipx upgrade yt-dlp`
+  when pipx manages yt-dlp.
+- The installer installs **Deno** automatically when no JavaScript runtime is present,
+  using the distro package or the official Linux binary in `~/.local/bin/deno`.
+- Better `~/.local/bin` PATH handling for installer checks and user shells.
 
 Existing features include local FFmpeg tools, download trimming, playlists, queue
 management, history search/CSV export, Settings, keyboard help, English/Russian
@@ -47,7 +46,10 @@ interfaces, ten themes, and the self-contained Linux installer.
 - A terminal of at least 50 x 12 for the normal layout
 
 Dependencies are not bundled. The installer can install missing system packages, pipx,
-yt-dlp, and Deno after consent; Fetchy itself never updates tools silently.
+yt-dlp, and Deno after consent. At startup Fetchy updates yt-dlp automatically and
+shows the result on the Dashboard; Fetchy itself is updated manually from About after
+confirmation. Fetchy never updates ffmpeg, system packages, or system JavaScript
+runtimes automatically.
 
 ## Known limitations
 
@@ -67,6 +69,8 @@ yt-dlp, and Deno after consent; Fetchy itself never updates tools silently.
   enables remote EJS scripts automatically when supported but does not bypass YouTube
   checks. Some networks block YouTube's video CDN; Fetchy reports that error instead
   of hanging.
+- Fetchy self-update relies on GitHub HTTPS and the installer's embedded wheel checksum;
+  there is no separate code-signing scheme.
 - The installer's clean-system behavior has dry-run coverage in the test suite, but
   should still be verified manually on real distribution hosts.
 - Python 3.12+ is required. Linux Mint 21 and other older Debian/Ubuntu releases that
@@ -76,17 +80,16 @@ yt-dlp, and Deno after consent; Fetchy itself never updates tools silently.
 
 ## Upgrade notes
 
-- Update with `./fetchy-1.1.2.sh update` (or install normally). Existing settings,
-  history, and downloaded media are preserved.
-- Existing pipx-managed `yt-dlp` installations are kept. Systems with a distro
-  `yt-dlp` and no pipx installation get a pipx-managed `yt-dlp` after the next install
-  or update.
-- If you installed yt-dlp with pipx, **Update yt-dlp** on About now uses
-  `pipx upgrade yt-dlp`.
+- Update with `./fetchy-1.1.3.sh update` (or install normally), or use **Update Fetchy**
+  on the About screen. Existing settings, history, and downloaded media are preserved.
+- After **Update Fetchy** succeeds, restart Fetchy to load the new version.
+- At each launch Fetchy checks for newer Fetchy and yt-dlp releases and shows the result
+  on the Dashboard; a newer yt-dlp is fetched automatically.
+- Fetchy is licensed under GNU GPL v3.0 only (`GPL-3.0-only`).
 - Existing TOML configuration remains version 1. History databases at schema version 1
   are migrated automatically to version 2. Option snapshots at versions 1–5 decode
   with automatic subtitles disabled and no trim section when absent; new snapshots use
   JSON version 6.
 - If a previous installer created `~/.local/share/fetchy/venv` without `pip`, run the
-  1.1.2 installer again. It detects the broken environment and recreates it.
+  1.1.3 installer again. It detects the broken environment and recreates it.
 - Language defaults to `auto`; set `interface.language` to `en` or `ru` to override.

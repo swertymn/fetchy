@@ -1,8 +1,8 @@
-Fetchy 1.1.2 — установка на Linux
+Fetchy 1.1.3 — установка на Linux
 =================================
 
 В архиве:
-  fetchy-1.1.2.sh  — единый установщик со встроенной программой Fetchy
+  fetchy-1.1.3.sh  — единый установщик со встроенной программой Fetchy
   README.txt       — эта инструкция
 
 Поддерживаются Arch Linux, Debian/Ubuntu/Linux Mint, Fedora, openSUSE и Alpine.
@@ -18,12 +18,12 @@ Python-зависимости Fetchy скачиваются при устано�
 
 1. Распакуйте архив:
 
-       unzip fetchy-1.1.2-linux.zip
+       unzip fetchy-1.1.3-linux.zip
 
 2. Сделайте установщик исполняемым и запустите меню:
 
-       chmod +x fetchy-1.1.2.sh
-       ./fetchy-1.1.2.sh
+       chmod +x fetchy-1.1.3.sh
+       ./fetchy-1.1.3.sh
 
 3. Выберите «Install». После завершения откройте новый терминал и запустите:
 
@@ -33,7 +33,7 @@ Python-зависимости Fetchy скачиваются при устано�
 Установка одной командой
 ------------------------
 
-       ./fetchy-1.1.2.sh install --yes
+       ./fetchy-1.1.3.sh install --yes
 
 Флаг --yes разрешает установку недостающих системных пакетов без вопроса.
 
@@ -41,15 +41,20 @@ Python-зависимости Fetchy скачиваются при устано�
 Другие команды
 --------------
 
-       ./fetchy-1.1.2.sh update
-       ./fetchy-1.1.2.sh status
-       ./fetchy-1.1.2.sh uninstall
-       ./fetchy-1.1.2.sh uninstall --purge
-       ./fetchy-1.1.2.sh --dry-run install --yes
+       ./fetchy-1.1.3.sh update
+       ./fetchy-1.1.3.sh status
+       ./fetchy-1.1.3.sh uninstall
+       ./fetchy-1.1.3.sh uninstall --purge
+       ./fetchy-1.1.3.sh --dry-run install --yes
 
 --dry-run показывает действия без изменений в системе.
 --purge при удалении также очищает настройки, историю и кэш.
 Скачанные медиафайлы удалитель никогда не трогает.
+
+При запуске Fetchy сам проверяет обновления Fetchy и yt-dlp и показывает результат
+на главном экране; свежий yt-dlp подтягивается автоматически. Обновить саму Fetchy
+можно на экране «О программе» кнопкой «Обновить Fetchy» (после подтверждения и с
+перезапуском) или командой update выше. Лицензия: GPL-3.0-only.
 
 
 YouTube и JavaScript
@@ -96,7 +101,7 @@ EJS-скрипты для решения JS-задач YouTube. Для этог�
 вручную, удалите окружение и запустите установку снова:
 
        rm -rf ~/.local/share/fetchy/venv
-       ./fetchy-1.1.2.sh install
+       ./fetchy-1.1.3.sh install
 
 Нужен Python 3.12+. В Linux Mint 21 стоит Python 3.10 — используйте Mint 22.
 Проверить версию: python3 --version
@@ -117,4 +122,4 @@ EJS-скрипты для решения JS-задач YouTube. Для этог�
 SHA-256 установщика
 -------------------
 
-c04ea5d3120657864e529959382a62f4e39e19c0ef735a61a51231addd58107a
+427ae49fca569536d439b27fe399481eec7d75038990ca7d24b1cf2cfbece58e

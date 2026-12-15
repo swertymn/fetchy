@@ -1,7 +1,7 @@
 # Fetchy — Product and Technical Specification
 
 **Document status:** Original implementation specification. It is a design target, not
-a claim that every item shipped. The implemented state at v1.1.2 is documented in
+a claim that every item shipped. The implemented state at v1.1.3 is documented in
 [`README.md`](../README.md), [`ARCHITECTURE.md`](ARCHITECTURE.md),
 [`DATA_MODEL.md`](DATA_MODEL.md), and [`INDEX.md`](INDEX.md).
 **Product:** Fetchy

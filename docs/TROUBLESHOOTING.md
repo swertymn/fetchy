@@ -1,10 +1,13 @@
 # Fetchy — Troubleshooting
 
-Fetchy never installs, updates, or replaces external tools silently. The guided
-installer can install missing system packages, `yt-dlp` through **pipx**, and Deno after
-your consent. The About screen can update yt-dlp after confirmation — using `pipx
-upgrade yt-dlp` when pipx manages it, otherwise `yt-dlp --update`. Other fixes
-involving `ffmpeg` or system packages must be applied by you.
+The guided installer can install missing system packages, `yt-dlp` through **pipx**,
+and Deno after your consent. At startup Fetchy checks for newer Fetchy and yt-dlp
+releases and automatically fetches a newer yt-dlp using `pipx upgrade yt-dlp` when pipx
+manages it, otherwise `yt-dlp --update`; the result is shown on the Dashboard. The About
+screen offers **Check for updates**, **Update yt-dlp**, and **Update Fetchy** (downloads
+the latest release installer after confirmation; restart Fetchy afterwards). Other
+fixes involving `ffmpeg`, system packages, or system JavaScript runtimes must be applied
+by you.
 
 ## Where to look first
 
@@ -35,9 +38,9 @@ YouTube's JavaScript challenge could not be solved by yt-dlp. For YouTube you ne
 Fetchy automatically passes `--remote-components ejs:github` when the detected yt-dlp
 supports it, so the matching EJS challenge scripts are fetched into yt-dlp's cache.
 If GitHub is unavailable, install the matching `yt-dlp-ejs` package into the same
-environment as yt-dlp instead. Use **Check for updates** and **Update yt-dlp** on the
-About screen if the version is too old. Fetchy intentionally does not bypass these
-checks and never updates yt-dlp automatically.
+environment as yt-dlp instead. Fetchy normally fetches a newer yt-dlp at startup; if
+the network was unavailable, use **Check for updates** and **Update yt-dlp** on the
+About screen. Fetchy intentionally does not bypass these checks.
 
 Install Deno:
 
@@ -184,7 +187,7 @@ If you prefer to repair manually:
 
 ```bash
 rm -rf ~/.local/share/fetchy/venv
-./fetchy-1.1.2.sh install
+./fetchy-1.1.3.sh install
 ```
 
 Fetchy requires Python **3.12 or newer**. Linux Mint 21 ships Python 3.10 and is not

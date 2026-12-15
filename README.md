@@ -9,7 +9,7 @@
 [![Release](https://img.shields.io/github/v/release/swertymn/fetchy?style=flat-square&label=release&color=7c5cff)](https://github.com/swertymn/fetchy/releases)
 [![CI](https://github.com/swertymn/fetchy/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/swertymn/fetchy/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.12%2B-3776ab?style=flat-square)
-![Tests](https://img.shields.io/badge/tests-357%20passing-2ea043?style=flat-square)
+![Tests](https://img.shields.io/badge/tests-364%20passing-2ea043?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-Linux-6e7681?style=flat-square)
 [![License](https://img.shields.io/badge/license-GPL--3.0-blue?style=flat-square)](LICENSE)
 
@@ -37,6 +37,9 @@ Fetchy is an interface and task manager around yt-dlp; it does not download medi
   process batches with a live output preview and collision protection.
 - **Download queue** — concurrency limit, cancel/retry, reorder, truthful progress,
   history search, CSV export, and clipboard actions.
+- **Updates** — at startup Fetchy checks available updates, automatically fetches a
+  newer `yt-dlp`, and shows the result on the Dashboard. The About screen can update
+  yt-dlp and Fetchy itself (self-update downloads the latest release installer).
 - **Configuration** — English and Russian interface, ten themes, filename builder,
   cookies, custom tool paths, and XDG-compliant config/history.
 
@@ -99,12 +102,12 @@ If you downloaded the release archive or cloned the repository, run the versione
 script directly:
 
 ```bash
-./release/fetchy-1.1.2.sh                 # interactive menu
-./release/fetchy-1.1.2.sh install --yes   # install dependencies without prompting
-./release/fetchy-1.1.2.sh update          # update Fetchy to this embedded version
-./release/fetchy-1.1.2.sh status          # show installed version and paths
-./release/fetchy-1.1.2.sh uninstall       # remove the app, launcher, and desktop entry
-./release/fetchy-1.1.2.sh uninstall --purge  # also remove settings, history, cache
+./release/fetchy-1.1.3.sh                 # interactive menu
+./release/fetchy-1.1.3.sh install --yes   # install dependencies without prompting
+./release/fetchy-1.1.3.sh update          # update Fetchy to this embedded version
+./release/fetchy-1.1.3.sh status          # show installed version and paths
+./release/fetchy-1.1.3.sh uninstall       # remove the app, launcher, and desktop entry
+./release/fetchy-1.1.3.sh uninstall --purge  # also remove settings, history, cache
 ```
 
 Use `--dry-run` with any command to preview changes. For development from a source
@@ -131,11 +134,12 @@ or the JavaScript runtime.
 
 ## Status
 
-Fetchy is at **1.1.2**, with the complete MVP plus milestones **M9–M19**: interface
+Fetchy is at **1.1.3**, with the complete MVP plus milestones **M9–M20**: interface
 language and themes, filename builder, real format selection, source-driven audio and
 subtitle language menus (including automatic captions), playlist item selection,
-richer download/history cards, an active-download bar, yt-dlp update checking, the
-self-contained Linux installer, local FFmpeg tools, trimming, and workflow polish.
+richer download/history cards, an active-download bar, automatic startup updates for
+yt-dlp, Fetchy self-update, the self-contained Linux installer, local FFmpeg tools,
+trimming, and workflow polish. Fetchy is licensed under **GPL-3.0-only**.
 
 See [ROADMAP.md](ROADMAP.md) for the implementation sequence,
 [docs/INDEX.md](docs/INDEX.md) for the full documentation map,
@@ -375,14 +379,20 @@ history and downloaded media untouched.
 
 Press `?` on any screen for the full keyboard shortcut reference.
 
-## yt-dlp maintenance
+## Updates and maintenance
 
-The About screen shows the installed yt-dlp version and offers **Check for updates**
-against the latest GitHub release. When a newer version is available, **Update yt-dlp**
-runs after confirmation: if yt-dlp is managed by **pipx**, Fetchy runs
-`pipx upgrade yt-dlp`; otherwise it runs yt-dlp's own update command. Fetchy never
-updates yt-dlp or ffmpeg automatically, and update errors are shown in the screen and
-Debug log.
+At startup Fetchy checks the latest Fetchy and yt-dlp releases in the background and
+shows the result on the Dashboard. When a newer yt-dlp is available, Fetchy fetches the
+update automatically: if yt-dlp is managed by **pipx**, it runs `pipx upgrade yt-dlp`;
+otherwise it runs yt-dlp's own update command. Progress, the installed version change,
+and errors appear on the Dashboard and in the Debug log.
+
+The About screen shows the installed versions and offers **Check for updates**,
+**Update yt-dlp**, and **Update Fetchy**. The yt-dlp button requires confirmation and
+refreshes the dependency report. **Update Fetchy** downloads the latest release installer
+from GitHub and runs its `update --yes` command after confirmation; restart Fetchy to
+use the new version. Fetchy never updates `ffmpeg`, system packages, or system
+JavaScript runtimes automatically — use your package manager for those.
 
 ## Configuration and diagnostics
 
@@ -392,8 +402,8 @@ used. Invalid values fall back safely and are reported in the app.
 
 The About screen shows detected `yt-dlp`, `ffmpeg`, and JavaScript-runtime versions,
 executable paths, configuration path, data/cache directories, and the log location. It
-also checks for yt-dlp updates and runs a manual update after confirmation. The
-Dashboard shows a compact dependency summary. See
+also checks for Fetchy and yt-dlp updates and runs manual updates after confirmation.
+The Dashboard shows a compact dependency summary and the startup update notice. See
 [docs/CONFIGURATION.md](docs/CONFIGURATION.md) for the schema and validation rules and
 [docs/DATA_MODEL.md](docs/DATA_MODEL.md) for stored data and limits.
 

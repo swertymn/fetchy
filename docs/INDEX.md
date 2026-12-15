@@ -6,16 +6,16 @@ The application does not download media itself and does not bundle external tool
 
 ## Current snapshot
 
-- **Version:** 1.1.2
-- **Tag:** `v1.1.2`
+- **Version:** 1.1.3
+- **Tag:** `v1.1.3`
 - **Python:** 3.12 or newer
 - **TUI:** Textual 8.2–<9
 - **Storage:** TOML configuration and SQLite history
 - **Platform priority:** Linux; XDG paths are used by default
 - **License:** GPL-3.0-only (`LICENSE`)
-- **Tests:** 357 collected tests (352 at v1.1.1, 344 at v1.1.0, 239 at v1.0.3), offline by default
-- **Release artifacts:** `release/fetchy-1.1.2.sh` and
-  `release/fetchy-1.1.2-linux.zip`
+- **Tests:** 364 collected tests (357 at v1.1.2, 352 at v1.1.1, 344 at v1.1.0, 239 at v1.0.3), offline by default
+- **Release artifacts:** `release/fetchy-1.1.3.sh` and
+  `release/fetchy-1.1.3-linux.zip`
 
 ## Source-of-truth order
 
@@ -57,7 +57,7 @@ When documents disagree, use this order:
 | [`docs/TROUBLESHOOTING.md`](TROUBLESHOOTING.md) | User-facing recovery steps for common failures |
 | [`docs/RELEASE_NOTES.md`](RELEASE_NOTES.md) | What changed in the current release |
 | [`docs/CHANGELOG.md`](CHANGELOG.md) | Version-by-version history |
-| [`ROADMAP.md`](../ROADMAP.md) | M0–M19 implementation record and deferred ideas |
+| [`ROADMAP.md`](../ROADMAP.md) | M0–M20 implementation record and deferred ideas |
 | [`docs/UPDATE.md`](UPDATE.md) | Post-MVP roadmap in Russian |
 | [`AGENTS.md`](../AGENTS.md) | Working rules for coding agents |
 
@@ -76,7 +76,7 @@ uv run python scripts/build_installer.py # rebuild the release installer
 
 ## Current limitations
 
-These are intentional limits of 1.1.2, not accidental omissions:
+These are intentional limits of 1.1.3, not accidental omissions:
 
 - The product is focused on YouTube, although URL validation accepts any HTTP(S) URL
   and `yt-dlp` decides whether it is supported.
@@ -107,7 +107,10 @@ These are intentional limits of 1.1.2, not accidental omissions:
   changes apply immediately; language changes are practical after a restart.
 - The installer has dry-run and release-payload tests, but clean-system installation
   on every distribution still needs manual verification.
-- There is no CI configuration and no coverage threshold in the repository.
+- CI runs formatting, linting, type checking, and tests on pushes and pull requests;
+  there is no coverage threshold in the repository.
+- Only `yt-dlp` is updated automatically at startup; `ffmpeg`, system packages, and
+  system JavaScript runtimes are managed by the user's package manager.
 
 ## Documentation maintenance
 

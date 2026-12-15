@@ -297,6 +297,22 @@ without knowing yt-dlp language codes.
 manual commands, and yt-dlp updates work for pipx installations.
 **Status:** complete; shipped in v1.1.2.
 
+## M20 — In-app self-update and startup tool updates
+
+- [x] Check Fetchy and yt-dlp releases at startup in background workers.
+- [x] Automatically fetch a newer yt-dlp at startup (pipx-aware) and show progress,
+  result, and errors on the Dashboard.
+- [x] Add a confirmed **Update Fetchy** action on About that downloads the latest
+  release installer and runs its update command.
+- [x] Show Fetchy update availability on the Dashboard and About; show a restart notice
+  after a successful self-update.
+- [x] Cover updater release checks, self-update flow, startup update status, and UI
+  notices with offline tests.
+
+**Exit criteria:** users see update status at startup, yt-dlp updates itself on launch,
+and Fetchy can update itself from About with a restart notice.
+**Status:** complete; shipped in v1.1.3.
+
 ## Deferred ideas
 
 - Non-YouTube sources.
@@ -307,4 +323,3 @@ manual commands, and yt-dlp updates work for pipx installations.
 - Plugin system.
 - GUI frontend.
 - Bundled yt-dlp/ffmpeg.
-- Automatic yt-dlp updates.

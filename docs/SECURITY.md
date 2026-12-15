@@ -1,6 +1,6 @@
 # Fetchy — Security and Privacy
 
-**Scope:** security boundaries and privacy behavior implemented at v1.1.2. This is not a
+**Scope:** security boundaries and privacy behavior implemented at v1.1.3. This is not a
 formal audit or a sandbox guarantee. Fetchy is a local desktop TUI that orchestrates
 external tools with the user's privileges.
 
@@ -133,8 +133,12 @@ Logs remain local; Fetchy does not upload them.
 
 Fetchy itself contacts:
 
-- GitHub's `repos/yt-dlp/yt-dlp/releases/latest` API, only when the user presses
-  **Check for updates**.
+- GitHub's `repos/yt-dlp/yt-dlp/releases/latest` and
+  `repos/swertymn/fetchy/releases/latest` APIs at startup and when the user presses
+  **Check for updates**;
+- `github.com/swertymn/fetchy/releases/latest/download/fetchy.sh` only when the user
+  confirms **Update Fetchy** on the About screen;
+- `pipx upgrade yt-dlp` or `yt-dlp --update` when a newer yt-dlp is fetched.
 
 yt-dlp contacts YouTube and may contact GitHub to fetch remote EJS components when
 `--remote-components ejs:github` is enabled. Fetchy enables that flag only when a
@@ -147,12 +151,19 @@ does not provide a separate toggle.
 
 Fetchy has no telemetry, analytics, crash reporting, or cloud sync.
 
-## 8. yt-dlp updates
+## 8. Tool and application updates
 
-- About checks the latest release only on request.
-- The update button requires confirmation and runs the configured executable's
-  `--update` command.
-- Fetchy does not update yt-dlp, ffmpeg, or the JS runtime automatically.
+- Startup checks Fetchy and yt-dlp releases in the background.
+- A newer yt-dlp is fetched automatically using `pipx upgrade yt-dlp` for pipx-managed
+  installations or the configured executable's `--update` command otherwise. The
+  Dashboard shows the result.
+- About can update yt-dlp after confirmation as well.
+- Fetchy self-update requires confirmation, downloads the release installer over HTTPS
+  into a private temporary directory, limits its size, checks the shell-script header,
+  and runs `sh fetchy.sh update --yes`; the installer verifies its embedded wheel by
+  SHA-256 before installing.
+- Fetchy does not update ffmpeg, system packages, or system JavaScript runtimes
+  automatically.
 - Update output is logged with redaction but may contain paths and versions.
 
 ## 9. Installer privileges

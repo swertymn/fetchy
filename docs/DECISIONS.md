@@ -274,3 +274,34 @@ without turning Fetchy into a file manager or cloud service.
 - CSV files may contain paths and URLs and inherit filesystem permissions.
 - The help modal does not change navigation state.
 - No history schema change is required for export or clipboard actions.
+
+## ADR-016 — Startup tool updates and confirmed Fetchy self-update
+
+**Context:** Users should not have to remember to update yt-dlp or Fetchy manually, but
+updating system tools or replacing the application without consent would be unsafe. The
+app is installed from a self-contained release installer, so self-update can reuse that
+installer instead of adding a second packaging path.
+
+**Decision:**
+
+- At startup, check GitHub `releases/latest` for Fetchy and yt-dlp in background workers
+  and display the result on the Dashboard.
+- When a newer yt-dlp is found, update it automatically using `pipx upgrade yt-dlp`
+  for pipx-managed executables or `yt-dlp --update` otherwise, then refresh the
+  dependency report and show the old/new versions or failure on the Dashboard.
+- Fetchy self-update runs only from About after confirmation, downloads the stable
+  `fetchy.sh` release installer over HTTPS into a private temporary directory, checks
+  the header and size limit, and runs `sh fetchy.sh update --yes` with captured output.
+  The user restarts Fetchy after success.
+- Never auto-update ffmpeg, system packages, or system JavaScript runtimes.
+
+**Consequences:**
+
+- Each launch makes two small GitHub API requests; failures are non-blocking and shown
+  quietly on the Dashboard / Debug log.
+- A yt-dlp update at startup may take several seconds on a slow network; the UI stays
+  responsive and shows “Updating yt-dlp…” on the Dashboard.
+- Self-update relies on GitHub HTTPS and the same installer payload checksum used for
+  manual updates; there is no separate code-signing scheme.
+- The running process keeps the old Python modules until restart, so About displays a
+  restart notice after self-update.

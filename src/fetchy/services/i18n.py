@@ -209,6 +209,35 @@ _RU: dict[str, str] = {
         "Проверяем yt-dlp, ffmpeg и JavaScript-рантайм..."
     ),
     "Configuration warning: {problem}": "Предупреждение конфигурации: {problem}",
+    "Checking for updates...": "Проверяем обновления...",
+    "Fetchy maintenance": "Обслуживание Fetchy",
+    "Update Fetchy": "Обновить Fetchy",
+    "Update Fetchy?": "Обновить Fetchy?",
+    "Fetchy will download the latest release installer from GitHub and update the installed application. Restart Fetchy after the update.": (
+        "Fetchy скачает установщик последнего релиза с GitHub и обновит установленную "
+        "программу. После обновления перезапустите Fetchy."
+    ),
+    "Fetchy is up to date ({version}).": "Fetchy актуален ({version}).",
+    "Could not check for Fetchy updates: {error}": (
+        "Не удалось проверить обновления Fetchy: {error}"
+    ),
+    "Updating Fetchy...": "Обновляем Fetchy...",
+    "Fetchy was updated. Restart Fetchy to use the new version.": (
+        "Fetchy обновлён. Перезапустите Fetchy, чтобы использовать новую версию."
+    ),
+    "Fetchy {version} was installed. Restart Fetchy to use it.": (
+        "Установлена версия Fetchy {version}. Перезапустите Fetchy, чтобы её использовать."
+    ),
+    "Fetchy could not be updated: {summary}": ("Не удалось обновить Fetchy: {summary}"),
+    "Updating yt-dlp {current} → {latest}...": ("Обновляем yt-dlp {current} → {latest}..."),
+    "yt-dlp updated: {old} → {new}.": "yt-dlp обновлён: {old} → {new}.",
+    "yt-dlp update failed: {summary}": "Не удалось обновить yt-dlp: {summary}",
+    "yt-dlp update check failed.": "Не удалось проверить обновления yt-dlp.",
+    "Fetchy update available: {current} → {latest} — open About (5).": (
+        "Доступно обновление Fetchy: {current} → {latest} — откройте «О программе» (5)."
+    ),
+    "Fetchy update check failed.": "Не удалось проверить обновления Fetchy.",
+    "Update check failed.": "Не удалось проверить обновления.",
     "yt-dlp maintenance": "Обслуживание yt-dlp",
     "Check for updates": "Проверить обновления",
     "Update yt-dlp": "Обновить yt-dlp",

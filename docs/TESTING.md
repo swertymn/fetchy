@@ -1,9 +1,9 @@
 # Fetchy — Testing Guide
 
 Fetchy uses `pytest` with `pytest-asyncio` in auto mode. The default suite is offline,
-deterministic, and does not require a real YouTube download. The v1.1.2 release
-collects **357 tests**; the v1.1.1 release collected 352, the v1.1.0 release collected
-344, and the v1.0.3 release commit collected 239.
+deterministic, and does not require a real YouTube download. The v1.1.3 release
+collects **364 tests**; the v1.1.2 release collected 357, the v1.1.1 release collected
+352, the v1.1.0 release collected 344, and the v1.0.3 release commit collected 239.
 
 ## 1. Commands
 
@@ -25,7 +25,8 @@ uv run ruff check .
 uv run mypy
 ```
 
-There is no coverage requirement or CI workflow. The suite is the local gate.
+CI runs formatting, linting, type checking, and tests on pushes and pull requests;
+there is no coverage threshold. The local suite is still the main gate.
 
 ## 2. Test layers
 
@@ -79,7 +80,7 @@ collected count.
 | `tests/unit/test_debug_log.py` | Memory/file logging and redaction integration |
 | `tests/unit/test_redaction.py` | URL credentials, signed query parameters, auth headers |
 | `tests/unit/test_platform.py` | XDG paths and open-with handler |
-| `tests/unit/test_updater.py` | Version comparison, release fetch, update command results |
+| `tests/unit/test_updater.py` | Version comparison, release checks, pipx yt-dlp update, Fetchy self-update flow |
 | `tests/integration/test_process_runner.py` | Captured output, truncation, timeout, argument validation |
 | `tests/integration/test_downloader_processes.py` | Streaming progress, final path, failure output, cancellation |
 | `tests/integration/test_ffmpeg_processes.py` | Local ffmpeg progress, output creation, failure mapping, cancellation |

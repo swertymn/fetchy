@@ -1,6 +1,6 @@
 # Fetchy — Architecture
 
-**Status:** implemented architecture at v1.1.2, including the FFmpeg tools and language menus
+**Status:** implemented architecture at v1.1.3, including the FFmpeg tools and language menus
 **Scope:** how the running application is composed, how data moves between layers, and
 where future changes belong. Product intent lives in [`PROJECT.md`](../PROJECT.md);
 models and persistence are detailed in [`DATA_MODEL.md`](DATA_MODEL.md).
@@ -37,8 +37,10 @@ Fetchy is an orchestration and presentation layer around external executables:
   audio extraction.
 - Fetchy checks ffmpeg availability before starting download options or local jobs that
   need it.
-- The only outbound HTTP calls made by Fetchy itself are the optional yt-dlp release
-  check on About. Metadata and media traffic belongs to yt-dlp.
+- Fetchy's own outbound HTTP calls are the GitHub release checks for Fetchy and yt-dlp
+  (at startup and on About), the yt-dlp update command, and downloading the release
+  installer for a confirmed Fetchy self-update. Metadata and media traffic belongs to
+  yt-dlp.
 
 ## 2. Architectural rules
 
@@ -102,7 +104,7 @@ src/fetchy/
 │   ├── history_export.py   CSV export for terminal history records
 │   ├── i18n.py             English-keyed English/Russian translation
 │   ├── platform.py         XDG paths and open-with-system handler
-│   └── updater.py          GitHub release check and explicit yt-dlp update
+│   └── updater.py          GitHub release checks, startup yt-dlp update, Fetchy self-update
 └── ui/
     ├── themes.py           ten Textual themes
     ├── bindings.py         localized binding descriptions
@@ -139,7 +141,9 @@ src/fetchy/
 7. Creates `FFmpegManager` for local media jobs, updating the reactive
    `ffmpeg_jobs_snapshot` on every change. Jobs are in-memory only.
 8. Registers all themes and selects the configured theme, falling back to Fetchy Dark.
-9. On mount, pushes the Dashboard screen and starts a dependency-check worker.
+9. On mount, pushes the Dashboard screen, starts a dependency-check worker, and starts
+   the background startup update worker (release checks for Fetchy and yt-dlp, then an
+   automatic yt-dlp update when a newer version is available).
 
 Named screens are installed and cached by Textual. Switching tabs suspends the
 previous screen rather than discarding its state; this is why an inspected link remains
@@ -158,12 +162,18 @@ FetchyApp.start
        ├── ffmpeg -version
        └── first supported JS runtime --version
   → cache DependencyReport
-  → Dashboard/About render the report
+  → worker: check_latest_versions()
+       ├── GitHub API: Fetchy releases/latest
+       └── GitHub API: yt-dlp releases/latest
+  → if newer yt-dlp: update_ytdlp() + refresh DependencyReport
+  → Dashboard update notice, About update controls
 ```
 
 Detection is asynchronous and guarded by an `asyncio.Lock`. The report is cached for
 the session and can be refreshed after a yt-dlp update. A failed detector still produces
-a report with unavailable statuses instead of crashing the UI.
+a report with unavailable statuses instead of crashing the UI. Update checks and the
+startup yt-dlp update run in background workers; network errors are logged and shown as
+a compact notice without blocking the UI.
 
 ### 5.2 URL inspection
 
@@ -333,13 +343,23 @@ template, cookies, and tool paths. **Reset to defaults** populates the form with
 `default_settings()` after confirmation and saves normally; history and media are not
 touched.
 
-### 5.10 yt-dlp maintenance
+### 5.10 Updates and maintenance
 
-About runs an optional GitHub `releases/latest` check when requested. If a newer tag is
-reported, the user must confirm before the update runs. When the resolved yt-dlp
-executable lives in a pipx virtual environment, Fetchy runs `pipx upgrade yt-dlp`;
-otherwise it runs `yt-dlp --update`. After the update, the dependency report is
-refreshed. Fetchy never updates yt-dlp or ffmpeg silently.
+At startup, Fetchy checks the latest Fetchy and yt-dlp releases concurrently. The
+Dashboard displays the check result and, when yt-dlp is outdated, shows progress while
+Fetchy automatically runs the update. When the resolved yt-dlp executable lives in a
+pipx virtual environment, Fetchy runs `pipx upgrade yt-dlp`; otherwise it runs
+`yt-dlp --update`. After the update, the dependency report is refreshed and the
+Dashboard shows the old and new versions or the failure summary.
+
+About can run **Check for updates** again, and offers confirmed **Update yt-dlp** and
+**Update Fetchy** actions. Fetchy self-update downloads the stable `fetchy.sh` installer
+from the latest GitHub release into a temporary directory, verifies that it is a POSIX
+shell script of bounded size, and runs `sh fetchy.sh update --yes` through the process
+runner with captured output. The installed files are replaced by the installer; the
+running process keeps the old code until restart, so About shows a restart message.
+Fetchy never updates ffmpeg, system packages, or system JavaScript runtimes
+automatically.
 
 ### 5.11 Shutdown
 
@@ -544,12 +564,12 @@ Screen responsibilities:
 
 | Screen | Main widgets | Actions |
 |---|---|---|
-| Dashboard | URL input, Paste/Inspect, dependency summary, media summary, download setup, playlist selection | inspect, paste, back, start single/playlist |
+| Dashboard | URL input, Paste/Inspect, dependency summary, startup update notice, media summary, download setup, playlist selection | inspect, paste, back, start single/playlist |
 | Downloads | DataTable, details panel, progress bar, action buttons | open, copy path/URL, reorder queue, cancel, retry, delete, cancel all |
 | FFmpeg | operation sub-tabs, file picker and batch input list, output form, preview, job table | add files, remove/clear, start, cancel, retry, clear finished |
 | History | search/filter controls, summary stats, DataTable, details panel, export/copy actions | open, retry, copy path/URL, export CSV, clear history |
 | Settings | Select/Input controls, metadata toggles, filename builder | validate and atomically save, reset defaults |
-| About | version/paths, dependency report, update controls | re-check, check latest, update yt-dlp |
+| About | version/paths, dependency report, Fetchy and yt-dlp update controls | re-check, check latest, update yt-dlp, update Fetchy |
 | Debug | RichLog of in-memory entries | live log viewing |
 | Help | modal keyboard reference | close |
 

@@ -2,8 +2,8 @@
 
 **Source file:** `scripts/fetchy.sh`
 **Release builder:** `scripts/build_installer.py`
-**Current artifacts:** `release/fetchy-1.1.2.sh`,
-`release/fetchy-1.1.2-linux.zip`
+**Current artifacts:** `release/fetchy-1.1.3.sh`,
+`release/fetchy-1.1.3-linux.zip`
 
 The installer is a POSIX `sh` script with two roles:
 
@@ -113,7 +113,7 @@ On Debian, Ubuntu, and Linux Mint:
    automatically if no other JavaScript runtime is found.
 
 This addresses the common `No module named pip` failure where `venv` was created
-without `ensurepip`. Linux Mint 21 ships Python 3.10 and cannot run Fetchy 1.1.2; Mint
+without `ensurepip`. Linux Mint 21 ships Python 3.10 and cannot run Fetchy 1.1.3; Mint
 22 or a separate Python 3.12+ is required.
 
 ### Virtual-environment repair
@@ -176,8 +176,11 @@ files.
   Deno dependencies when needed), repairs the venv if needed, installs the embedded
   wheel with `--force-reinstall`, refreshes the launcher, desktop entry, and PATH block.
 - Configuration, history, cache, and media are preserved.
-- Updating `yt-dlp` itself from the About screen uses `pipx upgrade yt-dlp` when pipx
-  manages the executable.
+- Updating `yt-dlp` itself uses `pipx upgrade yt-dlp` when pipx manages the executable;
+  this happens automatically at startup and is available manually from About.
+- **Update Fetchy** on About downloads the latest release `fetchy.sh` installer from
+  GitHub over HTTPS and runs `sh fetchy.sh update --yes`, then asks the user to restart
+  Fetchy. It uses the same installer update flow described above.
 
 ### Status
 
@@ -220,8 +223,8 @@ __FETCHY_PAYLOAD_BELOW__
 Generated variables in the script header:
 
 ```sh
-FETCHY_VERSION="1.1.2"
-FETCHY_EMBEDDED_VERSION="1.1.2"
+FETCHY_VERSION="1.1.3"
+FETCHY_EMBEDDED_VERSION="1.1.3"
 FETCHY_PAYLOAD_SHA256="<sha256 of the wheel bytes>"
 ```
 
@@ -258,22 +261,22 @@ Do not edit generated release scripts by hand.
 The Linux archive contains only:
 
 ```text
-fetchy-1.1.2.sh
+fetchy-1.1.3.sh
 README.txt
 ```
 
 Create it with:
 
 ```bash
-zip -j release/fetchy-1.1.2-linux.zip \
-    release/fetchy-1.1.2.sh release/README.txt
+zip -j release/fetchy-1.1.3-linux.zip \
+    release/fetchy-1.1.3.sh release/README.txt
 ```
 
 Current checksums:
 
 ```text
-installer: c04ea5d3120657864e529959382a62f4e39e19c0ef735a61a51231addd58107a
-zip:       992965fa31973ffad40790d08301e011e59ad8c713c128db64fa2ff35b2ee594
+installer: 427ae49fca569536d439b27fe399481eec7d75038990ca7d24b1cf2cfbece58e
+zip:       3fedb27e9d0b314ab333e37096864f371b5c29c33aec3faa0dafe4ab7de8c591
 ```
 
 `release/README.txt` is the Russian quick-start and must contain the installer's
@@ -289,15 +292,15 @@ SHA-256. Update it whenever the installer is rebuilt.
 - The uninstaller never deletes media.
 - Existing user shell files are appended to, not replaced.
 - Unsupported systems stop before changes.
-- The installer prints the exact Deno guidance instead of installing a JS runtime
-  silently.
+- Deno is installed only when no supported JavaScript runtime is present; it tries the
+  distro package and falls back to the official binary in `~/.local/bin/deno`.
 
 Known limitations:
 
 - Clean-system behavior is covered by dry-run tests and manual smoke tests, not by a
   container matrix in CI.
-- Deno is not installed automatically, and on Debian/Ubuntu the apt package may be too
-  old.
+- On Debian/Ubuntu the apt Deno package may be unavailable or outdated; the official
+  binary fallback is used when it cannot be installed via the package manager.
 - Python 3.10 distributions need an external Python 3.12+ or a newer release.
 
 ## 9. Tests
@@ -328,7 +331,7 @@ HOME=/tmp/fetchy-install-test \
 XDG_DATA_HOME=/tmp/fetchy-install-test/data \
 XDG_CACHE_HOME=/tmp/fetchy-install-test/cache \
 XDG_CONFIG_HOME=/tmp/fetchy-install-test/config \
-sh release/fetchy-1.1.2.sh install --yes
+sh release/fetchy-1.1.3.sh install --yes
 
 # Check the installed version
 /tmp/fetchy-install-test/data/fetchy/venv/bin/python \
@@ -344,7 +347,7 @@ HOME=/tmp/fetchy-install-test \
 XDG_DATA_HOME=/tmp/fetchy-install-test/data \
 XDG_CACHE_HOME=/tmp/fetchy-install-test/cache \
 XDG_CONFIG_HOME=/tmp/fetchy-install-test/config \
-sh release/fetchy-1.1.2.sh uninstall --purge --yes
+sh release/fetchy-1.1.3.sh uninstall --purge --yes
 ```
 
 See [`RELEASING.md`](RELEASING.md) for the full release checklist.

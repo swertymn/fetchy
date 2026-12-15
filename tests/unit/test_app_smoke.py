@@ -56,6 +56,7 @@ from fetchy.domain.models import (
     PlaylistEntry,
     PlaylistInfo,
 )
+from fetchy.services.updater import UpdateCheck, UpdateResult
 from fetchy.ui.screens import (
     AboutScreen,
     DashboardScreen,
@@ -249,7 +250,20 @@ def isolated_environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Non
     async def fake_detect(settings: AppSettings, *, timeout: float = 5.0) -> DependencyReport:
         return FAKE_REPORT
 
+    async def fake_check(
+        *,
+        yt_dlp_available: bool = True,
+        fetchy_fetcher: object = None,
+        yt_dlp_fetcher: object = None,
+        timeout: float = 10.0,
+    ) -> UpdateCheck:
+        return UpdateCheck(
+            fetchy_latest=__version__,
+            yt_dlp_latest=FAKE_REPORT.yt_dlp.version if yt_dlp_available else None,
+        )
+
     monkeypatch.setattr("fetchy.app.detect_dependencies", fake_detect)
+    monkeypatch.setattr("fetchy.app.check_latest_versions", fake_check)
 
 
 async def test_app_starts_on_dashboard() -> None:
@@ -382,6 +396,132 @@ async def test_secondary_placeholder_screens_show_empty_states() -> None:
             await pilot.press(key)
             await pilot.pause()
             assert app.screen.query_one(EmptyState)
+
+
+async def test_dashboard_shows_update_status_at_startup() -> None:
+    app = FetchyApp()
+
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+
+        notice = str(app.screen.query_one("#update-notice", Static).render())
+        assert f"yt-dlp is up to date ({FAKE_REPORT.yt_dlp.version})" in notice
+        assert f"Fetchy is up to date ({__version__})" in notice
+
+
+async def test_startup_updates_newer_ytdlp_automatically(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    updated_report = DependencyReport(
+        yt_dlp=DependencyStatus(
+            name="yt-dlp",
+            available=True,
+            path=Path("/usr/bin/yt-dlp"),
+            version="2026.12.12",
+        ),
+        ffmpeg=FAKE_REPORT.ffmpeg,
+    )
+    calls: list[str] = []
+
+    async def fake_check(
+        *,
+        yt_dlp_available: bool = True,
+        fetchy_fetcher: object = None,
+        yt_dlp_fetcher: object = None,
+        timeout: float = 10.0,
+    ) -> UpdateCheck:
+        return UpdateCheck(
+            fetchy_latest=__version__,
+            yt_dlp_latest="2026.12.12",
+        )
+
+    async def fake_update(executable: str, **_: object) -> UpdateResult:
+        calls.append(executable)
+        return UpdateResult(0, "yt-dlp was updated with pipx.", "ok")
+
+    async def fake_detect(settings: AppSettings, *, timeout: float = 5.0) -> DependencyReport:
+        return updated_report if calls else FAKE_REPORT
+
+    monkeypatch.setattr("fetchy.app.check_latest_versions", fake_check)
+    monkeypatch.setattr("fetchy.app.update_ytdlp", fake_update)
+    monkeypatch.setattr("fetchy.app.detect_dependencies", fake_detect)
+    app = FetchyApp()
+
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+
+        assert calls == ["/usr/bin/yt-dlp"]
+        notice = str(app.screen.query_one("#update-notice", Static).render())
+        assert "yt-dlp updated: 2026.11.25 → 2026.12.12." in notice
+        summary = str(app.screen.query_one("#dependency-summary", Static).render())
+        assert "2026.12.12" in summary
+
+
+async def test_about_shows_and_updates_available_fetchy_release(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def fake_check(
+        *,
+        yt_dlp_available: bool = True,
+        fetchy_fetcher: object = None,
+        yt_dlp_fetcher: object = None,
+        timeout: float = 10.0,
+    ) -> UpdateCheck:
+        return UpdateCheck(
+            fetchy_latest="9.9.9",
+            yt_dlp_latest=FAKE_REPORT.yt_dlp.version,
+        )
+
+    updated_versions: list[str | None] = []
+
+    async def fake_update(*, version: str | None = None, **_: object) -> UpdateResult:
+        updated_versions.append(version)
+        return UpdateResult(
+            0,
+            f"Fetchy {version} was installed. Restart Fetchy to use the new version.",
+            "ok",
+        )
+
+    monkeypatch.setattr("fetchy.app.check_latest_versions", fake_check)
+    monkeypatch.setattr("fetchy.ui.screens.about.update_fetchy", fake_update)
+    app = FetchyApp()
+
+    async with app.run_test(size=(100, 40)) as pilot:
+        await pilot.pause()
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+        notice = str(app.screen.query_one("#update-notice", Static).render())
+        assert "Fetchy update available" in notice
+        assert "9.9.9" in notice
+
+        await pilot.press("5")
+        await pilot.pause()
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+
+        assert isinstance(app.screen, AboutScreen)
+        button = app.screen.query_one("#update-fetchy-button", Button)
+        assert not button.disabled
+        status = str(app.screen.query_one("#fetchy-update-status", Static).render())
+        assert "9.9.9" in status
+
+        button.focus()
+        await pilot.press("enter")
+        await pilot.pause()
+        assert isinstance(app.screen, ConfirmScreen)
+        await pilot.click("#confirm-yes")
+        await pilot.pause()
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+
+        assert updated_versions == ["9.9.9"]
+        status = str(app.screen.query_one("#fetchy-update-status", Static).render())
+        assert "9.9.9" in status
+        assert "Restart Fetchy" in status
 
 
 async def test_about_screen_shows_version() -> None:

@@ -14,8 +14,10 @@ from textual.widgets import Button, Static
 from fetchy import installed_version
 from fetchy.domain.models import DependencyReport
 from fetchy.services.updater import (
-    fetch_latest_version,
+    UpdateCheck,
+    check_latest_versions,
     is_newer_version,
+    update_fetchy,
     update_ytdlp,
 )
 from fetchy.ui.screens.base import FetchyScreen
@@ -25,12 +27,17 @@ _UPDATE_MESSAGE = (
     "Fetchy will update yt-dlp using pipx when pipx manages it, otherwise with "
     "yt-dlp's own update command. This modifies the external tool."
 )
+_FETCHY_UPDATE_MESSAGE = (
+    "Fetchy will download the latest release installer from GitHub and update the "
+    "installed application. Restart Fetchy after the update."
+)
 
 
 class AboutScreen(FetchyScreen):
     """Build information, dependency diagnostics, and application paths."""
 
     NAV_ID = "about"
+    _latest_fetchy_version: str | None = None
 
     def compose_contents(self) -> ComposeResult:
         t = self.t
@@ -57,6 +64,16 @@ class AboutScreen(FetchyScreen):
             classes="muted",
             id="about-dependencies",
         )
+
+        yield Static(t("Fetchy maintenance"), classes="section-title")
+        yield Static("", id="fetchy-update-status", classes="muted", markup=False)
+        with Horizontal(id="fetchy-update-actions"):
+            yield Button(
+                t("Update Fetchy"),
+                id="update-fetchy-button",
+                variant="primary",
+                disabled=True,
+            )
 
         yield Static(t("yt-dlp maintenance"), classes="section-title")
         yield Static("", id="update-status", classes="muted", markup=False)
@@ -116,7 +133,71 @@ class AboutScreen(FetchyScreen):
     async def _load_dependencies(self) -> None:
         report = await self.fetchy_app.ensure_dependency_report()
         self.query_one("#about-dependencies", Static).update(self._format_dependencies(report))
-        self._update_version_status(report)
+        latest = self.fetchy_app.latest_versions
+        if latest is not None:
+            self.apply_update_check(latest, report)
+        else:
+            self._update_version_status(report)
+            self._update_fetchy_version_status()
+
+    def apply_update_check(self, check: UpdateCheck, report: DependencyReport) -> None:
+        if not self.is_mounted:
+            return
+        if check.yt_dlp_error is not None:
+            self.query_one("#update-status", Static).update(
+                self.t("Could not check for updates: {error}", error=check.yt_dlp_error)
+            )
+            self.query_one("#update-ytdlp-button", Button).disabled = True
+        else:
+            self._update_version_status(report, check.yt_dlp_latest)
+        self._update_fetchy_version_status(check.fetchy_latest, error=check.fetchy_error)
+
+    def _update_fetchy_version_status(
+        self,
+        latest: str | None = None,
+        *,
+        error: str | None = None,
+    ) -> None:
+        status = self.query_one("#fetchy-update-status", Static)
+        update_button = self.query_one("#update-fetchy-button", Button)
+        current = installed_version()
+        self._latest_fetchy_version = latest
+        if self.fetchy_app.fetchy_update_state == "running":
+            update_button.disabled = True
+            return
+        if self.fetchy_app.fetchy_update_state == "done":
+            version = self.fetchy_app.fetchy_updated_version
+            if version:
+                status.update(
+                    self.t(
+                        "Fetchy {version} was installed. Restart Fetchy to use it.",
+                        version=version,
+                    )
+                )
+            else:
+                status.update(self.t("Fetchy was updated. Restart Fetchy to use the new version."))
+            update_button.disabled = True
+            return
+        if error is not None:
+            status.update(self.t("Could not check for Fetchy updates: {error}", error=error))
+            update_button.disabled = True
+            return
+        if latest is None:
+            status.update(self.t("Current version: {version}", version=current))
+            update_button.disabled = True
+            return
+        if is_newer_version(latest, current):
+            status.update(
+                self.t(
+                    "Update available: {current} → {latest}",
+                    current=current,
+                    latest=latest,
+                )
+            )
+            update_button.disabled = False
+        else:
+            status.update(self.t("Fetchy is up to date ({version}).", version=current))
+            update_button.disabled = True
 
     def _update_version_status(self, report: DependencyReport, latest: str | None = None) -> None:
         status = self.query_one("#update-status", Static)
@@ -162,19 +243,43 @@ class AboutScreen(FetchyScreen):
                 ),
                 self._on_update_confirmed,
             )
+        elif event.button.id == "update-fetchy-button":
+            self.app.push_screen(
+                ConfirmScreen(
+                    self.t("Update Fetchy?"),
+                    self.t(_FETCHY_UPDATE_MESSAGE),
+                    confirm_label=self.t("Update Fetchy"),
+                    translator=self.fetchy_app.translator,
+                ),
+                self._on_fetchy_update_confirmed,
+            )
 
     async def _check_updates(self) -> None:
         report = await self.fetchy_app.ensure_dependency_report()
-        self.query_one("#update-status", Static).update(self.t("Checking for yt-dlp updates..."))
-        try:
-            latest = await fetch_latest_version()
-        except Exception as exc:
-            self.query_one("#update-status", Static).update(
-                self.t("Could not check for updates: {error}", error=exc)
+        self.query_one("#update-status", Static).update(self.t("Checking for updates..."))
+        self.query_one("#fetchy-update-status", Static).update(self.t("Checking for updates..."))
+        check = await check_latest_versions(yt_dlp_available=report.yt_dlp.available)
+        self.fetchy_app.latest_versions = check
+        if check.fetchy_error:
+            self.fetchy_app.debug_log.fetchy.warning(
+                "Fetchy update check failed: %s", check.fetchy_error
             )
-            self.fetchy_app.debug_log.fetchy.warning("yt-dlp update check failed: %s", exc)
+        if check.yt_dlp_error:
+            self.fetchy_app.debug_log.yt_dlp.warning(
+                "yt-dlp update check failed: %s", check.yt_dlp_error
+            )
+        if not self.is_mounted:
             return
-        self._update_version_status(report, latest)
+        self.apply_update_check(check, report)
+
+    def _on_fetchy_update_confirmed(self, confirmed: bool | None) -> None:
+        if confirmed:
+            self.run_worker(
+                self._apply_fetchy_update(),
+                group="fetchy-update",
+                exclusive=True,
+                exit_on_error=False,
+            )
 
     def _on_update_confirmed(self, confirmed: bool | None) -> None:
         if confirmed:
@@ -184,6 +289,40 @@ class AboutScreen(FetchyScreen):
                 exclusive=True,
                 exit_on_error=False,
             )
+
+    async def _apply_fetchy_update(self) -> None:
+        status = self.query_one("#fetchy-update-status", Static)
+        update_button = self.query_one("#update-fetchy-button", Button)
+        version = self._latest_fetchy_version
+        self.fetchy_app.fetchy_update_state = "running"
+        status.update(self.t("Updating Fetchy..."))
+        update_button.disabled = True
+        result = await update_fetchy(version=version)
+        self.fetchy_app.debug_log.fetchy.info(
+            "Fetchy update result: %s | %s", result.summary, result.detail[-1000:]
+        )
+        if result.returncode == 0:
+            self.fetchy_app.fetchy_update_state = "done"
+            self.fetchy_app.fetchy_updated_version = version
+        else:
+            self.fetchy_app.fetchy_update_state = None
+        if not self.is_mounted:
+            return
+        if result.returncode == 0:
+            if version:
+                status.update(
+                    self.t(
+                        "Fetchy {version} was installed. Restart Fetchy to use it.",
+                        version=version,
+                    )
+                )
+            else:
+                status.update(self.t("Fetchy was updated. Restart Fetchy to use the new version."))
+            self._latest_fetchy_version = None
+            update_button.disabled = True
+        else:
+            status.update(self.t("Fetchy could not be updated: {summary}", summary=result.summary))
+            update_button.disabled = version is None
 
     async def _apply_update(self) -> None:
         report = await self.fetchy_app.ensure_dependency_report()

@@ -12,10 +12,12 @@ from textual.binding import Binding, BindingType
 from textual.containers import Horizontal, Vertical
 from textual.widgets import Button, ContentSwitcher, Input, Static
 
+from fetchy import installed_version
 from fetchy.core.urls import validate_url
 from fetchy.domain.errors import ClipboardError, DownloadError, InspectionError, InvalidUrlError
-from fetchy.domain.models import MediaInfo
+from fetchy.domain.models import DependencyReport, MediaInfo
 from fetchy.services.clipboard import read_clipboard_text
+from fetchy.services.updater import StartupUpdateStatus, is_newer_version
 from fetchy.ui.screens.base import FetchyScreen
 from fetchy.ui.widgets.dependency_summary import DependencySummary
 from fetchy.ui.widgets.download_setup import DownloadSetup
@@ -57,6 +59,7 @@ class DashboardScreen(FetchyScreen):
                     markup=False,
                 )
                 yield DependencySummary()
+                yield Static("", id="update-notice", classes="update-notice", markup=False)
             yield MediaSummaryView(
                 self.fetchy_app.settings,
                 self.fetchy_app.translator,
@@ -78,10 +81,12 @@ class DashboardScreen(FetchyScreen):
 
     def on_mount(self) -> None:
         self._refresh_dependencies()
+        self.show_update_status(self.fetchy_app.update_status)
 
     def on_screen_resume(self, event: events.ScreenResume) -> None:
         super().on_screen_resume(event)
         self._refresh_dependencies()
+        self.show_update_status(self.fetchy_app.update_status)
 
     def on_input_submitted(self, event: Input.Submitted) -> None:
         self._begin_inspection()
@@ -255,3 +260,111 @@ class DashboardScreen(FetchyScreen):
     async def _load_dependencies(self) -> None:
         report = await self.fetchy_app.ensure_dependency_report()
         self.query_one(DependencySummary).show_report(report)
+
+    def show_update_status(
+        self,
+        status: StartupUpdateStatus,
+        *,
+        report: DependencyReport | None = None,
+    ) -> None:
+        if not self.is_mounted:
+            return
+        if report is not None:
+            self.query_one(DependencySummary).show_report(report)
+        self.query_one("#update-notice", Static).update(self._format_update_status(status))
+
+    def _format_update_status(self, status: StartupUpdateStatus) -> Text:
+        theme = self.app.current_theme
+        success = Style(color=theme.success or "green", bold=True)
+        warning = Style(color=theme.warning or "yellow", bold=True)
+        error = Style(color=theme.error or "red", bold=True)
+        dim = Style(dim=True)
+
+        if status.phase == "checking":
+            return Text(self.t("Checking for updates..."), style=dim)
+
+        check = status.check
+        if status.phase == "updating":
+            latest = check.yt_dlp_latest if check is not None else None
+            return Text(
+                self.t(
+                    "Updating yt-dlp {current} → {latest}...",
+                    current=status.yt_dlp_previous or self.t("Unknown"),
+                    latest=latest or self.t("Unknown"),
+                ),
+                style=warning,
+            )
+
+        lines: list[tuple[str, Style]] = []
+        if check is not None:
+            if status.yt_dlp_previous is not None and check.yt_dlp_latest is not None:
+                if status.yt_dlp_result is not None:
+                    if status.yt_dlp_result.returncode == 0:
+                        lines.append(
+                            (
+                                self.t(
+                                    "yt-dlp updated: {old} → {new}.",
+                                    old=status.yt_dlp_previous,
+                                    new=status.yt_dlp_current or check.yt_dlp_latest,
+                                ),
+                                success,
+                            )
+                        )
+                    else:
+                        lines.append(
+                            (
+                                self.t(
+                                    "yt-dlp update failed: {summary}",
+                                    summary=status.yt_dlp_result.summary,
+                                ),
+                                error,
+                            )
+                        )
+                else:
+                    lines.append(
+                        (
+                            self.t(
+                                "yt-dlp is up to date ({version}).",
+                                version=status.yt_dlp_current or self.t("Unknown"),
+                            ),
+                            dim,
+                        )
+                    )
+            elif check.yt_dlp_error is not None and status.yt_dlp_current is not None:
+                lines.append((self.t("yt-dlp update check failed."), dim))
+
+            if check.fetchy_latest is not None:
+                current_fetchy = installed_version()
+                if is_newer_version(check.fetchy_latest, current_fetchy):
+                    lines.append(
+                        (
+                            self.t(
+                                "Fetchy update available: {current} → {latest} — open About (5).",
+                                current=current_fetchy,
+                                latest=check.fetchy_latest,
+                            ),
+                            warning,
+                        )
+                    )
+                else:
+                    lines.append(
+                        (
+                            self.t(
+                                "Fetchy is up to date ({version}).",
+                                version=current_fetchy,
+                            ),
+                            dim,
+                        )
+                    )
+            elif check.fetchy_error is not None:
+                lines.append((self.t("Fetchy update check failed."), dim))
+
+        if not lines:
+            lines.append((self.t("Update check failed."), dim))
+
+        text = Text()
+        for index, (line, style) in enumerate(lines):
+            if index:
+                text.append("\n")
+            text.append(line, style=style)
+        return text

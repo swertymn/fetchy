@@ -8,7 +8,7 @@ Its purpose is to make the common download workflow approachable: paste a URL, i
 
 Fetchy is an interface and task manager around yt-dlp, not a replacement downloader engine.
 
-The implemented system at v1.1.2 is documented in [`docs/INDEX.md`](docs/INDEX.md).
+The implemented system at v1.1.3 is documented in [`docs/INDEX.md`](docs/INDEX.md).
 This file remains the product and scope source of truth; architecture and data details
 live in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and
 [`docs/DATA_MODEL.md`](docs/DATA_MODEL.md).
@@ -201,15 +201,27 @@ restart; theme changes apply immediately.
 - ffprobe is used for duration and percentage when available; without it, progress
   stays truthful and percentage is omitted.
 
-### yt-dlp maintenance
-- Show the installed version and check the latest release on request.
-- Offer a manual update after explicit confirmation.
-- Report update results and errors; never update automatically.
+### Updates and maintenance
+- At startup, check for newer Fetchy and yt-dlp releases in the background without
+  blocking the UI.
+- When a newer yt-dlp release is available, fetch the update automatically (using
+  `pipx upgrade yt-dlp` for pipx-managed installations, otherwise `yt-dlp --update`)
+  and show the progress and result on the Dashboard.
+- Show available Fetchy updates on the Dashboard and check updates again on request
+  from About.
+- Offer a manual Fetchy self-update on About after explicit confirmation: download the
+  latest release installer from GitHub and run its `update --yes` command. Restart
+  Fetchy to use the updated version.
+- Report update results and errors in the UI and Debug log.
+- Never update ffmpeg, system packages, or system JavaScript runtimes automatically.
 
 ### Distribution
 - Provide a Linux installer that detects Arch, Debian/Ubuntu/Mint, Fedora, openSUSE,
   and Alpine families.
-- Check Python 3.12+, yt-dlp, and ffmpeg; install system packages only with consent.
+- Check Python 3.12+, pipx, ffmpeg, yt-dlp, and a JavaScript runtime; install system
+  packages only with consent.
+- Install and upgrade yt-dlp through pipx and install Deno automatically when no
+  supported JavaScript runtime is available.
 - Create an isolated virtual environment, launcher, and desktop entry.
 - Provide an uninstaller that never removes downloaded media.
 - Support dry-run mode for auditing changes.
@@ -221,7 +233,7 @@ restart; theme changes apply immediately.
 - ffmpeg version and availability.
 - JavaScript runtime (Deno/Node/QuickJS/Bun) and version when available.
 - Dependency troubleshooting guidance.
-- yt-dlp update check and manual update.
+- Update checks, manual yt-dlp update, and manual Fetchy self-update.
 
 ## 7. Technical decisions
 
@@ -255,16 +267,19 @@ Using the executable keeps Fetchy's download engine isolated, makes it easier to
 - Detect yt-dlp and ffmpeg at startup and in diagnostics.
 - Detect Deno, Node, QuickJS, or Bun for YouTube JavaScript challenge solving.
 - Explain missing dependencies and provide installation guidance.
-- Do not silently install, update, or replace system tools.
+- Do not silently install or replace system tools such as ffmpeg or system packages.
+- At startup, check Fetchy and yt-dlp releases in the background and automatically
+  update yt-dlp when a newer version is available; show the result on the Dashboard.
+- Fetchy self-updates only from About after explicit confirmation, using the latest
+  release installer and requiring a restart.
 - The guided installer may install missing system packages only after explicit consent.
-- yt-dlp updates run only when the user requests one from About and confirms.
 - Pass `--remote-components ejs:github` only when the detected yt-dlp supports it.
 - Allow custom executable paths.
 - Report detected versions.
 
 ## 8. Architecture
 
-Implemented package layout in the 1.1.2 line (including the FFmpeg tools; see
+Implemented package layout in the 1.1.3 line (including the FFmpeg tools; see
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for responsibilities and flows):
 
 ```text
