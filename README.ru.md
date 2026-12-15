@@ -9,8 +9,9 @@
 [![Release](https://img.shields.io/github/v/release/swertymn/fetchy?style=flat-square&label=release&color=7c5cff)](https://github.com/swertymn/fetchy/releases)
 [![CI](https://github.com/swertymn/fetchy/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/swertymn/fetchy/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.12%2B-3776ab?style=flat-square)
-![Tests](https://img.shields.io/badge/tests-352%20passing-2ea043?style=flat-square)
+![Tests](https://img.shields.io/badge/tests-357%20passing-2ea043?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-Linux-6e7681?style=flat-square)
+[![License](https://img.shields.io/badge/license-GPL--3.0-blue?style=flat-square)](LICENSE)
 
 <img src="docs/assets/dashboard.png" alt="Fetchy: информация о видео и форма загрузки с меню языков аудио и субтитров" width="860">
 
@@ -514,3 +515,8 @@ docs/              продукт, архитектура, модель данн
 
 UI, оркестрация приложения, выполнение загрузок, конфигурация и хранение разделены по
 слоям, как описано в [PROJECT.md](PROJECT.md) и [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Лицензия
+
+Fetchy — свободное ПО под лицензией **GNU General Public License v3.0 only**
+(`GPL-3.0-only`). Полный текст — в [LICENSE](LICENSE).

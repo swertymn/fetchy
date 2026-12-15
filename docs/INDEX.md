@@ -12,6 +12,7 @@ The application does not download media itself and does not bundle external tool
 - **TUI:** Textual 8.2–<9
 - **Storage:** TOML configuration and SQLite history
 - **Platform priority:** Linux; XDG paths are used by default
+- **License:** GPL-3.0-only (`LICENSE`)
 - **Tests:** 357 collected tests (352 at v1.1.1, 344 at v1.1.0, 239 at v1.0.3), offline by default
 - **Release artifacts:** `release/fetchy-1.1.2.sh` and
   `release/fetchy-1.1.2-linux.zip`

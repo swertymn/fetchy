@@ -3,6 +3,13 @@
 All notable changes are recorded here. Version dates are the commit dates of the
 release tags. Detailed upgrade notes are in [`RELEASE_NOTES.md`](RELEASE_NOTES.md).
 
+## Unreleased
+
+### Changed
+
+- Licensed Fetchy under the GNU General Public License v3.0 only (`GPL-3.0-only`) and
+  added the full `LICENSE` text and package metadata.
+
 ## 1.1.2 — 2026-12-16
 
 ### Added
