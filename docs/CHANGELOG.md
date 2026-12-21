@@ -3,6 +3,23 @@
 All notable changes are recorded here. Version dates are the commit dates of the
 release tags. Detailed upgrade notes are in [`RELEASE_NOTES.md`](RELEASE_NOTES.md).
 
+## 1.1.4 — 2026-12-22
+
+### Fixed
+
+- Configured cookies (browser or cookies file) are now applied to metadata inspection as
+  well as downloads, fixing YouTube "Sign in to confirm you're not a bot" failures
+  during URL inspection when cookies were set in Settings.
+- New downloads, retries from Downloads, and retries from History always use the
+  currently configured cookies source instead of an old or empty snapshot.
+- The bot-check error suggestion now points to selecting cookies in Settings.
+
+### Verification
+
+- 370 tests passing at the release commit.
+- `ruff format --check`, `ruff check`, and strict `mypy` pass.
+- Release artifacts rebuilt: `fetchy-1.1.4.sh`, `fetchy-1.1.4-linux.zip`.
+
 ## 1.1.3 — 2026-12-16
 
 ### Added

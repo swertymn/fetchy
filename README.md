@@ -9,7 +9,7 @@
 [![Release](https://img.shields.io/github/v/release/swertymn/fetchy?style=flat-square&label=release&color=7c5cff)](https://github.com/swertymn/fetchy/releases)
 [![CI](https://github.com/swertymn/fetchy/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/swertymn/fetchy/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.12%2B-3776ab?style=flat-square)
-![Tests](https://img.shields.io/badge/tests-364%20passing-2ea043?style=flat-square)
+![Tests](https://img.shields.io/badge/tests-370%20passing-2ea043?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-Linux-6e7681?style=flat-square)
 [![License](https://img.shields.io/badge/license-GPL--3.0-blue?style=flat-square)](LICENSE)
 
@@ -102,12 +102,12 @@ If you downloaded the release archive or cloned the repository, run the versione
 script directly:
 
 ```bash
-./release/fetchy-1.1.3.sh                 # interactive menu
-./release/fetchy-1.1.3.sh install --yes   # install dependencies without prompting
-./release/fetchy-1.1.3.sh update          # update Fetchy to this embedded version
-./release/fetchy-1.1.3.sh status          # show installed version and paths
-./release/fetchy-1.1.3.sh uninstall       # remove the app, launcher, and desktop entry
-./release/fetchy-1.1.3.sh uninstall --purge  # also remove settings, history, cache
+./release/fetchy-1.1.4.sh                 # interactive menu
+./release/fetchy-1.1.4.sh install --yes   # install dependencies without prompting
+./release/fetchy-1.1.4.sh update          # update Fetchy to this embedded version
+./release/fetchy-1.1.4.sh status          # show installed version and paths
+./release/fetchy-1.1.4.sh uninstall       # remove the app, launcher, and desktop entry
+./release/fetchy-1.1.4.sh uninstall --purge  # also remove settings, history, cache
 ```
 
 Use `--dry-run` with any command to preview changes. For development from a source
@@ -134,7 +134,7 @@ or the JavaScript runtime.
 
 ## Status
 
-Fetchy is at **1.1.3**, with the complete MVP plus milestones **M9–M20**: interface
+Fetchy is at **1.1.4**, with the complete MVP plus milestones **M9–M20**: interface
 language and themes, filename builder, real format selection, source-driven audio and
 subtitle language menus (including automatic captions), playlist item selection,
 richer download/history cards, an active-download bar, automatic startup updates for
@@ -369,8 +369,9 @@ The Settings tab edits the most-used runtime values and saves them atomically:
   when the form lists available subtitle tracks, the first matching language is
   preselected.
 - **Cookies:** a cookies file or browser cookies. The two sources are mutually
-  exclusive; a selected file must exist. Cookie contents are never logged or stored
-  by Fetchy.
+  exclusive; a selected file must exist. The configured cookies source is passed to
+  every yt-dlp command — URL inspection, new downloads, and retries. Cookie contents
+  are never logged or stored by Fetchy.
 - **Tools:** custom yt-dlp and ffmpeg paths.
 
 Use **Save settings**; invalid values are rejected with a clear message and keep the

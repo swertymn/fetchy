@@ -1,25 +1,30 @@
-# Fetchy 1.1.3 — Release Notes
+# Fetchy 1.1.4 — Release Notes
 
 Fetchy is a keyboard-first terminal UI for YouTube downloads through the installed
-`yt-dlp` and `ffmpeg` executables. Version 1.1.3 adds in-app updates and includes the
-GPL-3.0-only license in the application package.
+`yt-dlp` and `ffmpeg` executables. Version 1.1.4 fixes cookies handling so the
+configured cookie source is always used for every yt-dlp invocation.
 
 ## Highlights
 
-- **Startup update check and automatic yt-dlp update:** when Fetchy launches, it checks
-  the latest Fetchy and yt-dlp releases in the background. If a newer yt-dlp is
-  available, Fetchy fetches it automatically — with `pipx upgrade yt-dlp` for
-  pipx-managed installations or `yt-dlp --update` otherwise — and shows the progress,
-  version change, or error on the Dashboard.
-- **Fetchy self-update:** the About screen now has a **Fetchy maintenance** section with
-  **Update Fetchy**. After confirmation it downloads the latest release installer from
-  GitHub and runs its update command. Restart Fetchy after the update; the new version
-  is active on the next launch.
-- **Shared update checks on About:** **Check for updates** checks both Fetchy and
-  yt-dlp, and About shows the available versions and update buttons for each.
-- **GPL-3.0-only license:** the repository now contains the full `LICENSE` text, the
-  package metadata declares `GPL-3.0-only`, and the wheel includes the license file and
-  metadata.
+- **Cookies on inspection and downloads:** the browser or cookies file selected in
+  Settings is now passed to metadata inspection too, not only to download commands.
+  This fixes YouTube "Sign in to confirm you're not a bot" errors while inspecting a
+  link even when browser cookies were already configured.
+- **Always current cookies:** new downloads, retries from Downloads, and retries from
+  History use the currently configured cookie source instead of an old or empty
+  snapshot.
+- **Clearer bot-check guidance:** the inspection error now suggests selecting browser
+  cookies or a cookies file in Settings.
+- **GPL-3.0-only license:** included from 1.1.3 in the repository, package metadata,
+  and release artifacts.
+
+Also included from 1.1.3:
+
+- Startup release checks for Fetchy and yt-dlp with an automatic pipx-aware yt-dlp
+  update and Dashboard status notice.
+- **Update Fetchy** on the About screen downloads the latest release installer and runs
+  its update command after confirmation; restart Fetchy afterwards.
+- **Check for updates** on About checks both Fetchy and yt-dlp.
 
 Also included from 1.1.2:
 
@@ -65,10 +70,10 @@ runtimes automatically.
   workbench. It runs one local job at a time and keeps job history in memory for the
   session.
 - Trimming in copy mode cuts near keyframes; re-encoding gives a more precise cut.
-- YouTube may require an updated yt-dlp and working JavaScript runtime support. Fetchy
-  enables remote EJS scripts automatically when supported but does not bypass YouTube
-  checks. Some networks block YouTube's video CDN; Fetchy reports that error instead
-  of hanging.
+- YouTube may require updated yt-dlp, working JavaScript runtime support, and valid
+  cookies. Fetchy enables remote EJS scripts automatically when supported and passes
+  configured cookies to every yt-dlp command, but does not bypass YouTube checks. Some
+  networks block YouTube's video CDN; Fetchy reports that error instead of hanging.
 - Fetchy self-update relies on GitHub HTTPS and the installer's embedded wheel checksum;
   there is no separate code-signing scheme.
 - The installer's clean-system behavior has dry-run coverage in the test suite, but
@@ -80,8 +85,10 @@ runtimes automatically.
 
 ## Upgrade notes
 
-- Update with `./fetchy-1.1.3.sh update` (or install normally), or use **Update Fetchy**
+- Update with `./fetchy-1.1.4.sh update` (or install normally), or use **Update Fetchy**
   on the About screen. Existing settings, history, and downloaded media are preserved.
+- Existing cookie settings need no changes; the next inspection and every retried or new
+  download will use the currently configured cookie source.
 - After **Update Fetchy** succeeds, restart Fetchy to load the new version.
 - At each launch Fetchy checks for newer Fetchy and yt-dlp releases and shows the result
   on the Dashboard; a newer yt-dlp is fetched automatically.
@@ -91,5 +98,5 @@ runtimes automatically.
   with automatic subtitles disabled and no trim section when absent; new snapshots use
   JSON version 6.
 - If a previous installer created `~/.local/share/fetchy/venv` without `pip`, run the
-  1.1.3 installer again. It detects the broken environment and recreates it.
+  1.1.4 installer again. It detects the broken environment and recreates it.
 - Language defaults to `auto`; set `interface.language` to `en` or `ru` to override.

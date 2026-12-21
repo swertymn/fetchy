@@ -6,6 +6,7 @@ import json
 import logging
 from collections.abc import Sequence
 from datetime import date
+from pathlib import Path
 
 import pytest
 
@@ -46,6 +47,32 @@ def _encoding_runner(
         )
 
     return runner
+
+
+async def test_inspects_with_configured_cookies() -> None:
+    calls: list[list[str]] = []
+    payload = {"_type": "video", "id": "abc123", "title": "Cookie video"}
+
+    await inspect_url(
+        URL,
+        "/usr/bin/yt-dlp",
+        runner=_encoding_runner(payload, calls=calls),
+        cookies_browser="firefox",
+    )
+
+    assert calls
+    assert calls[0][calls[0].index("--cookies-from-browser") + 1] == "firefox"
+
+    calls.clear()
+    await inspect_url(
+        URL,
+        "/usr/bin/yt-dlp",
+        runner=_encoding_runner(payload, calls=calls),
+        cookies_file=Path("/home/user/cookies.txt"),
+    )
+
+    assert calls
+    assert calls[0][calls[0].index("--cookies") + 1] == "/home/user/cookies.txt"
 
 
 async def test_inspects_video_metadata() -> None:

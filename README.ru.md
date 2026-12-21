@@ -9,7 +9,7 @@
 [![Release](https://img.shields.io/github/v/release/swertymn/fetchy?style=flat-square&label=release&color=7c5cff)](https://github.com/swertymn/fetchy/releases)
 [![CI](https://github.com/swertymn/fetchy/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/swertymn/fetchy/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.12%2B-3776ab?style=flat-square)
-![Tests](https://img.shields.io/badge/tests-364%20passing-2ea043?style=flat-square)
+![Tests](https://img.shields.io/badge/tests-370%20passing-2ea043?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-Linux-6e7681?style=flat-square)
 [![License](https://img.shields.io/badge/license-GPL--3.0-blue?style=flat-square)](LICENSE)
 
@@ -107,12 +107,12 @@ sh /tmp/fetchy.sh uninstall --purge  # также удалить настрой�
 скрипт напрямую:
 
 ```bash
-./release/fetchy-1.1.3.sh                 # интерактивное меню
-./release/fetchy-1.1.3.sh install --yes   # установка без вопросов об установке пакетов
-./release/fetchy-1.1.3.sh update          # обновить Fetchy до встроенной версии
-./release/fetchy-1.1.3.sh status          # показать установленную версию и пути
-./release/fetchy-1.1.3.sh uninstall       # удалить программу, лаунчер и ярлык
-./release/fetchy-1.1.3.sh uninstall --purge  # также удалить настройки, историю, кэш
+./release/fetchy-1.1.4.sh                 # интерактивное меню
+./release/fetchy-1.1.4.sh install --yes   # установка без вопросов об установке пакетов
+./release/fetchy-1.1.4.sh update          # обновить Fetchy до встроенной версии
+./release/fetchy-1.1.4.sh status          # показать установленную версию и пути
+./release/fetchy-1.1.4.sh uninstall       # удалить программу, лаунчер и ярлык
+./release/fetchy-1.1.4.sh uninstall --purge  # также удалить настройки, историю, кэш
 ```
 
 С любым командой можно использовать `--dry-run`, чтобы посмотреть действия без
@@ -140,7 +140,7 @@ Fetchy сообщает об отсутствующих инструментах
 
 ## Статус
 
-Версия Fetchy — **1.1.3**. В ней есть полный MVP и этапы **M9–M20**: язык интерфейса
+Версия Fetchy — **1.1.4**. В ней есть полный MVP и этапы **M9–M20**: язык интерфейса
 и темы, конструктор имени файла, выбор реальных форматов, меню языков аудио и
 субтитров из метаданных (включая автосубтитры), выбор видео из плейлиста, подробные
 карточки загрузок и истории, нижняя панель активной загрузки, автообновление yt-dlp
@@ -375,8 +375,9 @@ Cookies и политика существующих файлов берутся
   предпочитаемый язык субтитров. Эти значения предзаполняют форму загрузки; когда в
   форме есть список доступных дорожек, выбирается первый подходящий язык.
 - **Cookies:** файл cookies или cookies из браузера. Источники взаимоисключающие;
-  выбранный файл должен существовать. Содержимое cookies никогда не пишется в логи
-  и не хранится в Fetchy.
+  выбранный файл должен существовать. Настроенный источник cookies передаётся во все
+  команды yt-dlp — проверку ссылки, новые загрузки и повторы. Содержимое cookies
+  никогда не пишется в логи и не хранится в Fetchy.
 - **Инструменты:** свои пути к yt-dlp и ffmpeg.
 
 Нажмите **Сохранить настройки**; неверные значения отклоняются с понятным

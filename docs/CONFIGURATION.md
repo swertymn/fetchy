@@ -89,6 +89,8 @@ browser = ""
 `auto` language follows `LANG`/`LC_ALL` and falls back to English. `skip` is the safe
 default for existing files; `overwrite` must be selected explicitly. `cookies.file` and
 `cookies.browser` are mutually exclusive; when both are set, the file wins and a warning
+is reported. The configured cookies source is applied to every yt-dlp command:
+metadata inspection, new downloads, and retries use the current Settings value.
 is shown. Cookie contents are passed to yt-dlp but never stored in Fetchy configuration,
 history, or logs.
 

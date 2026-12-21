@@ -1,6 +1,6 @@
 # Fetchy — Security and Privacy
 
-**Scope:** security boundaries and privacy behavior implemented at v1.1.3. This is not a
+**Scope:** security boundaries and privacy behavior implemented at v1.1.4. This is not a
 formal audit or a sandbox guarantee. Fetchy is a local desktop TUI that orchestrates
 external tools with the user's privileges.
 
@@ -103,7 +103,8 @@ Guarantees:
   snapshot, history, and logged command lines.
 - The cookies file is validated for existence and absolute path before use.
 - Browser cookies are read only when the user selects a browser; Fetchy does not import
-  them on startup.
+  them on startup. The configured cookies source is passed to every yt-dlp command,
+  including metadata inspection, downloads, and retries.
 - Authentication inside Fetchy (sign-in, accounts, tokens) is not implemented.
 
 A cookies file is sensitive. Store it with appropriate permissions and do not share

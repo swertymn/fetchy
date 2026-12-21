@@ -1,6 +1,6 @@
 # Fetchy — Architecture
 
-**Status:** implemented architecture at v1.1.3, including the FFmpeg tools and language menus
+**Status:** implemented architecture at v1.1.4, including the FFmpeg tools and language menus
 **Scope:** how the running application is composed, how data moves between layers, and
 where future changes belong. Product intent lives in [`PROJECT.md`](../PROJECT.md);
 models and persistence are detailed in [`DATA_MODEL.md`](DATA_MODEL.md).
@@ -184,7 +184,7 @@ Dashboard input
        → ensure_dependency_report()
        → _js_command_options()      # runtime + EJS support
        → inspect_url()
-            → build_inspect_command()
+            → build_inspect_command()   # JS/EJS + configured cookies
             → run_process(timeout=20 s, max=2 MB)
             → parse_media_info(json)
   → MediaInfo
@@ -192,7 +192,8 @@ Dashboard input
 ```
 
 Inspection never downloads media. It uses `--dump-single-json --flat-playlist
---skip-download` and keeps only the fields Fetchy displays. Missing metadata is allowed.
+--skip-download`, passes the configured cookies file or browser, and keeps only the
+fields Fetchy displays. Missing metadata is allowed.
 For single videos, `parse_media_info` also extracts the available audio-language tracks
 from format metadata and the manual (`subtitles`) and automatic (`automatic_captions`)
 subtitle language maps. `DownloadSetup` turns those typed lists into menus: the audio

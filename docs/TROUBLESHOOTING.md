@@ -187,7 +187,7 @@ If you prefer to repair manually:
 
 ```bash
 rm -rf ~/.local/share/fetchy/venv
-./fetchy-1.1.3.sh install
+./fetchy-1.1.4.sh install
 ```
 
 Fetchy requires Python **3.12 or newer**. Linux Mint 21 ships Python 3.10 and is not

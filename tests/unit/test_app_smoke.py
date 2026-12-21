@@ -1859,6 +1859,54 @@ def test_console_entry_point_is_registered() -> None:
     assert scripts.get("fetchy") == "fetchy.app:main"
 
 
+def test_prepare_download_options_always_applies_configured_cookies() -> None:
+    app = FetchyApp()
+    app.settings = replace(app.settings, cookies_browser="firefox")
+    previous = replace(FAKE_OPTIONS, cookies_file=Path("/tmp/old-cookies.txt"))
+
+    prepared = app.prepare_download_options(previous)
+
+    assert prepared.cookies_file is None
+    assert prepared.cookies_browser == "firefox"
+
+
+def test_prepare_download_options_applies_cookies_file(tmp_path: Path) -> None:
+    cookies = tmp_path / "cookies.txt"
+    cookies.write_text("# Netscape HTTP Cookie File\n", encoding="utf-8")
+    app = FetchyApp()
+    app.settings = replace(app.settings, cookies_file=str(cookies), cookies_browser=None)
+
+    prepared = app.prepare_download_options(replace(FAKE_OPTIONS, cookies_browser="firefox"))
+
+    assert prepared.cookies_file == cookies
+    assert prepared.cookies_browser is None
+
+
+async def test_inspect_media_passes_configured_cookies(monkeypatch: pytest.MonkeyPatch) -> None:
+    app = FetchyApp()
+    app.settings = replace(app.settings, cookies_browser="firefox")
+    calls: list[dict[str, object]] = []
+
+    async def fake_inspect(
+        url: str,
+        executable: str,
+        *,
+        logger: logging.Logger | None = None,
+        **kwargs: object,
+    ) -> MediaInfo:
+        calls.append({"url": url, "executable": executable, **kwargs})
+        return FAKE_MEDIA
+
+    monkeypatch.setattr("fetchy.app.inspect_url", fake_inspect)
+
+    media = await app.inspect_media(FAKE_MEDIA.url)
+
+    assert media is FAKE_MEDIA
+    assert calls
+    assert calls[0]["cookies_browser"] == "firefox"
+    assert calls[0]["cookies_file"] is None
+
+
 def test_prepare_download_options_attaches_js_runtime() -> None:
     app = FetchyApp()
     app.dependency_report = replace(

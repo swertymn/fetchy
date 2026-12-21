@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from fetchy.core.command_builder import build_inspect_command
 
 
@@ -47,3 +49,26 @@ def test_deno_is_the_default_js_runtime() -> None:
 
     assert "--js-runtimes" not in arguments
     assert "--remote-components" not in arguments
+
+
+def test_inspect_command_applies_cookies_file() -> None:
+    cookies = Path("/home/user/.config/fetchy/cookies.txt")
+    arguments = build_inspect_command(
+        "yt-dlp",
+        "https://www.youtube.com/watch?v=abc123",
+        cookies_file=cookies,
+    )
+
+    assert arguments[arguments.index("--cookies") + 1] == str(cookies)
+    assert "--cookies-from-browser" not in arguments
+
+
+def test_inspect_command_applies_browser_cookies() -> None:
+    arguments = build_inspect_command(
+        "yt-dlp",
+        "https://www.youtube.com/watch?v=abc123",
+        cookies_browser="firefox",
+    )
+
+    assert arguments[arguments.index("--cookies-from-browser") + 1] == "firefox"
+    assert "--cookies" not in arguments

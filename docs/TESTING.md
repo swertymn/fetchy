@@ -1,9 +1,10 @@
 # Fetchy — Testing Guide
 
 Fetchy uses `pytest` with `pytest-asyncio` in auto mode. The default suite is offline,
-deterministic, and does not require a real YouTube download. The v1.1.3 release
-collects **364 tests**; the v1.1.2 release collected 357, the v1.1.1 release collected
-352, the v1.1.0 release collected 344, and the v1.0.3 release commit collected 239.
+deterministic, and does not require a real YouTube download. The v1.1.4 release
+collects **370 tests**; the v1.1.3 release collected 364, the v1.1.2 release collected
+357, the v1.1.1 release collected 352, the v1.1.0 release collected 344, and the
+v1.0.3 release commit collected 239.
 
 ## 1. Commands
 

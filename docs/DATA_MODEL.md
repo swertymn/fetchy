@@ -1,6 +1,6 @@
 # Fetchy — Data Model and Persistence
 
-**Status:** implemented at v1.1.3
+**Status:** implemented at v1.1.4
 **Scope:** domain types, download-option snapshots, SQLite schema, configuration model,
 and the limits that affect stored data. Runtime flows are in
 [`ARCHITECTURE.md`](ARCHITECTURE.md); user-facing settings are in

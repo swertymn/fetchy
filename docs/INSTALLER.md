@@ -2,8 +2,8 @@
 
 **Source file:** `scripts/fetchy.sh`
 **Release builder:** `scripts/build_installer.py`
-**Current artifacts:** `release/fetchy-1.1.3.sh`,
-`release/fetchy-1.1.3-linux.zip`
+**Current artifacts:** `release/fetchy-1.1.4.sh`,
+`release/fetchy-1.1.4-linux.zip`
 
 The installer is a POSIX `sh` script with two roles:
 
@@ -113,7 +113,7 @@ On Debian, Ubuntu, and Linux Mint:
    automatically if no other JavaScript runtime is found.
 
 This addresses the common `No module named pip` failure where `venv` was created
-without `ensurepip`. Linux Mint 21 ships Python 3.10 and cannot run Fetchy 1.1.3; Mint
+without `ensurepip`. Linux Mint 21 ships Python 3.10 and cannot run Fetchy 1.1.4; Mint
 22 or a separate Python 3.12+ is required.
 
 ### Virtual-environment repair
@@ -223,8 +223,8 @@ __FETCHY_PAYLOAD_BELOW__
 Generated variables in the script header:
 
 ```sh
-FETCHY_VERSION="1.1.3"
-FETCHY_EMBEDDED_VERSION="1.1.3"
+FETCHY_VERSION="1.1.4"
+FETCHY_EMBEDDED_VERSION="1.1.4"
 FETCHY_PAYLOAD_SHA256="<sha256 of the wheel bytes>"
 ```
 
@@ -261,22 +261,22 @@ Do not edit generated release scripts by hand.
 The Linux archive contains only:
 
 ```text
-fetchy-1.1.3.sh
+fetchy-1.1.4.sh
 README.txt
 ```
 
 Create it with:
 
 ```bash
-zip -j release/fetchy-1.1.3-linux.zip \
-    release/fetchy-1.1.3.sh release/README.txt
+zip -j release/fetchy-1.1.4-linux.zip \
+    release/fetchy-1.1.4.sh release/README.txt
 ```
 
 Current checksums:
 
 ```text
-installer: 427ae49fca569536d439b27fe399481eec7d75038990ca7d24b1cf2cfbece58e
-zip:       3fedb27e9d0b314ab333e37096864f371b5c29c33aec3faa0dafe4ab7de8c591
+installer: 3d4d13afadd294b47051d1e43bd7bcf219d5bbb61028d4895b70db786a4d0be2
+zip:       dff3f1d5e69191683a8d449be6a45e8a0a265b0324d09299c150f08ac15a564d
 ```
 
 `release/README.txt` is the Russian quick-start and must contain the installer's
@@ -331,7 +331,7 @@ HOME=/tmp/fetchy-install-test \
 XDG_DATA_HOME=/tmp/fetchy-install-test/data \
 XDG_CACHE_HOME=/tmp/fetchy-install-test/cache \
 XDG_CONFIG_HOME=/tmp/fetchy-install-test/config \
-sh release/fetchy-1.1.3.sh install --yes
+sh release/fetchy-1.1.4.sh install --yes
 
 # Check the installed version
 /tmp/fetchy-install-test/data/fetchy/venv/bin/python \
@@ -347,7 +347,7 @@ HOME=/tmp/fetchy-install-test \
 XDG_DATA_HOME=/tmp/fetchy-install-test/data \
 XDG_CACHE_HOME=/tmp/fetchy-install-test/cache \
 XDG_CONFIG_HOME=/tmp/fetchy-install-test/config \
-sh release/fetchy-1.1.3.sh uninstall --purge --yes
+sh release/fetchy-1.1.4.sh uninstall --purge --yes
 ```
 
 See [`RELEASING.md`](RELEASING.md) for the full release checklist.

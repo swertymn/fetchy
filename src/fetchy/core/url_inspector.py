@@ -8,6 +8,7 @@ import re
 import shlex
 from collections.abc import Mapping, Sequence
 from datetime import date, datetime
+from pathlib import Path
 from typing import Any, Protocol
 from urllib.parse import urlsplit
 
@@ -53,6 +54,8 @@ async def inspect_url(
     logger: logging.Logger | None = None,
     js_runtime: str | None = None,
     remote_components: bool = False,
+    cookies_file: Path | None = None,
+    cookies_browser: str | None = None,
 ) -> MediaInfo:
     """Fetch metadata for a URL without downloading media."""
     log = logger or logging.getLogger("fetchy.yt_dlp")
@@ -65,6 +68,8 @@ async def inspect_url(
         validated_url,
         js_runtime=js_runtime,
         remote_components=remote_components,
+        cookies_file=cookies_file,
+        cookies_browser=cookies_browser,
     )
     log.info("metadata command: %s", shlex.join(arguments))
     actual_runner = run_process if runner is None else runner
@@ -225,7 +230,7 @@ def _error_from_output(stderr: bytes, returncode: int) -> InspectionError:
         (
             ("confirm you're not a bot", "confirm you are not a bot"),
             "YouTube is asking for a sign-in check.",
-            "Try again later or update yt-dlp; Fetchy does not support signing in yet.",
+            "Select browser cookies or a cookies file in Settings, then try again.",
         ),
         (
             ("http error 429", "too many requests"),

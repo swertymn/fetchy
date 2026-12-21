@@ -286,15 +286,32 @@ class FetchyApp(App[None]):
             return None, False
         return runtime, True
 
+    def _cookie_options(self) -> tuple[Path | None, str | None]:
+        """Return the currently configured cookies source for every yt-dlp command."""
+        if self.settings.cookies_file:
+            try:
+                return Path(self.settings.cookies_file).expanduser(), None
+            except (OSError, RuntimeError):
+                return None, None
+        return None, self.settings.cookies_browser or None
+
     def prepare_download_options(self, options: DownloadOptions) -> DownloadOptions:
-        """Attach current JS runtime/EJS choices to a task's option snapshot."""
+        """Attach current JS runtime/EJS and cookie choices to a task option snapshot."""
         runtime, remote_components = self._js_command_options()
-        if options.js_runtime == runtime and options.remote_components == remote_components:
+        cookies_file, cookies_browser = self._cookie_options()
+        if (
+            options.js_runtime == runtime
+            and options.remote_components == remote_components
+            and options.cookies_file == cookies_file
+            and options.cookies_browser == cookies_browser
+        ):
             return options
         return replace(
             options,
             js_runtime=runtime,
             remote_components=remote_components,
+            cookies_file=cookies_file,
+            cookies_browser=cookies_browser,
         )
 
     def on_unmount(self) -> None:
@@ -311,12 +328,15 @@ class FetchyApp(App[None]):
                 or "Install yt-dlp or set tools.yt_dlp_path in config.toml.",
             )
         runtime, remote_components = self._js_command_options()
+        cookies_file, cookies_browser = self._cookie_options()
         return await inspect_url(
             url,
             str(yt_dlp.path),
             logger=self.debug_log.yt_dlp,
             js_runtime=runtime,
             remote_components=remote_components,
+            cookies_file=cookies_file,
+            cookies_browser=cookies_browser,
         )
 
     def start_download(self, media: MediaInfo, options: DownloadOptions) -> DownloadTask:

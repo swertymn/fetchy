@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from fetchy.core.progress_parser import PATH_TEMPLATE, PROGRESS_TEMPLATE
 from fetchy.domain.enums import (
     AudioFormat,
@@ -34,18 +36,32 @@ def _js_arguments(js_runtime: str | None, remote_components: bool) -> list[str]:
     return arguments
 
 
+def _cookie_arguments(
+    cookies_file: Path | None,
+    cookies_browser: str | None,
+) -> list[str]:
+    if cookies_file is not None:
+        return ["--cookies", str(cookies_file)]
+    if cookies_browser is not None:
+        return ["--cookies-from-browser", cookies_browser]
+    return []
+
+
 def build_inspect_command(
     executable: str,
     url: str,
     *,
     js_runtime: str | None = None,
     remote_components: bool = False,
+    cookies_file: Path | None = None,
+    cookies_browser: str | None = None,
 ) -> list[str]:
     """Build a metadata-only yt-dlp invocation as an argument list."""
     arguments = [
         executable,
         "--ignore-config",
         *_js_arguments(js_runtime, remote_components),
+        *_cookie_arguments(cookies_file, cookies_browser),
         "--dump-single-json",
         "--flat-playlist",
         "--skip-download",
@@ -91,10 +107,7 @@ def build_download_command(executable: str, url: str, options: DownloadOptions) 
     else:
         arguments.append("--no-overwrites")
 
-    if options.cookies_file is not None:
-        arguments.extend(["--cookies", str(options.cookies_file)])
-    elif options.cookies_browser is not None:
-        arguments.extend(["--cookies-from-browser", options.cookies_browser])
+    arguments.extend(_cookie_arguments(options.cookies_file, options.cookies_browser))
 
     if options.download_sections is not None:
         arguments.extend(["--download-sections", f"*{options.download_sections}"])
