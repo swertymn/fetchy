@@ -8,7 +8,7 @@ Its purpose is to make the common download workflow approachable: paste a URL, i
 
 Fetchy is an interface and task manager around yt-dlp, not a replacement downloader engine.
 
-The implemented system at v1.1.4 is documented in [`docs/INDEX.md`](docs/INDEX.md).
+The implemented system at v1.2.0 is documented in [`docs/INDEX.md`](docs/INDEX.md).
 This file remains the product and scope source of truth; architecture and data details
 live in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and
 [`docs/DATA_MODEL.md`](docs/DATA_MODEL.md).
@@ -71,10 +71,14 @@ The user should be able to complete a normal download without visiting Settings.
 - Inspect URL action.
 - Video/audio mode choice in the download setup.
 - Dependency status indicator.
+- Terminal thumbnail preview using the Kitty graphics protocol when supported.
 
 ### URL inspection
 - Fetch metadata without downloading.
 - Display title, uploader/channel, duration, upload date if available, and content type.
+- In terminals supporting Kitty graphics Unicode placeholders, load and render the
+  thumbnail image inline; fall back to the thumbnail URL text when unsupported or
+  unavailable.
 - Detect playlists and show the number of entries when available.
 - A playlist URL opens an explicit, searchable entry list with nothing selected. It
   never starts a whole-playlist download implicitly.
@@ -279,7 +283,7 @@ Using the executable keeps Fetchy's download engine isolated, makes it easier to
 
 ## 8. Architecture
 
-Implemented package layout in the 1.1.4 line (including the FFmpeg tools; see
+Implemented package layout in the 1.2.0 line (including the FFmpeg tools; see
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for responsibilities and flows):
 
 ```text

@@ -56,6 +56,7 @@ from fetchy.domain.models import (
     PlaylistEntry,
     PlaylistInfo,
 )
+from fetchy.services.thumbnail_preview import PLACEHOLDER_CHAR, PNG_SIGNATURE
 from fetchy.services.updater import UpdateCheck, UpdateResult
 from fetchy.ui.screens import (
     AboutScreen,
@@ -74,6 +75,7 @@ from fetchy.ui.widgets.empty_state import EmptyState
 from fetchy.ui.widgets.filename_builder import FilenameBuilder
 from fetchy.ui.widgets.navigation import Navigation
 from fetchy.ui.widgets.playlist_selection import PlaylistSelection
+from fetchy.ui.widgets.thumbnail_preview import KittyThumbnailPreview
 
 FAKE_REPORT = DependencyReport(
     yt_dlp=DependencyStatus(
@@ -734,6 +736,61 @@ async def test_successful_inspection_opens_media_summary(
         assert app.screen.query_one("#inspect-view").display
         status = app.screen.query_one("#inspect-status", Static)
         assert "Tab to the URL field" in str(status.render())
+
+
+async def test_media_summary_renders_kitty_thumbnail_when_supported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    png = PNG_SIGNATURE + b"\x00" * 32
+
+    async def fake_fetch(
+        url: str,
+        *,
+        ffmpeg_executable: str | None,
+        **_: object,
+    ) -> bytes:
+        assert url == FAKE_MEDIA.thumbnail_url
+        return png
+
+    async def fake_inspection(
+        url: str, executable: str, *, logger: logging.Logger | None = None, **_: object
+    ) -> MediaInfo:
+        return FAKE_MEDIA
+
+    writes: list[str] = []
+    monkeypatch.setattr(KittyThumbnailPreview, "_can_render", lambda self: True)
+    monkeypatch.setattr(
+        "fetchy.ui.widgets.thumbnail_preview.fetch_thumbnail_png",
+        fake_fetch,
+    )
+    monkeypatch.setattr(
+        KittyThumbnailPreview,
+        "_write_terminal",
+        lambda self, data: writes.append(data),
+    )
+    monkeypatch.setattr("fetchy.app.inspect_url", fake_inspection)
+    app = FetchyApp()
+
+    async with app.run_test(size=(100, 40)) as pilot:
+        input_widget = app.screen.query_one("#url-input", Input)
+        input_widget.value = FAKE_MEDIA.url
+        input_widget.focus()
+        await pilot.press("enter")
+        await pilot.pause()
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+
+        preview = app.screen.query_one(KittyThumbnailPreview)
+        assert preview.display
+        rendered = str(preview.render())
+        assert PLACEHOLDER_CHAR in rendered
+        assert any("U=1" in write and "a=T" in write for write in writes)
+        assert any("a=d,d=I,i=16" in write for write in writes)
+
+        inspect_view = app.screen.query_one("#inspect-view")
+        await pilot.press("escape")
+        await pilot.pause()
+        assert inspect_view.display
 
 
 async def test_format_analysis_and_audio_language_are_shown_when_available(

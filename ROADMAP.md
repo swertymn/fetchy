@@ -313,6 +313,22 @@ manual commands, and yt-dlp updates work for pipx installations.
 and Fetchy can update itself from About with a restart notice.
 **Status:** complete; shipped in v1.1.3.
 
+## M21 — Kitty graphics thumbnail previews
+
+- [x] Detect terminals supporting Kitty graphics Unicode placeholders and allow
+  `FETCHY_KITTY_IMAGE` override.
+- [x] Fetch inspected thumbnails asynchronously with bounded size/time and convert
+  non-PNG images through ffmpeg when available.
+- [x] Render thumbnails as Kitty virtual placements with Unicode placeholder cells in
+  the media details view, replacing/deleting images cleanly.
+- [x] Keep non-supporting terminals and failures on the existing thumbnail URL text.
+- [x] Cover detection, Kitty protocol encoding, thumbnail fetching/conversion, and UI
+  preview behavior with offline tests.
+
+**Exit criteria:** in Kitty/Ghostty, inspected media thumbnails render inline as images;
+other terminals keep the text fallback and headless runs perform no network fetch.
+**Status:** complete; shipped in v1.2.0.
+
 ## Deferred ideas
 
 - Non-YouTube sources.

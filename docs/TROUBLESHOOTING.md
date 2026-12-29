@@ -91,6 +91,15 @@ different output name/folder to create a new file.
 - Local jobs are session-only. Quitting Fetchy cancels them; partial outputs are not
   deleted automatically.
 
+## Thumbnail preview does not appear
+
+Thumbnail images are rendered in **Kitty** and **Ghostty** using Kitty graphics Unicode
+placeholders. In other terminals, or when `NO_COLOR` is set, Fetchy shows the
+thumbnail URL text instead. You can force the preview with
+`FETCHY_KITTY_IMAGE=1` on a terminal that supports Kitty graphics placeholders, or
+disable it with `FETCHY_KITTY_IMAGE=0`. Non-PNG thumbnails need `ffmpeg` for
+conversion; check the Debug log if the image still fails.
+
 ## Trimming downloads
 
 The download form accepts optional start and end times in `mm:ss` or `hh:mm:ss`. Leave a
@@ -187,7 +196,7 @@ If you prefer to repair manually:
 
 ```bash
 rm -rf ~/.local/share/fetchy/venv
-./fetchy-1.1.4.sh install
+./fetchy-1.2.0.sh install
 ```
 
 Fetchy requires Python **3.12 or newer**. Linux Mint 21 ships Python 3.10 and is not

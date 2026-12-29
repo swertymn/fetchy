@@ -3,6 +3,30 @@
 All notable changes are recorded here. Version dates are the commit dates of the
 release tags. Detailed upgrade notes are in [`RELEASE_NOTES.md`](RELEASE_NOTES.md).
 
+## 1.2.0 — 2026-12-29
+
+### Added
+
+- Inline thumbnail image previews in the media details view for terminals supporting
+  Kitty graphics Unicode placeholders (Kitty and Ghostty; `FETCHY_KITTY_IMAGE` can
+  force or disable the feature).
+- Background thumbnail fetching with a 10-second timeout and 8 MB size limit; PNG
+  images are passed through and JPEG/WebP thumbnails are converted to 480px PNG via
+  ffmpeg when available.
+- Kitty graphics protocol helpers with chunked virtual placements and Unicode
+  placeholder cells that follow Textual scrolling, resizing, and redraws; images are
+  deleted when replaced or unmounted.
+- Non-supporting terminals, missing ffmpeg for non-PNG thumbnails, download failures,
+  headless runs, and `NO_COLOR` fall back to the existing thumbnail URL text.
+- Offline tests for terminal detection, Kitty protocol encoding, thumbnail fetch and
+  conversion, and widget behavior.
+
+### Verification
+
+- 390 tests passing at the release commit.
+- `ruff format --check`, `ruff check`, and strict `mypy` pass.
+- Release artifacts rebuilt: `fetchy-1.2.0.sh`, `fetchy-1.2.0-linux.zip`.
+
 ## 1.1.4 — 2026-12-22
 
 ### Fixed

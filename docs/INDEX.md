@@ -6,16 +6,16 @@ The application does not download media itself and does not bundle external tool
 
 ## Current snapshot
 
-- **Version:** 1.1.4
-- **Tag:** `v1.1.4`
+- **Version:** 1.2.0
+- **Tag:** `v1.2.0`
 - **Python:** 3.12 or newer
 - **TUI:** Textual 8.2–<9
 - **Storage:** TOML configuration and SQLite history
 - **Platform priority:** Linux; XDG paths are used by default
 - **License:** GPL-3.0-only (`LICENSE`)
-- **Tests:** 370 collected tests (364 at v1.1.3, 357 at v1.1.2, 352 at v1.1.1, 344 at v1.1.0, 239 at v1.0.3), offline by default
-- **Release artifacts:** `release/fetchy-1.1.4.sh` and
-  `release/fetchy-1.1.4-linux.zip`
+- **Tests:** 390 collected tests (370 at v1.1.4, 364 at v1.1.3, 357 at v1.1.2, 352 at v1.1.1, 344 at v1.1.0, 239 at v1.0.3), offline by default
+- **Release artifacts:** `release/fetchy-1.2.0.sh` and
+  `release/fetchy-1.2.0-linux.zip`
 
 ## Source-of-truth order
 
@@ -57,7 +57,7 @@ When documents disagree, use this order:
 | [`docs/TROUBLESHOOTING.md`](TROUBLESHOOTING.md) | User-facing recovery steps for common failures |
 | [`docs/RELEASE_NOTES.md`](RELEASE_NOTES.md) | What changed in the current release |
 | [`docs/CHANGELOG.md`](CHANGELOG.md) | Version-by-version history |
-| [`ROADMAP.md`](../ROADMAP.md) | M0–M20 implementation record and deferred ideas |
+| [`ROADMAP.md`](../ROADMAP.md) | M0–M21 implementation record and deferred ideas |
 | [`docs/UPDATE.md`](UPDATE.md) | Post-MVP roadmap in Russian |
 | [`AGENTS.md`](../AGENTS.md) | Working rules for coding agents |
 
@@ -76,7 +76,7 @@ uv run python scripts/build_installer.py # rebuild the release installer
 
 ## Current limitations
 
-These are intentional limits of 1.1.4, not accidental omissions:
+These are intentional limits of 1.2.0, not accidental omissions:
 
 - The product is focused on YouTube, although URL validation accepts any HTTP(S) URL
   and `yt-dlp` decides whether it is supported.
@@ -111,6 +111,9 @@ These are intentional limits of 1.1.4, not accidental omissions:
   there is no coverage threshold in the repository.
 - Only `yt-dlp` is updated automatically at startup; `ffmpeg`, system packages, and
   system JavaScript runtimes are managed by the user's package manager.
+- Thumbnail image previews use Kitty graphics Unicode placeholders, detected for Kitty
+  and Ghostty; other terminals show the thumbnail URL text unless
+  `FETCHY_KITTY_IMAGE=1` is set. Non-PNG thumbnails require ffmpeg for conversion.
 
 ## Documentation maintenance
 

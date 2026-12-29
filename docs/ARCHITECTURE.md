@@ -1,6 +1,6 @@
 # Fetchy — Architecture
 
-**Status:** implemented architecture at v1.1.4, including the FFmpeg tools and language menus
+**Status:** implemented architecture at v1.2.0, including the FFmpeg tools and language menus
 **Scope:** how the running application is composed, how data moves between layers, and
 where future changes belong. Product intent lives in [`PROJECT.md`](../PROJECT.md);
 models and persistence are detailed in [`DATA_MODEL.md`](DATA_MODEL.md).
@@ -38,9 +38,10 @@ Fetchy is an orchestration and presentation layer around external executables:
 - Fetchy checks ffmpeg availability before starting download options or local jobs that
   need it.
 - Fetchy's own outbound HTTP calls are the GitHub release checks for Fetchy and yt-dlp
-  (at startup and on About), the yt-dlp update command, and downloading the release
-  installer for a confirmed Fetchy self-update. Metadata and media traffic belongs to
-  yt-dlp.
+  (at startup and on About), the yt-dlp update command, downloading the release
+  installer for a confirmed Fetchy self-update, and downloading the inspected thumbnail
+  URL for terminals with Kitty graphics preview support. Metadata and media traffic
+  belongs to yt-dlp.
 
 ## 2. Architectural rules
 
@@ -104,6 +105,7 @@ src/fetchy/
 │   ├── history_export.py   CSV export for terminal history records
 │   ├── i18n.py             English-keyed English/Russian translation
 │   ├── platform.py         XDG paths and open-with-system handler
+│   ├── thumbnail_preview.py  thumbnail fetch/PNG conversion + Kitty protocol helpers
 │   └── updater.py          GitHub release checks, startup yt-dlp update, Fetchy self-update
 └── ui/
     ├── themes.py           ten Textual themes
@@ -111,7 +113,7 @@ src/fetchy/
     ├── formatting.py       duration/bytes/state formatting
     ├── styles/app.tcss     layout and responsive rules
     ├── screens/            Dashboard, Downloads, FFmpeg, History, Settings, About, Debug, FilePicker, Help
-    └── widgets/            header, navigation, media summary, forms, bars, states
+    └── widgets/            header, navigation, media summary, thumbnail preview, forms, bars, states
 ```
 
 ### Layer responsibilities
@@ -194,6 +196,16 @@ Dashboard input
 Inspection never downloads media. It uses `--dump-single-json --flat-playlist
 --skip-download`, passes the configured cookies file or browser, and keeps only the
 fields Fetchy displays. Missing metadata is allowed.
+
+When the inspected media has a thumbnail URL and the running terminal supports Kitty
+graphics Unicode placeholders (Kitty, Ghostty, or an explicit
+`FETCHY_KITTY_IMAGE=1` override), `KittyThumbnailPreview` loads the thumbnail in a
+worker without blocking the UI. It downloads the image with bounded size/time, converts
+non-PNG data to PNG through ffmpeg when available, sends the PNG with a virtual Kitty
+placement (`a=T,U=1`), and renders placeholder cells so the terminal tracks the image
+while Textual scrolls and redraws. Unsupported terminals, missing ffmpeg for non-PNG
+thumbnails, download errors, and headless runs leave only the thumbnail URL text. The
+widget deletes its image from terminal storage on replacement and unmount.
 For single videos, `parse_media_info` also extracts the available audio-language tracks
 from format metadata and the manual (`subtitles`) and automatic (`automatic_captions`)
 subtitle language maps. `DownloadSetup` turns those typed lists into menus: the audio
@@ -565,7 +577,7 @@ Screen responsibilities:
 
 | Screen | Main widgets | Actions |
 |---|---|---|
-| Dashboard | URL input, Paste/Inspect, dependency summary, startup update notice, media summary, download setup, playlist selection | inspect, paste, back, start single/playlist |
+| Dashboard | URL input, Paste/Inspect, dependency summary, startup update notice, media summary with optional Kitty thumbnail preview, download setup, playlist selection | inspect, paste, back, start single/playlist |
 | Downloads | DataTable, details panel, progress bar, action buttons | open, copy path/URL, reorder queue, cancel, retry, delete, cancel all |
 | FFmpeg | operation sub-tabs, file picker and batch input list, output form, preview, job table | add files, remove/clear, start, cancel, retry, clear finished |
 | History | search/filter controls, summary stats, DataTable, details panel, export/copy actions | open, retry, copy path/URL, export CSV, clear history |

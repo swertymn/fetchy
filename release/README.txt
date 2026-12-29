@@ -1,8 +1,8 @@
-Fetchy 1.1.4 — установка на Linux
+Fetchy 1.2.0 — установка на Linux
 =================================
 
 В архиве:
-  fetchy-1.1.4.sh  — единый установщик со встроенной программой Fetchy
+  fetchy-1.2.0.sh  — единый установщик со встроенной программой Fetchy
   README.txt       — эта инструкция
 
 Поддерживаются Arch Linux, Debian/Ubuntu/Linux Mint, Fedora, openSUSE и Alpine.
@@ -18,12 +18,12 @@ Python-зависимости Fetchy скачиваются при устано�
 
 1. Распакуйте архив:
 
-       unzip fetchy-1.1.4-linux.zip
+       unzip fetchy-1.2.0-linux.zip
 
 2. Сделайте установщик исполняемым и запустите меню:
 
-       chmod +x fetchy-1.1.4.sh
-       ./fetchy-1.1.4.sh
+       chmod +x fetchy-1.2.0.sh
+       ./fetchy-1.2.0.sh
 
 3. Выберите «Install». После завершения откройте новый терминал и запустите:
 
@@ -33,7 +33,7 @@ Python-зависимости Fetchy скачиваются при устано�
 Установка одной командой
 ------------------------
 
-       ./fetchy-1.1.4.sh install --yes
+       ./fetchy-1.2.0.sh install --yes
 
 Флаг --yes разрешает установку недостающих системных пакетов без вопроса.
 
@@ -41,11 +41,11 @@ Python-зависимости Fetchy скачиваются при устано�
 Другие команды
 --------------
 
-       ./fetchy-1.1.4.sh update
-       ./fetchy-1.1.4.sh status
-       ./fetchy-1.1.4.sh uninstall
-       ./fetchy-1.1.4.sh uninstall --purge
-       ./fetchy-1.1.4.sh --dry-run install --yes
+       ./fetchy-1.2.0.sh update
+       ./fetchy-1.2.0.sh status
+       ./fetchy-1.2.0.sh uninstall
+       ./fetchy-1.2.0.sh uninstall --purge
+       ./fetchy-1.2.0.sh --dry-run install --yes
 
 --dry-run показывает действия без изменений в системе.
 --purge при удалении также очищает настройки, историю и кэш.
@@ -54,7 +54,9 @@ Python-зависимости Fetchy скачиваются при устано�
 При запуске Fetchy сам проверяет обновления Fetchy и yt-dlp и показывает результат
 на главном экране; свежий yt-dlp подтягивается автоматически. Обновить саму Fetchy
 можно на экране «О программе» кнопкой «Обновить Fetchy» (после подтверждения и с
-перезапуском) или командой update выше. Лицензия: GPL-3.0-only.
+перезапуском) или командой update выше. В Kitty и Ghostty обложка найденного видео
+показывается прямо в терминале (FETCHY_KITTY_IMAGE=0 отключает превью).
+Лицензия: GPL-3.0-only.
 
 
 YouTube и JavaScript
@@ -101,7 +103,7 @@ EJS-скрипты для решения JS-задач YouTube. Для этог�
 вручную, удалите окружение и запустите установку снова:
 
        rm -rf ~/.local/share/fetchy/venv
-       ./fetchy-1.1.4.sh install
+       ./fetchy-1.2.0.sh install
 
 Нужен Python 3.12+. В Linux Mint 21 стоит Python 3.10 — используйте Mint 22.
 Проверить версию: python3 --version
@@ -122,4 +124,4 @@ EJS-скрипты для решения JS-задач YouTube. Для этог�
 SHA-256 установщика
 -------------------
 
-3d4d13afadd294b47051d1e43bd7bcf219d5bbb61028d4895b70db786a4d0be2
+7b06d61823db03acc7288fc3dc30632add6d283d75ab398f92c0e46d6d458f4f

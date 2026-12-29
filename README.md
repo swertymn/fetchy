@@ -9,7 +9,7 @@
 [![Release](https://img.shields.io/github/v/release/swertymn/fetchy?style=flat-square&label=release&color=7c5cff)](https://github.com/swertymn/fetchy/releases)
 [![CI](https://github.com/swertymn/fetchy/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/swertymn/fetchy/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.12%2B-3776ab?style=flat-square)
-![Tests](https://img.shields.io/badge/tests-370%20passing-2ea043?style=flat-square)
+![Tests](https://img.shields.io/badge/tests-390%20passing-2ea043?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-Linux-6e7681?style=flat-square)
 [![License](https://img.shields.io/badge/license-GPL--3.0-blue?style=flat-square)](LICENSE)
 
@@ -29,6 +29,10 @@ Fetchy is an interface and task manager around yt-dlp; it does not download medi
 
 - **Format choices from the source** — quality presets come from the formats yt-dlp
   reports for the video, with concise labels like `1080p60` or `720p`.
+- **Terminal thumbnail previews** — in **Kitty** and **Ghostty** (terminals with Kitty
+  graphics protocol Unicode placeholders), the inspected video thumbnail is rendered
+  as an image in the media details view. Set `FETCHY_KITTY_IMAGE=0` to disable or
+  `FETCHY_KITTY_IMAGE=1` to try forcing it on another compatible terminal.
 - **Audio and subtitle menus** — detected audio languages, manual subtitles, and
   automatic captions appear as selectable lists with readable names.
 - **Playlists** — search, select only the items you want, and queue each as a separate
@@ -102,12 +106,12 @@ If you downloaded the release archive or cloned the repository, run the versione
 script directly:
 
 ```bash
-./release/fetchy-1.1.4.sh                 # interactive menu
-./release/fetchy-1.1.4.sh install --yes   # install dependencies without prompting
-./release/fetchy-1.1.4.sh update          # update Fetchy to this embedded version
-./release/fetchy-1.1.4.sh status          # show installed version and paths
-./release/fetchy-1.1.4.sh uninstall       # remove the app, launcher, and desktop entry
-./release/fetchy-1.1.4.sh uninstall --purge  # also remove settings, history, cache
+./release/fetchy-1.2.0.sh                 # interactive menu
+./release/fetchy-1.2.0.sh install --yes   # install dependencies without prompting
+./release/fetchy-1.2.0.sh update          # update Fetchy to this embedded version
+./release/fetchy-1.2.0.sh status          # show installed version and paths
+./release/fetchy-1.2.0.sh uninstall       # remove the app, launcher, and desktop entry
+./release/fetchy-1.2.0.sh uninstall --purge  # also remove settings, history, cache
 ```
 
 Use `--dry-run` with any command to preview changes. For development from a source
@@ -134,12 +138,13 @@ or the JavaScript runtime.
 
 ## Status
 
-Fetchy is at **1.1.4**, with the complete MVP plus milestones **M9–M20**: interface
+Fetchy is at **1.2.0**, with the complete MVP plus milestones **M9–M21**: interface
 language and themes, filename builder, real format selection, source-driven audio and
 subtitle language menus (including automatic captions), playlist item selection,
 richer download/history cards, an active-download bar, automatic startup updates for
-yt-dlp, Fetchy self-update, the self-contained Linux installer, local FFmpeg tools,
-trimming, and workflow polish. Fetchy is licensed under **GPL-3.0-only**.
+yt-dlp, Fetchy self-update, Kitty graphics thumbnail previews, the self-contained Linux
+installer, local FFmpeg tools, trimming, and workflow polish. Fetchy is licensed under
+**GPL-3.0-only**.
 
 See [ROADMAP.md](ROADMAP.md) for the implementation sequence,
 [docs/INDEX.md](docs/INDEX.md) for the full documentation map,
@@ -211,7 +216,10 @@ smaller than 50 x 12.
 3. Fetchy reads metadata only — it does not download media — and shows a details view
    with title, uploader, duration, upload date, type, link, and thumbnail URL when
    available.
-4. Press `Esc` or **Back** to return to the URL form.
+4. In Kitty or Ghostty, Fetchy also loads the thumbnail in the background and renders
+   it inline in the media details view. If the terminal does not support Kitty image
+   placeholders or loading fails, the thumbnail URL text is shown as usual.
+5. Press `Esc` or **Back** to return to the URL form.
 
 The inspected result stays open in the Dashboard tab when you switch to another
 section and come back. Playlist URLs are detected and shown with their entry list.

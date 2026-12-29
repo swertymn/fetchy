@@ -164,6 +164,12 @@ EmptyState {
     text-style: bold;
 }
 
+.thumbnail-preview {
+    height: auto;
+    width: auto;
+    padding-top: 1;
+}
+
 .playlist-note {
     padding-top: 1;
     color: $warning;

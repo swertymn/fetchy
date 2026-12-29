@@ -305,3 +305,37 @@ installer instead of adding a second packaging path.
   manual updates; there is no separate code-signing scheme.
 - The running process keeps the old Python modules until restart, so About displays a
   restart notice after self-update.
+
+## ADR-017 — Kitty graphics thumbnail previews via Unicode placeholders
+
+**Context:** In terminals with graphics support, showing the inspected video thumbnail
+as an image is much more useful than a URL, but the UI is a Textual TUI that redraws
+and scrolls cells. Direct Kitty placements would need manual clipping/repositioning on
+scroll, resize, screen switches, and partial visibility.
+
+**Decision:**
+
+- Detect Kitty graphics Unicode placeholder support for Kitty and Ghostty (and allow
+  `FETCHY_KITTY_IMAGE=1` / `0` overrides); disable when stdout/stderr is not a TTY or
+  `NO_COLOR` is set.
+- Render the preview as Unicode placeholder cells (`U+10EEEE` with row/column
+  diacritics) styled with a truecolor foreground whose 0xRRGGBB value equals the image
+  ID. Use palette/truecolor-amiable ID 16 (`#000010`) so both Textual color modes
+  resolve to the same Kitty image ID.
+- Build the PNG transmission as a chunked virtual placement (`a=T,f=100,t=d,q=2,U=1`)
+  and write it through Textual's driver; delete the image on replacement and unmount.
+- Fetch the thumbnail URL asynchronously with a 10-second timeout and 8 MB cap; pass PNG
+  through directly and convert JPEG/WebP through ffmpeg to a 480px-wide PNG in a private
+  temporary directory when ffmpeg is available. Failures stay silent and leave the URL
+  text.
+- Keep Textual screens and downloads independent of image bytes; no new Python
+  dependency is added.
+
+**Consequences:**
+
+- The terminal moves and clips placeholders with normal text scrolling and resizing.
+- WezTerm and other terminals that support image display but not Unicode placeholders
+  show only the thumbnail URL unless placeholder support is added upstream.
+- Preview loading performs one extra HTTP GET for the thumbnail; tests mock it and
+  remain offline.
+- Non-PNG thumbnails depend on ffmpeg; PNG thumbnails work without it.

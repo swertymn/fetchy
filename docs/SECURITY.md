@@ -1,6 +1,6 @@
 # Fetchy — Security and Privacy
 
-**Scope:** security boundaries and privacy behavior implemented at v1.1.4. This is not a
+**Scope:** security boundaries and privacy behavior implemented at v1.2.0. This is not a
 formal audit or a sandbox guarantee. Fetchy is a local desktop TUI that orchestrates
 external tools with the user's privileges.
 
@@ -14,7 +14,7 @@ Trusted:
 
 Untrusted:
 
-- URLs and metadata returned by YouTube/yt-dlp;
+- URLs and metadata returned by YouTube/yt-dlp, including downloaded thumbnails;
 - titles, uploader names, thumbnails, error output, and any text rendered in the UI;
 - downloaded media;
 - remote EJS challenge scripts fetched by yt-dlp;
@@ -139,7 +139,12 @@ Fetchy itself contacts:
   **Check for updates**;
 - `github.com/swertymn/fetchy/releases/latest/download/fetchy.sh` only when the user
   confirms **Update Fetchy** on the About screen;
-- `pipx upgrade yt-dlp` or `yt-dlp --update` when a newer yt-dlp is fetched.
+- `pipx upgrade yt-dlp` or `yt-dlp --update` when a newer yt-dlp is fetched;
+- the thumbnail URL returned by yt-dlp inspection, only when the terminal supports
+  Kitty graphics previews and the media reports a thumbnail. The download uses a
+  10-second timeout and an 8 MB size cap, sends no cookies, converts non-PNG images
+  through ffmpeg when available, and writes temporary input only in a private temporary
+  directory removed afterwards.
 
 yt-dlp contacts YouTube and may contact GitHub to fetch remote EJS components when
 `--remote-components ejs:github` is enabled. Fetchy enables that flag only when a

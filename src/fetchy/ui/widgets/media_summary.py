@@ -16,6 +16,7 @@ from fetchy.ui.formatting import (
 )
 from fetchy.ui.widgets.download_setup import DownloadSetup
 from fetchy.ui.widgets.playlist_selection import PlaylistSelection
+from fetchy.ui.widgets.thumbnail_preview import KittyThumbnailPreview
 
 
 class MediaSummaryView(Vertical):
@@ -27,6 +28,7 @@ class MediaSummaryView(Vertical):
         self._setup = DownloadSetup(settings, translator)
         self._playlist = PlaylistSelection(translator)
         self._playlist.display = False
+        self._preview = KittyThumbnailPreview()
 
     def compose(self) -> ComposeResult:
         t = self._translator.t
@@ -61,6 +63,8 @@ class MediaSummaryView(Vertical):
             yield Static(t("Thumbnail"), classes="info-label")
             yield Static("", id="media-thumbnail", classes="info-value", markup=False)
 
+        yield self._preview
+
         with Horizontal(id="summary-actions"):
             yield Button(t("Back"), id="back-button")
 
@@ -80,6 +84,7 @@ class MediaSummaryView(Vertical):
         self.query_one("#media-uploaded", Static).update(format_upload_date(media.upload_date))
         self.query_one("#media-link", Static).update(media.webpage_url or media.url)
         self.query_one("#media-thumbnail", Static).update(media.thumbnail_url or "")
+        self._preview.show_thumbnail(media.thumbnail_url)
 
         formats_row = self.query_one("#media-formats-row")
         if is_video:
